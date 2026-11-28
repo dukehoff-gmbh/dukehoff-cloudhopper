@@ -75,6 +75,8 @@ while IFS= read -r path; do
     # built and tested by the build and the archetype test; no TCK deploys them
     # (skills/ is the Agent Skill the archetype packages)
     maven-archetype/*|skills/*) continue ;;
+    # the release workflow and the daily leftover check deploy nothing; the release has a dry run
+    .github/workflows/release.yml|.github/workflows/tck-leftovers.yml) continue ;;
   esac
   target=$(target_of "$path")
   if [ -n "$target" ]; then
