@@ -175,7 +175,7 @@ target by its ID.
 | `project-version` | the project's version |
 | `framework-version` | the Cloudhopper version that generated the configuration |
 | `target` | the generator ID, for example `aws-terraform` |
-| `identity` | the identity (`@Function(identity)`; on AWS and GCP the function ID for a function without one) |
+| `identity` | the identity given in `@Function(identity)`, empty without one |
 | `function` | the function ID, the same on every target |
 
 How each target writes them:

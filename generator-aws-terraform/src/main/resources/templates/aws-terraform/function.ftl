@@ -36,9 +36,10 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
 </#if>
   depends_on = [aws_cloudwatch_log_group.${handlerInfo.functionId}_logs]
 
-  # cloudhopper:function is the function's ID, the same on every target
+  # cloudhopper:function is the function's ID, the same on every target; cloudhopper:identity
+  # the identity given in @Function(identity), empty without one
   tags = merge(local.cloudhopper_tags, {
-    "cloudhopper:identity" = "${handlerInfo.identity}"
+    "cloudhopper:identity" = "${unit}"
     "cloudhopper:function" = "${handlerInfo.functionId}"
   })
 <#if snapStart>
