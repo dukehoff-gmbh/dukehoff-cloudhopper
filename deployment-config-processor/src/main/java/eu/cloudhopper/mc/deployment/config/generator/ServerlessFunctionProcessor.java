@@ -116,6 +116,9 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
     /** The queues functions of the project consume and create ({@code @EventTrigger(QUEUE, create = true)}). */
     private final Set<String> consumedQueues = new HashSet<>();
 
+    /** The functions of the project, by their ID (the lowercase function name). */
+    private final java.util.Map<String, String> functionIds = new java.util.HashMap<>();
+
     /** Functions without {@code identity}, by their implicit identity (the lowercase function name). */
     private final java.util.Map<String, String> implicitIdentities = new java.util.HashMap<>();
     /** Methods with an explicit {@code identity}, by that identity. */
@@ -221,7 +224,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             }
 
             boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
-            if (!validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
+            if (!validateFunctionName(m, fn) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
                     || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
                     || !validateNativeImage(m, fn)) {
                 continue;
@@ -487,6 +490,23 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             }
         }
         return valid;
+    }
+
+    /**
+     * The function ID (the lowercase name) is the name of the deployed function, of its resources
+     * and of its tag {@code cloudhopper:function}: two functions of a project must not share it.
+     */
+    private boolean validateFunctionName(ExecutableElement method, Function fn) {
+        String id = fn.name().toLowerCase();
+        String where = ((TypeElement) method.getEnclosingElement()).getQualifiedName() + "." + method.getSimpleName();
+        String other = functionIds.putIfAbsent(id, where);
+        if (other != null && !other.equals(where)) {
+            processingEnv.getMessager().printMessage(ERROR,
+                    "@Function name '" + fn.name() + "' is already the name of the function " + other
+                    + " (function names are compared without case)", method);
+            return false;
+        }
+        return true;
     }
 
     private boolean validateIdentity(ExecutableElement method, Function fn) {
