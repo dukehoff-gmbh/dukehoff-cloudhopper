@@ -14,6 +14,7 @@ const sidebars = {
                 'guides/quickstart',
                 'guides/writing-functions',
                 'guides/customizing-targets',
+                'guides/platform-specific-services',
                 'modules/maven-archetype',
             ],
         },
