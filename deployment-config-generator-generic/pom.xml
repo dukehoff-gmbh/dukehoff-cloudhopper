@@ -14,6 +14,13 @@
         <license.header.path>${project.parent.basedir}/src/license/header.txt</license.header.path>
     </properties>
     <build>
+        <resources>
+            <!-- framework.properties: the version of Cloudhopper, for the tags of the generated resources -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

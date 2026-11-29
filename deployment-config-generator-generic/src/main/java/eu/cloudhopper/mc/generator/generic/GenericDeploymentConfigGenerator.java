@@ -401,6 +401,27 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("runtime", java.util.Objects.requireNonNullElse(options.get("runtime"), "jvm").trim());
         dataModel.put("nativeArchitecture", java.util.Objects.requireNonNullElse(options.get("nativeArchitecture"), "arm64").trim());
         dataModel.put("artifactDir", artifactDir(options));
+        // the values of the tags (labels) on the generated functions, see tagging in the docs
+        dataModel.put("tagProject", java.util.Objects.requireNonNullElse(options.get("artifactId"), "").trim());
+        dataModel.put("tagProjectVersion", java.util.Objects.requireNonNullElse(options.get("version"), "").trim());
+        dataModel.put("tagTarget", java.util.Objects.requireNonNullElse(options.get("generatorId"), "").trim());
+        dataModel.put("tagFrameworkVersion", FRAMEWORK_VERSION);
+    }
+
+    /** The version of Cloudhopper that generates the configuration, from framework.properties. */
+    static final String FRAMEWORK_VERSION = frameworkVersion();
+
+    private static String frameworkVersion() {
+        Properties properties = new Properties();
+        try (java.io.InputStream in = GenericDeploymentConfigGenerator.class.getResourceAsStream("framework.properties")) {
+            if (in != null) {
+                properties.load(in);
+            }
+        } catch (java.io.IOException e) {
+            // without the file the tag says "unknown"
+        }
+        String version = properties.getProperty("version", "");
+        return version.isBlank() || version.startsWith("${") ? "unknown" : version.trim();
     }
 
     protected Map<String, Object> getApiIntegrationDataModelForTemplateRendering(HandlerInfo handlerInfo, HttpTrigger apiOp) {

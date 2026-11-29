@@ -25,6 +25,13 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
   location    = var.gcp_region
   description = "Cloud function for ${handlerInfo.functionId}"
 
+  # cloudhopper-function is the function's ID, the same on every target; cloudhopper-identity
+  # the identity given in @Function(identity), empty without one
+  labels = merge(local.cloudhopper_labels, {
+    "cloudhopper-identity" = substr(lower(replace("${unit}", "/[^-_a-zA-Z0-9]/", "-")), 0, 63)
+    "cloudhopper-function" = substr(lower(replace("${handlerInfo.functionId}", "/[^-_a-zA-Z0-9]/", "-")), 0, 63)
+  })
+
   build_config {
     runtime     = "java21"
     entry_point = "${handlerWrapperFullyQualifiedName}"

@@ -9,4 +9,12 @@ locals {
     "${fn}" = "${u}"
 </#list>
   }
+  # the tags every container carries; container.tf adds identity and one cloudhopper:function
+  # tag per function of the container
+  cloudhopper_tags = concat(var.cloudhopper_tags, [
+    "cloudhopper:project=${tagProject}",
+    "cloudhopper:project-version=${tagProjectVersion}",
+    "cloudhopper:framework-version=${tagFrameworkVersion}",
+    "cloudhopper:target=${tagTarget}",
+  ])
 }
