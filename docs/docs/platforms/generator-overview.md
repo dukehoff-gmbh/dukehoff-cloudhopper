@@ -162,6 +162,48 @@ locals {
 - Knative and Spring Boot take their configuration from Helm values and the
   environment and are not affected.
 
+## Tags
+
+The generated functions carry tags (labels) that say which project, version
+and function they belong to. Cost allocation reports can group by them, and
+tools that read a deployment can recognize the same function on another
+target by its ID.
+
+| Tag | Value |
+|---|---|
+| `project` | the Maven `artifactId` |
+| `project-version` | the project's version |
+| `framework-version` | the Cloudhopper version that generated the configuration |
+| `target` | the generator ID, for example `aws-terraform` |
+| `identity` | the identity (`@Function(identity)`; on AWS and GCP the function ID for a function without one) |
+| `function` | the function ID, the same on every target |
+
+How each target writes them:
+
+- `aws-terraform`: tags `cloudhopper:<name>` on every Lambda function.
+- `azure-terraform`: tags `cloudhopper:<name>` on every function app. An app
+  runs the functions of one identity, so instead of `function` the tag
+  `cloudhopper:functions` lists their IDs, separated by spaces (at most 256
+  characters).
+- `gcp-terraform`: labels `cloudhopper-<name>` on every Cloud Function. Label
+  values allow only lowercase letters, digits, `-` and `_`, so other characters
+  become `-` (`1.11.0` becomes `1-11-0`).
+- `scaleway-terraform`: tags `cloudhopper:<name>=<value>` on every container,
+  with one `cloudhopper:function=<ID>` tag per function of the container.
+- `knative`: labels `cloudhopper.eu/<name>` on every Knative service; the IDs
+  of its functions are in the annotation `cloudhopper.eu/functions`.
+
+To add tags of your own, for example a cost center, set `cloudhopper_tags`
+(on `gcp-terraform`: `cloudhopper_labels`); the `cloudhopper` tags take
+precedence:
+
+```hcl
+cloudhopper_tags = { "cost-center" = "4711" }   # scaleway-terraform: ["cost-center=4711"]
+```
+
+On AWS, cost allocation reports show a tag only after it is activated as a
+cost allocation tag in the Billing console.
+
 ## Terraform and provider versions
 
 The generated Terraform requires Terraform `>= 1.5.0, < 2.0.0` (`required_version`)

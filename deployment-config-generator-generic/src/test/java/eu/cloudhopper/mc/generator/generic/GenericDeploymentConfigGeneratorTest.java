@@ -77,4 +77,12 @@ class GenericDeploymentConfigGeneratorTest {
         org.junit.jupiter.api.Assertions.assertEquals("../../../build", GenericDeploymentConfigGenerator.artifactDir(java.util.Map.of(
                 "targetDir", "/work/build", "configOutputDir", "/work/app/target/deployment")));
     }
+
+    @Test
+    void theFrameworkVersionComesFromTheBuild() {
+        // framework.properties is filtered with the project's version
+        String version = GenericDeploymentConfigGenerator.FRAMEWORK_VERSION;
+        org.junit.jupiter.api.Assertions.assertNotEquals("unknown", version);
+        org.junit.jupiter.api.Assertions.assertFalse(version.contains("${"), version);
+    }
 }

@@ -15,6 +15,24 @@ variable "cloudhopper_name_prefix" {
 # The directory of the built artifact. By default the Maven target directory, relative to this
 # module, so that the configuration also works from another directory or machine (e.g. a CI job
 # that checked out the build's target directory).
+# Tags of your own for the generated functions, e.g. { "cost-center" = "4711" }; the tags
+# cloudhopper:* (project, version, target, identity, function) are always set and take precedence.
+variable "cloudhopper_tags" {
+  description = "Tags of your own for the generated functions; cloudhopper:* tags take precedence"
+  type        = map(string)
+  default     = {}
+}
+
+locals {
+  # the tags every generated function carries; the generated files add identity and function
+  cloudhopper_tags = merge(var.cloudhopper_tags, {
+    "cloudhopper:project"           = "${tagProject}"
+    "cloudhopper:project-version"   = "${tagProjectVersion}"
+    "cloudhopper:framework-version" = "${tagFrameworkVersion}"
+    "cloudhopper:target"            = "${tagTarget}"
+  })
+}
+
 variable "cloudhopper_artifact_dir" {
   description = "Directory of the built artifact (jar or zip); empty: the Maven target directory relative to this module"
   type        = string

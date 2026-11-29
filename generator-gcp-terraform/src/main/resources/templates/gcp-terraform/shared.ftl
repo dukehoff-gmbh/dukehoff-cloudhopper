@@ -9,6 +9,25 @@ terraform {
 # The directory of the built artifact. By default the Maven target directory, relative to this
 # module, so that the configuration also works from another directory or machine (e.g. a CI job
 # that checked out the build's target directory).
+# Labels of your own for the generated functions, e.g. { "cost-center" = "4711" }; the labels
+# cloudhopper-* (project, version, target, identity, function) are always set and take precedence.
+variable "cloudhopper_labels" {
+  description = "Labels of your own for the generated functions; cloudhopper-* labels take precedence"
+  type        = map(string)
+  default     = {}
+}
+
+locals {
+  # the labels every generated function carries; the generated files add identity and function.
+  # A label value allows only lowercase letters, digits, - and _ (1.11.0 becomes 1-11-0).
+  cloudhopper_labels = merge(var.cloudhopper_labels, { for key, value in {
+    "cloudhopper-project"           = "${tagProject}"
+    "cloudhopper-project-version"   = "${tagProjectVersion}"
+    "cloudhopper-framework-version" = "${tagFrameworkVersion}"
+    "cloudhopper-target"            = "${tagTarget}"
+  } : key => substr(lower(replace(value, "/[^-_a-zA-Z0-9]/", "-")), 0, 63) })
+}
+
 variable "cloudhopper_artifact_dir" {
   description = "Directory of the built artifact (jar or zip); empty: the Maven target directory relative to this module"
   type        = string

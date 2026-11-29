@@ -35,6 +35,12 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
   </#if>
 </#if>
   depends_on = [aws_cloudwatch_log_group.${handlerInfo.functionId}_logs]
+
+  # cloudhopper:function is the function's ID, the same on every target
+  tags = merge(local.cloudhopper_tags, {
+    "cloudhopper:identity" = "${handlerInfo.identity}"
+    "cloudhopper:function" = "${handlerInfo.functionId}"
+  })
 <#if snapStart>
 
   # every deployment publishes a version; Lambda takes the SnapStart snapshot of it

@@ -21,9 +21,17 @@ metadata:
   name: {{ printf "%s${suffix}" .Release.Name | trunc 63 | trimSuffix "-" }}
   labels:
     cloudhopper.eu/identity: "${u}"
+    cloudhopper.eu/project: "${tagProject}"
+    cloudhopper.eu/project-version: "${tagProjectVersion}"
+    cloudhopper.eu/framework-version: "${tagFrameworkVersion}"
+    cloudhopper.eu/target: "${tagTarget}"
     app.kubernetes.io/name: {{ .Chart.Name }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    # the IDs of the functions the service runs, the same on every target (a label value has
+    # at most 63 characters)
+    cloudhopper.eu/functions: "<#list functionUnits?keys?filter(fn -> functionUnits[fn] == u) as fn>${fn}<#sep> </#sep></#list>"
 spec:
   template:
     metadata:

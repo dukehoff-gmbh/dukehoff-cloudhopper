@@ -6,6 +6,12 @@ locals {
   cloudhopper_units = [<#list units as u>"${u}"<#sep>, </#sep></#list>]
   # the Azure functions of each unit: per function the HTTP, API, event and schedule entry points
   # (the host ignores the names of entry points a function does not have)
+  # the IDs of the functions of each unit, for the tag cloudhopper:functions
+  cloudhopper_unit_function_ids = {
+<#list units as u>
+    "${u}" = "<#list functionUnits?keys?filter(fn -> functionUnits[fn] == u) as fn>${fn}<#sep> </#sep></#list>"
+</#list>
+  }
   cloudhopper_unit_functions = {
 <#list units as u>
     "${u}" = [<#list functionUnits as fn, fu><#if fu == u>"${fn}", "${fn}_api", "${fn}_event", "${fn}_scheduled"<#sep>, </#sep></#if></#list>]
@@ -19,6 +25,13 @@ resource "azurerm_linux_function_app" "shared_function_app" {
   resource_group_name = azurerm_resource_group.function_rg.name
   location            = azurerm_resource_group.function_rg.location
   
+  # one app runs the functions of one identity; cloudhopper:functions lists their IDs (Azure
+  # limits a tag value to 256 characters)
+  tags = merge(local.cloudhopper_tags, {
+    "cloudhopper:identity"  = each.key
+    "cloudhopper:functions" = substr(local.cloudhopper_unit_function_ids[each.key], 0, 256)
+  })
+
   service_plan_id            = azurerm_service_plan.function_plan.id
   storage_account_name       = azurerm_storage_account.function_storage.name
   storage_account_access_key = azurerm_storage_account.function_storage.primary_access_key
