@@ -16,6 +16,9 @@
         <cloudhopper.version>${project.version}</cloudhopper.version>
         <!-- jvm, or native with the profile aws-native -->
         <cloudhopper.runtime>jvm</cloudhopper.runtime>
+        <!-- identifies the project in the tags of the deployed functions (cloudhopper:project) and
+             in HandlerContext.getProject(); keep it when renaming the artifact -->
+        <cloudhopper.project>\${groupId}.\${artifactId}</cloudhopper.project>
         <!-- the architecture of a native image: arm64 or x86_64 -->
         <native.architecture>arm64</native.architecture>
         <!-- packages whose classes (only these, without the types they refer to) a native image
@@ -101,6 +104,7 @@
                         <arg>-AconfigOutputDir=\${project.build.directory}/deployment/\${generator.id}</arg>
                         <arg>-AartifactId=\${project.artifactId}</arg>
                         <arg>-Aversion=\${project.version}</arg>
+                        <arg>-Aproject=\${cloudhopper.project}</arg>
                         <arg>-Aclassifier=\${jar.classifier}</arg>
                         <arg>-AtargetDir=\${project.build.directory}</arg>
                         <arg>-Aruntime=\${cloudhopper.runtime}</arg>

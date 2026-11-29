@@ -112,20 +112,38 @@ Provides metadata about the current function invocation.
 ~~~java
 public interface HandlerContext {
     String getRequestId();
-    String getFunctionName();
+    String getFunctionName();      // the name on the platform, may carry a prefix
     String getFunctionVersion();
+    long getRemainingTimeInMillis();
+    int getMemoryLimitInMB();
+
+    // the same on every target
+    String getProject();           // the project ID, as in the tag cloudhopper:project
+    String getFunctionId();        // the name in @Function, as in the tag cloudhopper:function
+    String getTarget();            // the generator ID, e.g. aws-terraform, knative
+    Optional<String> getRegion();  // empty on Knative and Spring Boot
+    boolean isColdStart();         // the first invocation of the instance
+
+    // AWS only, deprecated since 1.12
     String getInvokedFunctionArn();
     String getLogGroupName();
     String getLogStreamName();
-    long getRemainingTimeInMillis();
-    int getMemoryLimitInMB();
 }
 ~~~
 
-The platform adapter (e.g. AWS, Azure, GCP) supplies this to your function. It gives access to:
-- invocation-specific IDs
-- logging information
-- timeout and memory limits
+The platform adapter (e.g. AWS, Azure, GCP) supplies this to your function.
+The generated deployment configuration sets the values that are the same on
+every target (`CLOUDHOPPER_PROJECT`, `CLOUDHOPPER_FUNCTION_ID`, `CLOUDHOPPER_TARGET`,
+`CLOUDHOPPER_REGION`; on AWS the region comes from `AWS_REGION`, on Azure the
+function ID from the name of the Azure function). Outside a generated
+deployment, for example in a unit test, `getProject()`, `getFunctionId()` and
+`getTarget()` return `null`; a Spring Boot application reports the target `springboot-http`.
+
+`isColdStart()` is `true` for the first invocation of an instance (the
+process). The SnapStart priming and `@OnPrime` methods do not count; an
+instance restored from a snapshot counts its first invocation as a cold
+start. Where one instance runs several functions (Azure, Scaleway, Knative,
+Spring Boot), only the first invocation of any of them is one.
 
 ---
 

@@ -707,6 +707,23 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void twoFunctionsMustNotShareAName() {
+        for (String second : new String[]{"report", "Report"}) {
+            Compilation compilation = javac()
+                    .withProcessors(new ServerlessFunctionProcessor())
+                    .compile(JavaFileObjects.forSourceString("com.example.Twice", ""
+                            + "package com.example;\n"
+                            + "import eu.cloudhopper.mc.annotations.*;\n"
+                            + "public class Twice {\n"
+                            + "  @Function(name=\"report\")\n  public String daily() { return \"\"; }\n"
+                            + "  @Function(name=\"" + second + "\")\n  public String weekly() { return \"\"; }\n"
+                            + "}\n"));
+            assertThat(compilation).hadErrorContaining(
+                    "@Function name '" + second + "' is already the name of the function com.example.Twice.daily");
+        }
+    }
+
+    @Test
     public void explicitIdentityMustNotBeTheImplicitIdentityOfAnotherFunction() {
         for (boolean implicitFirst : new boolean[]{true, false}) {
             String implicit = "  @Function(name=\"connector\")\n  public String connect() { return \"\"; }\n";

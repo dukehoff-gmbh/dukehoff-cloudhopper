@@ -11,6 +11,8 @@ locals {
   }
   # the tags every container carries; container.tf adds identity and one cloudhopper:function
   # tag per function of the container
+  # HandlerContext.getProject()
+  cloudhopper_project = "${tagProject}"
   cloudhopper_tags = concat(var.cloudhopper_tags, [
     "cloudhopper:project=${tagProject}",
     "cloudhopper:project-version=${tagProjectVersion}",

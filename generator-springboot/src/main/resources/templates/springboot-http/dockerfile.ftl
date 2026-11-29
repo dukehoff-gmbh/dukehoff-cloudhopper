@@ -16,11 +16,15 @@ RUN mkdir app && cd app && jar xf ../app.jar \
  && native-image -cp "$cp" -o /build/application
 
 FROM debian:bookworm-slim
+# HandlerContext.getProject() and getTarget()
+ENV CLOUDHOPPER_PROJECT="${tagProject}" CLOUDHOPPER_TARGET="${tagTarget}"
 COPY --from=build /build/application /application
 EXPOSE 8080
 ENTRYPOINT ["/application"]
 <#else>
 FROM eclipse-temurin:21-jre-alpine
+# HandlerContext.getProject() and getTarget()
+ENV CLOUDHOPPER_PROJECT="${tagProject}" CLOUDHOPPER_TARGET="${tagTarget}"
 COPY target/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]
 </#if>

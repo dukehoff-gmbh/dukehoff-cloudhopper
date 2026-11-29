@@ -319,6 +319,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
     private static class GcpContextAdapter implements HandlerContext {
 
         private final HttpRequest request;
+        private final boolean coldStart = eu.cloudhopper.mc.runtime.RuntimeEnvironment.nextInvocationIsColdStart();
 
         /**
          * Creates a new context adapter.
@@ -327,6 +328,11 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
          */
         public GcpContextAdapter(HttpRequest request) {
             this.request = request;
+        }
+
+        @Override
+        public boolean isColdStart() {
+            return coldStart;
         }
 
         /**

@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class ${handlerInfo.handlerClassName}FunctionController extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
     public ${handlerInfo.handlerClassName}FunctionController() {
-        super(new ${handlerInfo.handlerClassName}());
+        super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
     }
 
     @RequestMapping(path = "/functions/${handlerInfo.functionId}", method = {RequestMethod.GET, RequestMethod.POST})

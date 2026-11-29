@@ -24,7 +24,7 @@ import java.util.Map;
 public class ${className} extends SpringBootRequestHandler<${inputType}, ${outputType}> {
 
     public ${className}() {
-        super(new ${handlerClassName}());
+        super(new ${handlerClassName}(), "${handlerInfo.functionId}");
     }
 
     @${httpMethod?lower_case?cap_first}Mapping

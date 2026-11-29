@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class ${handlerInfo.handlerClassName}ScheduleController extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
     public ${handlerInfo.handlerClassName}ScheduleController() {
-        super(new ${handlerInfo.handlerClassName}());
+        super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
     }
 
     @PostMapping("/schedules/${handlerInfo.functionId}")

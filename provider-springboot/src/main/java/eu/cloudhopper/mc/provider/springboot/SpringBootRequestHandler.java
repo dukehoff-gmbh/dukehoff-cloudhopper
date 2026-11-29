@@ -58,9 +58,19 @@ public abstract class SpringBootRequestHandler<I, O> {
     private static final Logger LOG = Logger.getLogger(SpringBootRequestHandler.class.getName());
 
     private final CloudRequestHandler<I, O> handler;
+    private final String functionId;
 
     protected SpringBootRequestHandler(CloudRequestHandler<I, O> handler) {
+        this(handler, null);
+    }
+
+    /**
+     * @param handler    the function
+     * @param functionId the function's ID, for {@link eu.cloudhopper.mc.runtime.HandlerContext#getFunctionId()}
+     */
+    protected SpringBootRequestHandler(CloudRequestHandler<I, O> handler, String functionId) {
         this.handler = Objects.requireNonNull(handler);
+        this.functionId = functionId;
     }
 
     /**
@@ -90,7 +100,7 @@ public abstract class SpringBootRequestHandler<I, O> {
         O output;
         try {
             output = handler.handleRequest(input, pathParams, queryParams, Headers.of(headers),
-                    new LocalHandlerContext());
+                    new LocalHandlerContext(java.util.UUID.randomUUID().toString(), functionId));
         } catch (RuntimeException | LinkageError e) {
             // a LinkageError: e.g. missing reachability metadata in a native image
             return failure(e);

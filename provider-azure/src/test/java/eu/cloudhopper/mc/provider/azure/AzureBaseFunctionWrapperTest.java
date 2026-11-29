@@ -70,4 +70,13 @@ class AzureBaseFunctionWrapperTest {
         assertThrows(IllegalArgumentException.class,
                 () -> wrapper.extractPathParams(request("/api/match/42"), "/player/{id}"));
     }
+
+    @Test
+    void theFunctionIdIsTheAzureFunctionNameWithoutTheSuffixOfItsEntryPoint() {
+        assertEquals("hello", AzureBaseFunctionWrapper.functionId("hello"));
+        assertEquals("hello", AzureBaseFunctionWrapper.functionId("hello_api"));
+        assertEquals("hello", AzureBaseFunctionWrapper.functionId("hello_event"));
+        assertEquals("hello", AzureBaseFunctionWrapper.functionId("hello_scheduled"));
+        assertEquals(null, AzureBaseFunctionWrapper.functionId(null));
+    }
 }

@@ -50,6 +50,7 @@ public class CompatibilityTestRunner {
                 new ProjectConfigCompatibilityTest(),
                 new DirectCallToAPIFunctionCompatibilityTest(),
                 new MemoryFunctionCompatibilityTest(),
+                new HandlerContextCompatibilityTest(),
                 new TimeoutFunctionCompatibilityTest(),
                 new MinInstancesFunctionCompatibilityTest(),
                 new IdentityCompatibilityTest(),

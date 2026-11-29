@@ -33,8 +33,72 @@ import java.util.Map;
  * platform-specific metadata such as request ID, function name, and resource limits.
  * Implementations of this interface are provided by the platform adapter
  * (e.g., AWS Lambda or Azure Functions).
+ *
+ * <p>{@link #getFunctionId()}, {@link #getTarget()}, {@link #getRegion()} and
+ * {@link #isColdStart()} are the same on every target; the generated deployment configuration
+ * sets the environment variables they read ({@code CLOUDHOPPER_PROJECT}, {@code CLOUDHOPPER_FUNCTION_ID},
+ * {@code CLOUDHOPPER_TARGET}, {@code CLOUDHOPPER_REGION}).</p>
  */
 public interface HandlerContext {
+
+    /**
+     * The function's ID: the name in {@code @Function}, the same on every target and in the tag
+     * {@code cloudhopper:function} of the deployed function. {@link #getFunctionName()} is the
+     * name on the platform, which may carry a prefix.
+     *
+     * @return the function ID, or {@code null} if it is not known (e.g. outside a generated
+     *         deployment)
+     */
+    default String getFunctionId() {
+        return RuntimeEnvironment.get("CLOUDHOPPER_FUNCTION_ID");
+    }
+
+    /**
+     * The project the function belongs to: the Maven property {@code cloudhopper.project}
+     * (in projects from the archetype {@code <groupId>.<artifactId>}), else the
+     * {@code artifactId}; the same as in the tag {@code cloudhopper:project}. Together with
+     * {@link #getFunctionId()} it identifies the function.
+     *
+     * @return the project ID, or {@code null} if it is not known (e.g. outside a generated
+     *         deployment)
+     */
+    default String getProject() {
+        return RuntimeEnvironment.get("CLOUDHOPPER_PROJECT");
+    }
+
+    /**
+     * The target the function runs on: the ID of the generator of its deployment configuration,
+     * e.g. {@code aws-terraform}, {@code gcp-terraform}, {@code knative}.
+     *
+     * @return the target, or {@code null} if it is not known (e.g. outside a generated deployment)
+     */
+    default String getTarget() {
+        return RuntimeEnvironment.get("CLOUDHOPPER_TARGET");
+    }
+
+    /**
+     * The region the function runs in, e.g. {@code eu-central-1} on AWS or
+     * {@code europe-west3} on GCP.
+     *
+     * @return the region; empty on targets without one (Knative, Spring Boot)
+     */
+    default java.util.Optional<String> getRegion() {
+        String region = RuntimeEnvironment.get("CLOUDHOPPER_REGION");
+        return java.util.Optional.ofNullable(region != null ? region : RuntimeEnvironment.get("AWS_REGION"));
+    }
+
+    /**
+     * Whether this is the first invocation in this instance of the function (the process). The
+     * priming of a SnapStart snapshot and of {@code @OnPrime} methods does not count; an
+     * instance restored from a snapshot counts its first invocation as a cold start. On targets
+     * that run several functions in one instance (Azure, Scaleway, Knative, Spring Boot), only
+     * the first invocation of any of them is one.
+     *
+     * @return {@code true} for the first invocation of the instance
+     */
+    default boolean isColdStart() {
+        return false;
+    }
 
     /**
      * @return the unique ID of the current request
@@ -53,17 +117,26 @@ public interface HandlerContext {
 
     /**
      * @return the fully qualified ARN (or platform-specific equivalent) of the invoked function
+     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
+     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
      */
+    @Deprecated(since = "1.12")
     String getInvokedFunctionArn();
 
     /**
      * @return the name of the log group for this function
+     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
+     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
      */
+    @Deprecated(since = "1.12")
     String getLogGroupName();
 
     /**
      * @return the name of the log stream associated with this invocation
+     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
+     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
      */
+    @Deprecated(since = "1.12")
     String getLogStreamName();
 
     /**

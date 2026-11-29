@@ -33,6 +33,7 @@ import eu.cloudhopper.mc.runtime.HandlerContext;
 class AwsContextAdapter implements HandlerContext {
 
     private final Context awsContext;
+    private final boolean coldStart = eu.cloudhopper.mc.runtime.RuntimeEnvironment.nextInvocationIsColdStart();
 
     /**
      * Creates a new adapter for the given AWS Lambda context.
@@ -41,6 +42,12 @@ class AwsContextAdapter implements HandlerContext {
      */
     public AwsContextAdapter(Context awsContext) {
         this.awsContext = awsContext;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isColdStart() {
+        return coldStart;
     }
 
     /** {@inheritDoc} */
@@ -63,18 +70,21 @@ class AwsContextAdapter implements HandlerContext {
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(since = "1.12")
     public String getInvokedFunctionArn() {
         return awsContext.getInvokedFunctionArn();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(since = "1.12")
     public String getLogGroupName() {
         return awsContext.getLogGroupName();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(since = "1.12")
     public String getLogStreamName() {
         return awsContext.getLogStreamName();
     }

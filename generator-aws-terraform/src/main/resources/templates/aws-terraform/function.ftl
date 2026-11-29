@@ -55,6 +55,10 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
     variables = merge({
       # lets the runtime report bucket and queue names without the prefix
       CLOUDHOPPER_NAME_PREFIX = var.cloudhopper_name_prefix
+      # HandlerContext: project, function ID and target (the region comes from AWS_REGION)
+      CLOUDHOPPER_PROJECT     = "${tagProject}"
+      CLOUDHOPPER_FUNCTION_ID = "${handlerInfo.functionId}"
+      CLOUDHOPPER_TARGET      = "${tagTarget}"
     }, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) }, {
 <#list handlerInfo.publishedQueues as q>
       # @Queue(name = "${q.name}")

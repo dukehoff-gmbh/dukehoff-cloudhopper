@@ -171,7 +171,7 @@ target by its ID.
 
 | Tag | Value |
 |---|---|
-| `project` | the Maven `artifactId` |
+| `project` | the Maven property `cloudhopper.project` (in projects from the archetype `<groupId>.<artifactId>`), else the `artifactId` |
 | `project-version` | the project's version |
 | `framework-version` | the Cloudhopper version that generated the configuration |
 | `target` | the generator ID, for example `aws-terraform` |
@@ -192,6 +192,13 @@ How each target writes them:
   with one `cloudhopper:function=<ID>` tag per function of the container.
 - `knative`: labels `cloudhopper.eu/<name>` on every Knative service; the IDs
   of its functions are in the annotation `cloudhopper.eu/functions`.
+
+Project and function ID together identify a function; the function ID alone
+is unique only within a project. Projects from the archetype set
+`cloudhopper.project` once, when they are created, to `<groupId>.<artifactId>`;
+keep the value when you rename the artifact, so that the deployed functions
+keep their project. Renaming a function (`@Function(name)`) makes it a new
+function on every target.
 
 To add tags of your own, for example a cost center, set `cloudhopper_tags`
 (on `gcp-terraform`: `cloudhopper_labels`); the `cloudhopper` tags take
@@ -254,6 +261,7 @@ processor:
     <arg>-AconfigOutputDir=${project.build.directory}/deployment/${generator.id}</arg>
     <arg>-AartifactId=${project.artifactId}</arg>
     <arg>-Aversion=${project.version}</arg>
+    <arg>-Aproject=${cloudhopper.project}</arg>
     <arg>-Aclassifier=${jar.classifier}</arg>
     <arg>-AtargetDir=${project.build.directory}</arg>
 </compilerArgs>
