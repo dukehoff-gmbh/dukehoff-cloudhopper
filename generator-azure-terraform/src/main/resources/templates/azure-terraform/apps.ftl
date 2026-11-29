@@ -51,6 +51,9 @@ resource "azurerm_linux_function_app" "shared_function_app" {
   app_settings = merge({
     FUNCTIONS_WORKER_RUNTIME    = "java"
     AzureWebJobsDisableHomepage = "true"
+    # HandlerContext: the target and the region (the function ID comes from the function's name)
+    CLOUDHOPPER_TARGET          = "${tagTarget}"
+    CLOUDHOPPER_REGION          = azurerm_resource_group.function_rg.location
     WEBSITE_RUN_FROM_PACKAGE    = "${"$"}{azurerm_storage_blob.function_code.url}?${"$"}{trim(data.azurerm_storage_account_blob_container_sas.function_zip_sas.sas, "?")}"
     
     # Enable Application Logging (Filesystem)

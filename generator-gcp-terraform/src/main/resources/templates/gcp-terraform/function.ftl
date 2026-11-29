@@ -7,6 +7,10 @@
 locals {
   cloudhopper_function_${handlerInfo.functionId}_environment = merge({
     FUNCTION_MEMORY_MB       = ${handlerInfo.memory}
+    # HandlerContext: the function ID, the target and the region
+    CLOUDHOPPER_FUNCTION_ID  = "${handlerInfo.functionId}"
+    CLOUDHOPPER_TARGET       = "${tagTarget}"
+    CLOUDHOPPER_REGION       = var.gcp_region
     FUNCTION_TIMEOUT_SECONDS = ${handlerInfo.timeout}
 <#list handlerInfo.buckets as b>
     # @Bucket(name = "${b.name}"), defined in buckets.tf

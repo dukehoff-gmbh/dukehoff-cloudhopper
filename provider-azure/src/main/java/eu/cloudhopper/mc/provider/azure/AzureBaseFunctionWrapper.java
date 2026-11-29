@@ -332,9 +332,28 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * Adapter that translates Azure's {@link ExecutionContext} to Cloudhopper's
      * {@link HandlerContext}.
      */
+    /**
+     * @param azureFunctionName the name of an Azure function: the function ID, for the entry points
+     *                          other than the HTTP one with the suffix {@code _api},
+     *                          {@code _event} or {@code _scheduled}
+     * @return the function ID
+     */
+    static String functionId(String azureFunctionName) {
+        if (azureFunctionName == null) {
+            return null;
+        }
+        for (String suffix : new String[] {"_api", "_event", "_scheduled"}) {
+            if (azureFunctionName.endsWith(suffix)) {
+                return azureFunctionName.substring(0, azureFunctionName.length() - suffix.length());
+            }
+        }
+        return azureFunctionName;
+    }
+
     private static class AzureContextAdapter implements HandlerContext {
 
         private final ExecutionContext context;
+        private final boolean coldStart = eu.cloudhopper.mc.runtime.RuntimeEnvironment.nextInvocationIsColdStart();
 
         /**
          * Creates a new context adapter.
@@ -343,6 +362,17 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
          */
         public AzureContextAdapter(ExecutionContext context) {
             this.context = context;
+        }
+
+        @Override
+        public boolean isColdStart() {
+            return coldStart;
+        }
+
+        /** The function ID: the name of the Azure function without the suffix of its entry point. */
+        @Override
+        public String getFunctionId() {
+            return functionId(context.getFunctionName());
         }
 
         /**

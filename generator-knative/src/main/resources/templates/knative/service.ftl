@@ -60,6 +60,9 @@ spec:
           # the identity this service runs: it answers only the endpoints of its functions
           - name: CLOUDHOPPER_IDENTITY
             value: "${u}"
+          # HandlerContext.getTarget()
+          - name: CLOUDHOPPER_TARGET
+            value: "${tagTarget}"
           {{- with .Values.env }}
           {{- toYaml . | nindent 10 }}
           {{- end }}

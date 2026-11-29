@@ -32,7 +32,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class ${handlerInfo.handlerClassName}ScheduledJob extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
     public ${handlerInfo.handlerClassName}ScheduledJob() {
-        super(new ${handlerInfo.handlerClassName}());
+        super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
         LoggerFactory.getLogger(getClass()).info("Cloudhopper schedule ${handlerInfo.functionId}: cron ${springCron} in time zone ${scheduleTimezone}");
     }
 

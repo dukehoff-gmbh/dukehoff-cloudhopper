@@ -31,13 +31,41 @@ import java.util.UUID;
 public class LocalHandlerContext implements HandlerContext {
 
     private final String requestId;
+    private final String functionId;
+    private final boolean coldStart = eu.cloudhopper.mc.runtime.RuntimeEnvironment.nextInvocationIsColdStart();
 
     public LocalHandlerContext() {
         this(UUID.randomUUID().toString());
     }
 
     public LocalHandlerContext(String requestId) {
+        this(requestId, null);
+    }
+
+    /**
+     * @param requestId  the ID of the request
+     * @param functionId the function's ID; {@code null} reads {@code CLOUDHOPPER_FUNCTION_ID}
+     */
+    public LocalHandlerContext(String requestId, String functionId) {
         this.requestId = requestId;
+        this.functionId = functionId;
+    }
+
+    @Override
+    public String getFunctionId() {
+        return functionId != null ? functionId : HandlerContext.super.getFunctionId();
+    }
+
+    /** The target from {@code CLOUDHOPPER_TARGET} (Knative, Scaleway), else {@code springboot-http}. */
+    @Override
+    public String getTarget() {
+        String target = HandlerContext.super.getTarget();
+        return target != null ? target : "springboot-http";
+    }
+
+    @Override
+    public boolean isColdStart() {
+        return coldStart;
     }
 
     @Override
@@ -56,16 +84,19 @@ public class LocalHandlerContext implements HandlerContext {
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getInvokedFunctionArn() {
         return null;
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getLogGroupName() {
         return null;
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getLogStreamName() {
         return null;
     }

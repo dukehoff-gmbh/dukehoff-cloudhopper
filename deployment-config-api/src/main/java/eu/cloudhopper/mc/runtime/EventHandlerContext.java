@@ -51,6 +51,26 @@ public final class EventHandlerContext implements HandlerContext {
     }
 
     @Override
+    public String getFunctionId() {
+        return delegate.getFunctionId();
+    }
+
+    @Override
+    public String getTarget() {
+        return delegate.getTarget();
+    }
+
+    @Override
+    public java.util.Optional<String> getRegion() {
+        return delegate.getRegion();
+    }
+
+    @Override
+    public boolean isColdStart() {
+        return delegate.isColdStart();
+    }
+
+    @Override
     public String getRequestId() {
         return delegate.getRequestId();
     }
@@ -66,16 +86,19 @@ public final class EventHandlerContext implements HandlerContext {
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getInvokedFunctionArn() {
         return delegate.getInvokedFunctionArn();
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getLogGroupName() {
         return delegate.getLogGroupName();
     }
 
     @Override
+    @Deprecated(since = "1.12")
     public String getLogStreamName() {
         return delegate.getLogStreamName();
     }
