@@ -10,6 +10,27 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## 1.12
+
+- The generated functions carry tags (labels) with project, version, target,
+  identity and function ID on all targets, for cost allocation and for tools
+  that recognize a function across targets; `cloudhopper_tags` adds tags of
+  your own; see [Tags](platforms/generator-overview.md#tags)
+- `HandlerContext` is the same on every target: `getProject()`,
+  `getFunctionId()`, `getTarget()`, `getRegion()` and `isColdStart()`. The
+  AWS-only `getInvokedFunctionArn()`, `getLogGroupName()` and
+  `getLogStreamName()` are deprecated; see
+  [HandlerContext](modules/deployment-config-api.md#handlercontext)
+- The project ID in the tags and in `getProject()` is the Maven property
+  `cloudhopper.project`, else the `artifactId`; new projects from the archetype
+  set it to `<groupId>.<artifactId>`. To set it in an existing project, add
+  `<arg>-Aproject=${cloudhopper.project}</arg>` to the compiler arguments
+- Two functions of a project with the same `@Function` name (compared without
+  case) are a build error
+- Docs: [Services without a portable API](guides/platform-specific-services.md),
+  with email as the example: an interface of your own, one implementation per
+  target, selected by the target's Maven profile
+
 ## 1.11
 
 - AWS: the new `cloudhopper-maven-plugin` builds the native image
