@@ -118,6 +118,7 @@ public interface HandlerContext {
     int getMemoryLimitInMB();
 
     // the same on every target
+    String getProject();           // the project ID, as in the tag cloudhopper:project
     String getFunctionId();        // the name in @Function, as in the tag cloudhopper:function
     String getTarget();            // the generator ID, e.g. aws-terraform, knative
     Optional<String> getRegion();  // empty on Knative and Spring Boot
@@ -132,11 +133,11 @@ public interface HandlerContext {
 
 The platform adapter (e.g. AWS, Azure, GCP) supplies this to your function.
 The generated deployment configuration sets the values that are the same on
-every target (`CLOUDHOPPER_FUNCTION_ID`, `CLOUDHOPPER_TARGET`,
+every target (`CLOUDHOPPER_PROJECT`, `CLOUDHOPPER_FUNCTION_ID`, `CLOUDHOPPER_TARGET`,
 `CLOUDHOPPER_REGION`; on AWS the region comes from `AWS_REGION`, on Azure the
 function ID from the name of the Azure function). Outside a generated
-deployment, for example in a unit test, `getFunctionId()` and `getTarget()`
-return `null`; a Spring Boot application reports the target `springboot-http`.
+deployment, for example in a unit test, `getProject()`, `getFunctionId()` and
+`getTarget()` return `null`; a Spring Boot application reports the target `springboot-http`.
 
 `isColdStart()` is `true` for the first invocation of an instance (the
 process). The SnapStart priming and `@OnPrime` methods do not count; an

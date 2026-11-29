@@ -7,7 +7,8 @@
 locals {
   cloudhopper_function_${handlerInfo.functionId}_environment = merge({
     FUNCTION_MEMORY_MB       = ${handlerInfo.memory}
-    # HandlerContext: the function ID, the target and the region
+    # HandlerContext: project, function ID, target and region
+    CLOUDHOPPER_PROJECT      = "${tagProject}"
     CLOUDHOPPER_FUNCTION_ID  = "${handlerInfo.functionId}"
     CLOUDHOPPER_TARGET       = "${tagTarget}"
     CLOUDHOPPER_REGION       = var.gcp_region

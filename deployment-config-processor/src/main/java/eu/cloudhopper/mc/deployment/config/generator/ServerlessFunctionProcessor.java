@@ -73,7 +73,7 @@ import static javax.tools.Diagnostic.Kind.ERROR;
 @SupportedAnnotationTypes({"eu.cloudhopper.mc.annotations.Function", "eu.cloudhopper.mc.annotations.Reflective"})
 @SupportedOptions({"generatorId", "configOutputDir", "artifactId", "classifier", "version", "targetDir",
         AnnotationFeatureValidator.STRICT_OPTION, "runtime", "nativeArchitecture",
-        "nativeReflectionPackages"})
+        "nativeReflectionPackages", "project"})
 @SupportedSourceVersion(SourceVersion.RELEASE_11)
 public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
 

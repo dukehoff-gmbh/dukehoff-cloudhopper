@@ -56,6 +56,11 @@ public final class EventHandlerContext implements HandlerContext {
     }
 
     @Override
+    public String getProject() {
+        return delegate.getProject();
+    }
+
+    @Override
     public String getTarget() {
         return delegate.getTarget();
     }

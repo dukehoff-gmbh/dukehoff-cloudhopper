@@ -402,7 +402,10 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("nativeArchitecture", java.util.Objects.requireNonNullElse(options.get("nativeArchitecture"), "arm64").trim());
         dataModel.put("artifactDir", artifactDir(options));
         // the values of the tags (labels) on the generated functions, see tagging in the docs
-        dataModel.put("tagProject", java.util.Objects.requireNonNullElse(options.get("artifactId"), "").trim());
+        // the project ID: -Aproject (the Maven property cloudhopper.project), else the artifactId
+        String project = java.util.Objects.requireNonNullElse(options.get("project"), "").trim();
+        dataModel.put("tagProject", project.isEmpty()
+                ? java.util.Objects.requireNonNullElse(options.get("artifactId"), "").trim() : project);
         dataModel.put("tagProjectVersion", java.util.Objects.requireNonNullElse(options.get("version"), "").trim());
         dataModel.put("tagTarget", java.util.Objects.requireNonNullElse(options.get("generatorId"), "").trim());
         dataModel.put("tagFrameworkVersion", FRAMEWORK_VERSION);

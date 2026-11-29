@@ -165,7 +165,7 @@ resource "scaleway_container" "app" {
   privacy                      = var.privacy
   # cloudhopper:function: the IDs of the functions the container runs, the same on every target
   tags = concat(local.cloudhopper_tags, ["cloudhopper:identity=${each.key}"], [for f, u in local.cloudhopper_function_units : "cloudhopper:function=${f}" if u == each.key])
-  environment_variables        = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, var.environment_variables, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
+  environment_variables        = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, var.environment_variables, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
   secret_environment_variables = merge(local.cloudhopper_publisher_secrets, local.cloudhopper_blobstore_secrets, local.cloudhopper_keyvalue_secrets, { for name, value in local.cloudhopper_secrets : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, var.secret_environment_variables)
   # the cron triggers call the schedules; an in-process schedule would run in every instance
   args = ["--cloudhopper.schedules.in-process=false"]

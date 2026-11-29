@@ -36,7 +36,7 @@ import java.util.Map;
  *
  * <p>{@link #getFunctionId()}, {@link #getTarget()}, {@link #getRegion()} and
  * {@link #isColdStart()} are the same on every target; the generated deployment configuration
- * sets the environment variables they read ({@code CLOUDHOPPER_FUNCTION_ID},
+ * sets the environment variables they read ({@code CLOUDHOPPER_PROJECT}, {@code CLOUDHOPPER_FUNCTION_ID},
  * {@code CLOUDHOPPER_TARGET}, {@code CLOUDHOPPER_REGION}).</p>
  */
 public interface HandlerContext {
@@ -51,6 +51,19 @@ public interface HandlerContext {
      */
     default String getFunctionId() {
         return RuntimeEnvironment.get("CLOUDHOPPER_FUNCTION_ID");
+    }
+
+    /**
+     * The project the function belongs to: the Maven property {@code cloudhopper.project}
+     * (in projects from the archetype {@code <groupId>.<artifactId>}), else the
+     * {@code artifactId}; the same as in the tag {@code cloudhopper:project}. Together with
+     * {@link #getFunctionId()} it identifies the function.
+     *
+     * @return the project ID, or {@code null} if it is not known (e.g. outside a generated
+     *         deployment)
+     */
+    default String getProject() {
+        return RuntimeEnvironment.get("CLOUDHOPPER_PROJECT");
     }
 
     /**
