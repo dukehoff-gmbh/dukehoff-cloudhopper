@@ -145,6 +145,8 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
      * {@code @Function(identity)}, or empty for the default unit of the functions without one.
      */
     private final Map<String, String> functionUnits = new java.util.TreeMap<>();
+    /** The description of the functions for cloudhopper-manifest.json, written in the FINALIZE phase. */
+    private final ApplicationManifest manifest = new ApplicationManifest();
     private String generatorId;
 
     public GenericDeploymentConfigGenerator(ProcessingEnvironment processingEnv) {
@@ -202,6 +204,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                         handlerInfo.getIdentity());
             }
             functionUnits.put(handlerInfo.getFunctionId(), unit(handlerInfo));
+            manifest.addFunction(handlerInfo);
             Set<String> properties = identityConfigProperties.computeIfAbsent(handlerInfo.getIdentity(),
                     identity -> new java.util.TreeSet<>());
             handlerInfo.getConfigProperties().forEach(property -> properties.add(property.getName()));
@@ -232,6 +235,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
     public void generateApiResourceAndIntegration(String generatorId, String outputDir, HandlerInfo handlerInfo, HttpTrigger httpTrigger, ProcessingEnvironment env) throws ConfigGenerationException {
         Map<String, Object> dataModel = getApiIntegrationDataModelForTemplateRendering(handlerInfo, httpTrigger);
         saveHandlerInfo(handlerInfo, httpTrigger, outputDir);
+        manifest.addHttpTrigger(handlerInfo.getFunctionId(), httpTrigger.method(), httpTrigger.path());
         runPhase(processingEnv, GenerationPhase.API, dataModel, handlerInfo, outputDir, handlerInfo.getFunctionId().toLowerCase() + "_api");
     }
 
@@ -264,6 +268,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("units", new ArrayList<>(new java.util.TreeSet<>(functionUnits.values())));
         dataModel.put("functionUnits", functionUnits);
         saveFunctionUnits(configOutputDir);
+        saveManifest(configOutputDir, dataModel);
         dataModel.put("buckets", new ArrayList<>(buckets.values()));
         dataModel.put("bucketAccess", bucketAccess);
         dataModel.put("storageBuckets", storageBuckets);
@@ -294,6 +299,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         Map<String, Object> dataModel = createBaseDataModel(handlerInfo);
         dataModel.put("scheduleExpression", schedule.cron());
         dataModel.put("scheduleTimezone", schedule.timezone());
+        manifest.addScheduledTrigger(handlerInfo.getFunctionId(), schedule.cron(), schedule.timezone());
 
         try {
             runPhase(processingEnv, GenerationPhase.SCHEDULE, dataModel, handlerInfo, configOutputDir, handlerInfo.getFunctionId().toLowerCase() + "_schedule");
@@ -310,6 +316,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("eventSource", eventTrigger.source().name());
         dataModel.put("eventName", eventTrigger.name());
         dataModel.put("eventCreate", eventTrigger.create());
+        manifest.addEventTrigger(handlerInfo.getFunctionId(), eventTrigger.source().name(), eventTrigger.name());
         if (eventTrigger.source() == eu.cloudhopper.mc.annotations.EventSource.QUEUE) {
             queueConsumers.putIfAbsent(eventTrigger.name(), handlerInfo.getFunctionId());
             queueCreated.putIfAbsent(eventTrigger.name(), eventTrigger.create());
@@ -502,6 +509,20 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
             try (java.io.Writer out = java.nio.file.Files.newBufferedWriter(file)) {
                 units.store(out, "the deployment unit of each function; empty: the default unit");
             }
+        } catch (IOException e) {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, "Cannot write " + file + ": " + e.getMessage());
+        }
+    }
+
+    /** Writes cloudhopper-manifest.json, with the same project, version and target as the tags. */
+    private void saveManifest(String configOutputDir, Map<String, Object> dataModel) {
+        String json = manifest.toJson(String.valueOf(dataModel.get("tagProject")),
+                String.valueOf(dataModel.get("tagProjectVersion")), String.valueOf(dataModel.get("tagFrameworkVersion")),
+                String.valueOf(dataModel.get("tagTarget")));
+        java.nio.file.Path file = java.nio.file.Path.of(configOutputDir, ApplicationManifest.FILE_NAME);
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.writeString(file, json);
         } catch (IOException e) {
             processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, "Cannot write " + file + ": " + e.getMessage());
         }

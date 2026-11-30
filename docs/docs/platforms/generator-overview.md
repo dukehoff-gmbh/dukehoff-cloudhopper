@@ -68,6 +68,8 @@ runtime modules it needs:
 - [Knative](knative.md)
 - [Scaleway Serverless Containers](scaleway.md)
 
+All targets also write the same [application manifest](#application-manifest).
+
 ---
 
 ## Configuration
@@ -210,6 +212,57 @@ cloudhopper_tags = { "cost-center" = "4711" }   # scaleway-terraform: ["cost-cen
 
 On AWS, cost allocation reports show a tag only after it is activated as a
 cost allocation tag in the Billing console.
+
+## Application manifest
+
+Every target also writes `cloudhopper-manifest.json` into the root of the
+generated configuration (for example `target/deployment/aws-terraform`). It
+describes the functions of the application independently of the target, for
+tools that compare targets, check portability or report on a deployment:
+
+```json
+{
+  "manifestVersion": 1,
+  "project": "com.example.shop",
+  "projectVersion": "1.4.0",
+  "frameworkVersion": "1.13.0",
+  "target": "aws-terraform",
+  "functions": [
+    {
+      "id": "createorder",
+      "memory": 512,
+      "timeout": 30,
+      "minInstances": 0,
+      "identity": "orders",
+      "triggers": [ { "type": "http", "method": "POST", "path": "/orders" } ],
+      "bindings": {
+        "tables": [ { "name": "orders", "access": "readwrite" } ],
+        "buckets": [],
+        "publishes": [ "order-created" ],
+        "config": [ { "name": "smtp.host", "required": true } ]
+      }
+    }
+  ]
+}
+```
+
+| Field | Content |
+|---|---|
+| `manifestVersion` | the format version; it changes only for incompatible changes, so ignore fields you don't know |
+| `project`, `projectVersion`, `frameworkVersion`, `target` | the values of the [tags](#tags) |
+| `functions` | one entry per function, sorted by ID |
+| `id` | the function ID, as in the `function` tag |
+| `memory`, `timeout`, `minInstances` | from `@Function`, in MB, seconds and instances |
+| `identity` | `@Function(identity)`, empty without one |
+| `triggers` | `http` (`method`, `path`), `schedule` (`expression`, optional `timezone`), `event` (`source`: `queue` or `storage`, `name`) |
+| `bindings.tables`, `bindings.buckets` | `@Table` and `@Bucket` parameters, with `access` `read`, `write` or `readwrite` |
+| `bindings.publishes` | the queues the function sends to (`@Queue`) |
+| `bindings.config` | the `@ConfigProperty` names the function reads, and whether they are required |
+
+The manifest holds the structure of the application only: no class or package
+names, no configuration values, no tags of your own. It contains no timestamps
+or paths of the build machine: the same code gives the same file, and the
+manifests of two targets differ only in `target`.
 
 ## Terraform and provider versions
 
