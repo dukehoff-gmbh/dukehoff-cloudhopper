@@ -98,6 +98,12 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      */
     @Override
     public void service(HttpRequest request, HttpResponse response) throws IOException {
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(null)) {
+            serve(request, response);
+        }
+    }
+
+    private void serve(HttpRequest request, HttpResponse response) throws IOException {
         if (PUBSUB_MESSAGE_PUBLISHED.equals(request.getFirstHeader("ce-type").orElse(null))) {
             handlePubSubEvent(request, response);
             return;

@@ -58,6 +58,12 @@ keyvalue:
 # container resources, e.g. {limits: {memory: 512Mi}}
 resources: {}
 
+# the statistics line of each instance (CLOUDHOPPER-STATS) and its warnings (CLOUDHOPPER-WARN)
+# in the container log; see "Statistics and warnings" in the docs
+stats: true
+# the window of the statistics line, in seconds
+statsWindow: 60
+
 # additional environment variables, e.g. [{name: SPRING_PROFILES_ACTIVE, value: prod}]
 env: []
 

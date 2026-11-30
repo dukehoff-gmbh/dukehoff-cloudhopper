@@ -52,6 +52,7 @@ public class CompatibilityTestRunner {
                 new MemoryFunctionCompatibilityTest(),
                 new HandlerContextCompatibilityTest(),
                 new ManifestCompatibilityTest(),
+                new StatsCompatibilityTest(),
                 new TimeoutFunctionCompatibilityTest(),
                 new MinInstancesFunctionCompatibilityTest(),
                 new IdentityCompatibilityTest(),

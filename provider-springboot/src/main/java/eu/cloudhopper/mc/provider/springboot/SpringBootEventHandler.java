@@ -155,7 +155,10 @@ public abstract class SpringBootEventHandler<I, O> implements EventEndpoint {
                 parseTime(h.get("ce-time")),
                 deliveryAttempt,
                 attributes);
-        handler.handleRequest(parseBody(body, defaultSource), new EventHandlerContext(new LocalHandlerContext(UUID.randomUUID().toString(), functionId), meta));
+        I input = parseBody(body, defaultSource);
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(functionId)) {
+            handler.handleRequest(input, new EventHandlerContext(new LocalHandlerContext(UUID.randomUUID().toString(), functionId), meta));
+        }
     }
 
     private static Instant parseTime(String time) {

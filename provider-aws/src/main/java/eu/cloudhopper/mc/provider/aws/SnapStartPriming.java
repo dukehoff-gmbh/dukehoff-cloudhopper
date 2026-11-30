@@ -76,7 +76,8 @@ final class SnapStartPriming implements Resource {
 
     @Override
     public void afterRestore(Context<? extends Resource> context) {
-        // nothing to renew: the priming keeps no state
+        // the priming keeps no state; the statistics start afresh in the restored instance
+        eu.cloudhopper.mc.runtime.Invocations.restored();
     }
 
     /**

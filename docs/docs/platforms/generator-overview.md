@@ -264,6 +264,62 @@ names, no configuration values, no tags of your own. It contains no timestamps
 or paths of the build machine: the same code gives the same file, and the
 manifests of two targets differ only in `target`.
 
+## Statistics and warnings
+
+Every instance writes a short statistics line to its log (stdout), so that you
+can see how a function uses its resources without paying for custom metrics.
+The first line comes after the first invocation of an instance, so that a cold
+start is never lost; after that at most one line per function and window
+(60 seconds by default):
+
+```
+CLOUDHOPPER-STATS v=1 fn=com.example.shop/createorder window=60 n=40 cpu=2400 handler=8000 cold=0 rss=180
+```
+
+| Field | Content |
+|---|---|
+| `fn` | project and function ID, as in the [tags](#tags) |
+| `window` | the length of the window, in seconds |
+| `n` | invocations in the window |
+| `cpu` | CPU time of the process in the window, in ms, all threads including garbage collection |
+| `handler` | the summed wall-clock time of the invocations, in ms |
+| `cold` | cold starts in the window |
+| `init` | with a cold start: the time from the start of the process (or the restore of a SnapStart snapshot) to the first invocation, in ms |
+| `rss` | the peak resident memory of the process, in MB |
+| `fns` | only if several functions ran in the instance in this window: their number |
+
+- `cpu` against `handler` shows how much of its time a function computes
+  rather than waits. The CPU time has a resolution of 10 ms, so single
+  invocations say little; sums over many invocations are accurate.
+- Platforms give a function only part of a CPU at small memory sizes; a
+  function that computes then shows `cpu` well below `handler`.
+- Where one instance runs several functions (Azure, Knative, Scaleway, Spring
+  Boot), they share the CPU time of the process: each line gets the share of
+  its handler time, and `fns` says how many shared it.
+- Values a platform does not provide are left out. The line contains no
+  request data and no configuration values.
+
+An instance also warns once per condition:
+
+- `CLOUDHOPPER-WARN ... memory`: its peak memory exceeded 90 % of its memory
+  limit (the function's memory size, or the container's memory limit).
+- `CLOUDHOPPER-WARN ... cpu throttled`: the container reports CPU throttling
+  (cgroup `cpu.stat`), where the platform exposes it.
+
+The lines are written after an invocation, never in the background, and cost
+nothing measurable. To turn them off, or to change the window:
+
+| Target | Off | Window |
+|---|---|---|
+| Terraform targets | `cloudhopper_stats = false` | `cloudhopper_stats_window = 300` |
+| Knative | Helm value `stats: false` | Helm value `statsWindow: 300` |
+| Spring Boot | `CLOUDHOPPER_STATS=off` or `-Dcloudhopper.stats=off` | `CLOUDHOPPER_STATS_WINDOW` or `-Dcloudhopper.stats.window` |
+
+To observe invocations yourself, implement
+`eu.cloudhopper.mc.runtime.spi.InvocationObserver` and register it with
+`ServiceLoader` (`META-INF/services`); the providers call it around every
+invocation.
+
 ## Terraform and provider versions
 
 The generated Terraform requires Terraform `>= 1.5.0, < 2.0.0` (`required_version`)

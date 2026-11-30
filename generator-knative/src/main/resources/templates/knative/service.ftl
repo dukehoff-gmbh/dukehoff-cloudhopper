@@ -65,6 +65,10 @@ spec:
             value: "${tagProject}"
           - name: CLOUDHOPPER_TARGET
             value: "${tagTarget}"
+          - name: CLOUDHOPPER_STATS
+            value: {{ if .Values.stats }}"on"{{ else }}"off"{{ end }}
+          - name: CLOUDHOPPER_STATS_WINDOW
+            value: {{ .Values.statsWindow | default 60 | quote }}
           {{- with .Values.env }}
           {{- toYaml . | nindent 10 }}
           {{- end }}

@@ -59,6 +59,8 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
       CLOUDHOPPER_PROJECT     = "${tagProject}"
       CLOUDHOPPER_FUNCTION_ID = "${handlerInfo.functionId}"
       CLOUDHOPPER_TARGET      = "${tagTarget}"
+      CLOUDHOPPER_STATS       = var.cloudhopper_stats ? "on" : "off"
+      CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
     }, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) }, {
 <#list handlerInfo.publishedQueues as q>
       # @Queue(name = "${q.name}")

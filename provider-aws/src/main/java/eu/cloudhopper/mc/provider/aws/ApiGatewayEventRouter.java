@@ -167,6 +167,13 @@ public class ApiGatewayEventRouter<I, O> implements RequestHandler<Object, Objec
             primeRequestPath();
             return Map.of("primed", true);
         }
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(null)) {
+            return route(input, context);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object route(Object input, Context context) {
         if (input instanceof APIGatewayV2ProxyRequestEvent) {
             return proxy.handleRequest((APIGatewayV2ProxyRequestEvent) input, context);
         } else if (input instanceof APIGatewayV2HTTPEvent) {
