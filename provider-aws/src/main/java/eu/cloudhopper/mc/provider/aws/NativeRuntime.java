@@ -133,6 +133,8 @@ public final class NativeRuntime {
             return;
         }
         post("invocation/" + requestId + "/response", result, null);
+        // the caller has its response; code that runs now delays nobody
+        eu.cloudhopper.mc.runtime.Invocations.idle();
     }
 
     private void post(String path, byte[] body, String errorType) throws IOException {

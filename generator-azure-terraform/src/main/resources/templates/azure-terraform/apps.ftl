@@ -54,6 +54,8 @@ resource "azurerm_linux_function_app" "shared_function_app" {
     # HandlerContext: project, target and region (the function ID comes from the function's name)
     CLOUDHOPPER_PROJECT         = "${tagProject}"
     CLOUDHOPPER_TARGET          = "${tagTarget}"
+    CLOUDHOPPER_STATS           = var.cloudhopper_stats ? "on" : "off"
+    CLOUDHOPPER_STATS_WINDOW    = tostring(var.cloudhopper_stats_window)
     CLOUDHOPPER_REGION          = azurerm_resource_group.function_rg.location
     WEBSITE_RUN_FROM_PACKAGE    = "${"$"}{azurerm_storage_blob.function_code.url}?${"$"}{trim(data.azurerm_storage_account_blob_container_sas.function_zip_sas.sas, "?")}"
     

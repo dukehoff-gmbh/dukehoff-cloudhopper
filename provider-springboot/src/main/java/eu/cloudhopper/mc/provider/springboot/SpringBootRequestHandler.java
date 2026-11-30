@@ -98,7 +98,7 @@ public abstract class SpringBootRequestHandler<I, O> {
     public ResponseEntity<?> handle(I input, Map<String, String> pathParams, Map<String, String> queryParams,
                                     Map<String, String> headers) {
         O output;
-        try {
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(functionId)) {
             output = handler.handleRequest(input, pathParams, queryParams, Headers.of(headers),
                     new LocalHandlerContext(java.util.UUID.randomUUID().toString(), functionId));
         } catch (RuntimeException | LinkageError e) {

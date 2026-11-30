@@ -15,6 +15,20 @@ variable "cloudhopper_name_prefix" {
 # The directory of the built artifact. By default the Maven target directory, relative to this
 # module, so that the configuration also works from another directory or machine (e.g. a CI job
 # that checked out the build's target directory).
+# The statistics line of each instance (CLOUDHOPPER-STATS) and its warnings (CLOUDHOPPER-WARN) in
+# the logs; see "Statistics and warnings" in the docs.
+variable "cloudhopper_stats" {
+  description = "Write the CLOUDHOPPER-STATS line and the CLOUDHOPPER-WARN warnings of the functions to their logs"
+  type        = bool
+  default     = true
+}
+
+variable "cloudhopper_stats_window" {
+  description = "The window of the CLOUDHOPPER-STATS line, in seconds"
+  type        = number
+  default     = 60
+}
+
 # Tags of your own for the generated functions, e.g. { "cost-center" = "4711" }; the tags
 # cloudhopper:* (project, version, target, identity, function) are always set and take precedence.
 variable "cloudhopper_tags" {

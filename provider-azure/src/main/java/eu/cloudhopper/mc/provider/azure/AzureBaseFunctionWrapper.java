@@ -110,6 +110,12 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * @return the HTTP response message
      */
     protected HttpResponseMessage handleRequest(HttpRequestMessage<String> request, ExecutionContext context, String routePattern) {
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(invocationFunctionId(context))) {
+            return handleHttp(request, context, routePattern);
+        }
+    }
+
+    private HttpResponseMessage handleHttp(HttpRequestMessage<String> request, ExecutionContext context, String routePattern) {
         I input = null;
         if (expectsRequestBody(request)) {
             try {
@@ -182,7 +188,7 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * @param context the Azure execution context
      */
     protected void handleScheduledRequest(ExecutionContext context) {
-        try {
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(invocationFunctionId(context))) {
             handler.handleRequest(null, new AzureContextAdapter(context));
         } catch (Exception e) {
             context.getLogger().severe("Error in scheduled request: " + e.getMessage());
@@ -211,7 +217,9 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
             throw new IllegalArgumentException("Queue message " + id + " is not valid JSON for " + inputType, e);
         }
         EventMetadata meta = new EventMetadata(id, queueName, parseTime(insertionTime), (int) dequeueCount, null);
-        handler.handleRequest(input, new EventHandlerContext(new AzureContextAdapter(context), meta));
+        try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(invocationFunctionId(context))) {
+            handler.handleRequest(input, new EventHandlerContext(new AzureContextAdapter(context), meta));
+        }
     }
 
     /**
@@ -258,8 +266,15 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
             EventMetadata meta = new EventMetadata(event.path("id").asText(null), event.path("topic").asText(null),
                     parseTime(event.path("eventTime").asText(null)), (int) dequeueCount, attributes);
             I input = inputType == StorageEvent.class ? (I) storageEvent : null;
-            handler.handleRequest(input, new EventHandlerContext(new AzureContextAdapter(context), meta));
+            try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(invocationFunctionId(context))) {
+                handler.handleRequest(input, new EventHandlerContext(new AzureContextAdapter(context), meta));
+            }
         }
+    }
+
+    /** The function ID of an invocation, from the name of the Azure function. */
+    private static String invocationFunctionId(ExecutionContext context) {
+        return context == null ? null : functionId(context.getFunctionName());
     }
 
     private static Instant parseTime(String time) {

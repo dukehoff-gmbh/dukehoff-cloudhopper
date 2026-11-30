@@ -11,6 +11,8 @@ locals {
     CLOUDHOPPER_PROJECT      = "${tagProject}"
     CLOUDHOPPER_FUNCTION_ID  = "${handlerInfo.functionId}"
     CLOUDHOPPER_TARGET       = "${tagTarget}"
+    CLOUDHOPPER_STATS        = var.cloudhopper_stats ? "on" : "off"
+    CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
     CLOUDHOPPER_REGION       = var.gcp_region
     FUNCTION_TIMEOUT_SECONDS = ${handlerInfo.timeout}
 <#list handlerInfo.buckets as b>
