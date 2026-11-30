@@ -10,6 +10,22 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## 1.13
+
+- Every target writes `cloudhopper-manifest.json` next to the generated
+  configuration: a machine-readable description of the functions with their
+  memory, timeout, triggers, bindings and identity, without class names; see
+  [Application manifest](platforms/generator-overview.md#application-manifest)
+- Each instance writes a `CLOUDHOPPER-STATS` line to stdout once per window
+  (60 seconds by default) with invocations, CPU time, handler time and cold
+  starts, and a `CLOUDHOPPER-WARN` line when memory comes close to the limit or
+  the CPU is throttled. On by default on all targets; `cloudhopper_stats` and
+  `cloudhopper_stats_window` (Helm: `stats`, `statsWindow`) switch it off or
+  change the window; see
+  [Statistics and warnings](platforms/generator-overview.md#statistics-and-warnings)
+- SPI `InvocationObserver` for code of your own that wants to be told about
+  each invocation
+
 ## 1.12
 
 - The generated functions carry tags (labels) with project, version, target,
