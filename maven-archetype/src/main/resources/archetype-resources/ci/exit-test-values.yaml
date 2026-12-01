@@ -1,0 +1,37 @@
+# Helm values for the exit test (ci/exit-test.sh) on the kind cluster of ci/kind-setup.sh.
+# The chart's own values.yaml (target/deployment/knative/chart) lists all settings.
+
+kafka:
+  bootstrapServers: ["kafka.kafka.svc:9092"]
+
+# a single-node Kafka
+delivery:
+  deadLetterTopicPartitions: 1
+  deadLetterTopicReplicationFactor: 1
+
+# one instance stays up, so that the first request does not wait for a cold start
+scaling:
+  minScale: 1
+
+# the S3-compatible storage and the database of ci/kind-setup.sh; ci/exit-test.sh creates the
+# secrets and the buckets of the functions
+blobstore:
+  s3Endpoint: http://s3.blobstore.svc:8333
+  region: us-east-1
+  credentialsSecret: exit-test-blobstore
+keyvalue:
+  jdbcUrl: jdbc:postgresql://postgres.keyvalue.svc:5432/cloudhopper
+  credentialsSecret: exit-test-keyvalue
+
+# configuration of the functions (@ConfigProperty): the property as environment variable
+# (smtp.host -> SMTP_HOST), with test values
+env: []
+#  - name: SMTP_HOST
+#    value: localhost
+
+# secret configuration from Kubernetes secrets, e.g. created in the workflow from GitHub secrets:
+#   kubectl create secret generic report --from-literal=api-key="$REPORT_API_KEY"
+secrets: []
+#  - property: report.api-key
+#    secret: report
+#    key: api-key

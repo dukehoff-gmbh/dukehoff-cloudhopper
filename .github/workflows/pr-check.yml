@@ -33,6 +33,7 @@ jobs:
       scaleway: ${{ steps.diff.outputs.scaleway }}
       awsnative: ${{ steps.diff.outputs.awsnative }}
       springnative: ${{ steps.diff.outputs.springnative }}
+      exittest: ${{ steps.diff.outputs.exittest }}
     steps:
     - name: Check out code
       uses: actions/checkout@v7
@@ -54,7 +55,7 @@ jobs:
           cat changed.txt
           .github/scripts/affected-targets.sh < changed.txt > result.txt
         else
-          printf 'code=true\naws=true\nazure=true\ngcp=true\nspringboot=true\nknative=true\nscaleway=true\nawsnative=true\nspringnative=true\n' > result.txt
+          printf 'code=true\naws=true\nazure=true\ngcp=true\nspringboot=true\nknative=true\nscaleway=true\nawsnative=true\nspringnative=true\nexittest=true\n' > result.txt
         fi
         cat result.txt
         cat result.txt >> "$GITHUB_OUTPUT"
@@ -168,6 +169,95 @@ jobs:
   # Knative needs no cloud account either: a kind cluster on the runner with Knative
   # Serving, Eventing, the Kafka source and sink and a single-node Kafka
   # (test/knative/kind-setup.sh); the TCK installs the generated Helm chart there.
+  # The exit test template of the archetype (exitTest=true): a project for aws-terraform gets the
+  # knative profile, ci/kind-setup.sh and ci/exit-test.sh, which build it, install it on kind and run
+  # its smoke tests. An extra function with an identity of its own covers a second Knative service.
+  exit-test-template:
+    name: Exit test template
+    needs: [changes, build-and-validate]
+    if: needs.changes.outputs.exittest == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Set up Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Maven settings for CI (Maven Central fallback)
+      run: cp .github/maven/ci-settings.xml ~/.m2/settings.xml
+
+    - name: Cache Maven packages
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+        key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          ${{ runner.os }}-maven-
+
+    - name: Install kind
+      run: |
+        curl -sSLo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+        sudo install kind /usr/local/bin/kind
+
+    - name: Install the framework
+      run: mvn -B -ntp install -DskipTests
+
+    - name: Generate a project with the exit test
+      working-directory: ${{ runner.temp }}
+      run: |
+        version=$(mvn -B -q -f "$GITHUB_WORKSPACE/pom.xml" help:evaluate -Dexpression=project.version -DforceStdout)
+        mvn -B -ntp archetype:generate -DarchetypeGroupId=eu.cloudhopper.mc \
+          -DarchetypeArtifactId=cloudhopper-maven-archetype-core -DarchetypeVersion="$version" \
+          -DgroupId=com.example -DartifactId=exit-demo -Dversion=1.0-SNAPSHOT -Dpackage=com.example.demo \
+          -DgeneratorIds=aws-terraform -DexitTest=true -DinteractiveMode=false
+        cd exit-demo
+        test -f .github/workflows/exit-test.yml
+        cat > src/main/java/com/example/demo/Reader.java <<'JAVA'
+        package com.example.demo;
+        import eu.cloudhopper.mc.annotations.*;
+        public class Reader {
+            @Function(name = "read", identity = "reader")
+            @HttpTrigger(method = "GET", path = "/read")
+            public String read(@QueryParam("key") String key) { return "read " + key; }
+        }
+        JAVA
+        cat > src/test/java/com/example/demo/ReaderSmokeIT.java <<'JAVA'
+        package com.example.demo;
+        import static org.junit.jupiter.api.Assertions.assertEquals;
+        import eu.cloudhopper.mc.smoke.CloudhopperSmokeTest;
+        import org.junit.jupiter.api.Test;
+        @CloudhopperSmokeTest
+        class ReaderSmokeIT {
+            @Test
+            void readsOnTheServiceOfItsIdentity(ExitDemoClient client) {
+                assertEquals("read a", client.read("a").assertOk().body());
+            }
+        }
+        JAVA
+
+    - name: Create the cluster
+      working-directory: ${{ runner.temp }}/exit-demo
+      run: bash ci/kind-setup.sh
+
+    - name: Run the exit test
+      working-directory: ${{ runner.temp }}/exit-demo
+      run: bash ci/exit-test.sh -Dcloudhopper.smoke.requireAll=true
+
+    - name: Upload the report
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: exit-test-template-report
+        path: ${{ runner.temp }}/exit-demo/target/smoke-test-report.*
+        if-no-files-found: ignore
+        retention-days: 5
+
   tck-knative:
     name: TCK knative
     needs: [changes, build-and-validate]

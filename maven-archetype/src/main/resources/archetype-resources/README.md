@@ -1,3 +1,7 @@
+#if($exitTest == "true" && !$generatorIds.contains("knative"))
+## the exit test runs the project on Knative
+#set($generatorIds = "${generatorIds},knative")
+#end
 #set($h = '#')
 $h ${artifactId}
 

@@ -207,6 +207,17 @@ class SmokeClientTest {
     }
 
     @Test
+    void aFunctionCanHaveABaseUrlOfItsOwn() {
+        ShopClient unreachable = new ShopClient("http://127.0.0.1:1");
+        System.setProperty("cloudhopper.smoke.url.getorder", "http://127.0.0.1:" + server.getAddress().getPort());
+        try {
+            assertEquals("book", unreachable.getOrder("1", null, null).assertOk().body().item());
+        } finally {
+            System.clearProperty("cloudhopper.smoke.url.getorder");
+        }
+    }
+
+    @Test
     void noBaseUrlTellsHowToSetIt() {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> new ShopClient(null).baseUrl());
         assertTrue(e.getMessage().contains("-Dcloudhopper.smoke.url"), e.getMessage());

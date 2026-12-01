@@ -30,6 +30,8 @@ import java.time.Duration;
  * The settings of the smoke tests, from system properties or environment variables:
  * <ul>
  *   <li>{@code cloudhopper.smoke.url} / {@code CLOUDHOPPER_SMOKE_URL}: the base URL of the application</li>
+ *   <li>{@code cloudhopper.smoke.url.<function ID>} / {@code CLOUDHOPPER_SMOKE_URL_<FUNCTION_ID>}: the base URL
+ *       of one function, where functions have URLs of their own</li>
  *   <li>{@code cloudhopper.smoke.timeout} / {@code CLOUDHOPPER_SMOKE_TIMEOUT}: the timeout of a request, in
  *       seconds (60)</li>
  *   <li>{@code cloudhopper.smoke.wait} / {@code CLOUDHOPPER_SMOKE_WAIT}: how long the first request retries a
@@ -57,11 +59,11 @@ record SmokeSettings(String rawUrl, Duration timeout, Duration startWait) {
         return rawUrl;
     }
 
-    /** A system property, else the environment variable of the same name (upper case, '_' for '.'). */
+    /** A system property, else the environment variable of the same name (upper case, '_' for '.' and '-'). */
     static String setting(String property) {
         String value = System.getProperty(property);
         if (value == null || value.isBlank()) {
-            value = System.getenv(property.toUpperCase().replace('.', '_'));
+            value = System.getenv(property.toUpperCase(java.util.Locale.ROOT).replace('.', '_').replace('-', '_'));
         }
         return value == null || value.isBlank() ? null : value.trim();
     }

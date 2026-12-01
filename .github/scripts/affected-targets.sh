@@ -8,6 +8,9 @@
 #   awsnative=true|false   TCK of aws-terraform as a native image: only for changes to the AWS
 #                          runtime, generator and TCK (a native build takes minutes); a manual
 #                          run of the workflow runs it too
+#   exittest=true|false    the exit test template of the archetype (exitTest=true) on kind: for
+#                          changes to the archetype, the smoke tests, the Maven plugin and
+#                          everything the knative TCK runs for
 #   springnative=true|false TCK of knative with the Spring Boot application as a native image:
 #                          only for changes to the Spring Boot runtime and generator and the
 #                          Knative TCK, and on manual runs
@@ -40,7 +43,10 @@ target_of() {
       echo "aws awsnative" ;;
     # builds and smoke-tests the native image of aws-terraform
     cloudhopper-maven-plugin/*)
-      echo awsnative ;;
+      echo "awsnative exittest" ;;
+    # the smoke tests run in the exit test of the archetype
+    cloudhopper-smoke/*)
+      echo exittest ;;
     generator-azure-terraform/*|provider-azure/*|provider-azure-publisher/*|provider-azure-blobstore/*|provider-azure-keyvalue/*|test/system-tests/generator-azure-terraform/*|test/tck/generator-bindings/azure-terraform/*)
       echo azure ;;
     generator-gcp-terraform/*|provider-gcp/*|provider-gcp-publisher/*|provider-gcp-blobstore/*|provider-gcp-keyvalue/*|test/system-tests/generator-gcp-terraform/*|test/tck/generator-bindings/gcp-terraform/*)
@@ -57,6 +63,7 @@ target_of() {
 
 code=false
 all=false
+exittest=false
 hit=" "   # targets with a change, space separated
 
 while IFS= read -r path; do
@@ -74,7 +81,8 @@ while IFS= read -r path; do
   case "$path" in
     # built and tested by the build and the archetype test; no TCK deploys them
     # (skills/ is the Agent Skill the archetype packages)
-    maven-archetype/*|skills/*) continue ;;
+    maven-archetype/*) exittest=true; continue ;;
+    skills/*) continue ;;
     # the release workflow and the daily leftover check deploy nothing; the release has a dry run
     .github/workflows/release.yml|.github/workflows/tck-leftovers.yml) continue ;;
   esac
@@ -92,3 +100,8 @@ for t in "${TARGETS[@]}"; do
 done
 if [[ "$hit" == *" awsnative "* ]]; then echo "awsnative=true"; else echo "awsnative=false"; fi
 if [[ "$hit" == *" springnative "* ]]; then echo "springnative=true"; else echo "springnative=false"; fi
+if [ "$exittest" = true ] || [ "$all" = true ] || [[ "$hit" == *" knative "* ]] || [[ "$hit" == *" exittest "* ]]; then
+  echo "exittest=true"
+else
+  echo "exittest=false"
+fi
