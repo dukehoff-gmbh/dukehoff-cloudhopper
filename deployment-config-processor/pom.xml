@@ -61,5 +61,12 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- the base of the generated smoke test client, to compile it in the tests -->
+        <dependency>
+            <groupId>eu.cloudhopper.mc</groupId>
+            <artifactId>cloudhopper-smoke</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

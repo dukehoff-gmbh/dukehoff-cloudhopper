@@ -73,7 +73,7 @@ import static javax.tools.Diagnostic.Kind.ERROR;
 @SupportedAnnotationTypes({"eu.cloudhopper.mc.annotations.Function", "eu.cloudhopper.mc.annotations.Reflective"})
 @SupportedOptions({"generatorId", "configOutputDir", "artifactId", "classifier", "version", "targetDir",
         AnnotationFeatureValidator.STRICT_OPTION, "runtime", "nativeArchitecture",
-        "nativeReflectionPackages", "project"})
+        "nativeReflectionPackages", "project", SmokeClientGenerator.CLIENT_OPTION})
 @SupportedSourceVersion(SourceVersion.RELEASE_11)
 public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
 
@@ -142,6 +142,9 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 .getTypeElement("eu.cloudhopper.mc.runtime.StorageEvent")
                 .asType();
     }
+
+    /** The smoke test client of the functions. */
+    private final SmokeClientGenerator smokeClient = new SmokeClientGenerator();
 
     /** The metadata of @Reflective types and of -AnativeReflectionPackages. */
     private NativeReflectionMetadata nativeReflection;
@@ -334,6 +337,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                     deploymentGenerator.generateEventTrigger(
                             generatorId, configOutputDir, hinfo, event, processingEnv);
                 }
+                smokeClient.add(smokeFunction(m, fn, http, sched, event, params, pkg));
             } catch (ConfigGenerationException cex) {
                 processingEnv.getMessager().printMessage(ERROR,
                         cex.getMessage(), m);
@@ -341,6 +345,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
 
         if (round.processingOver()) {
+            writeSmokeClient();
             checkQueues();
             checkBuckets();
             checkTables();
@@ -352,6 +357,51 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
 
         return true;
+    }
+
+    /** A function for the smoke test client: its trigger and the parameters a caller passes. */
+    private SmokeClientGenerator.Fn smokeFunction(ExecutableElement m, Function fn, HttpTrigger http,
+            ScheduledTrigger sched, EventTrigger event, List<ParamInfo> params, String pkg) {
+        String id = fn.name().toLowerCase(java.util.Locale.ROOT);
+        String kind = http != null ? "http" : sched != null ? "schedule" : event != null ? "event" : "direct";
+        java.util.Set<ParamType> passed = switch (kind) {
+            case "http" -> java.util.EnumSet.of(ParamType.PATH, QUERY, HEADER, BODY);
+            case "schedule" -> java.util.EnumSet.noneOf(ParamType.class);
+            default -> java.util.EnumSet.of(BODY);
+        };
+        List<SmokeClientGenerator.Param> callerParams = new ArrayList<>();
+        for (int i = 0; i < params.size(); i++) {
+            ParamInfo p = params.get(i);
+            if (passed.contains(p.getType())) {
+                callerParams.add(new SmokeClientGenerator.Param(p.getType(), p.getName(),
+                        m.getParameters().get(i).asType(), p.getVarName()));
+            }
+        }
+        String method = http != null ? http.method().toUpperCase(java.util.Locale.ROOT) : "POST";
+        String path = switch (kind) {
+            case "http" -> http.path();
+            case "schedule" -> "/schedules/" + id;
+            case "event" -> "/events/" + id;
+            default -> "/functions/" + id;
+        };
+        TypeMirror result = kind.equals("schedule") || kind.equals("event")
+                ? typeUtils.getNoType(javax.lang.model.type.TypeKind.VOID) : m.getReturnType();
+        return new SmokeClientGenerator.Fn(fn.name(), kind, method, path, callerParams, result, pkg);
+    }
+
+    /** At the end of processing: writes the smoke test client, if there are functions. */
+    private void writeSmokeClient() {
+        if (smokeClient.isEmpty()) {
+            return;
+        }
+        try {
+            java.nio.file.Path file = smokeClient.write(java.nio.file.Path.of(targetDir),
+                    processingEnv.getOptions().get(SmokeClientGenerator.CLIENT_OPTION), artifactId, generatorId, typeUtils);
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, "Smoke test client: " + file);
+        } catch (java.io.IOException | RuntimeException e) {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
+                    "Cannot write the smoke test client: " + e.getMessage());
+        }
     }
 
     /**

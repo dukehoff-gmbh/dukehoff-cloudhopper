@@ -72,7 +72,7 @@ class InvocationStatsTest {
     @Test
     void theColdStartIsReportedAfterTheFirstInvocation() {
         invoke("pricelist", true, 200, 120);
-        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=0 n=1 cpu=120 handler=200 cold=1 init=850 rss=180"),
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=0 n=1 cpu=120 idle=0 handler=200 cold=1 init=850 rss=180"),
                 lines);
     }
 
@@ -87,21 +87,23 @@ class InvocationStatsTest {
         assertTrue(lines.isEmpty(), "within the window: " + lines);
         sources.advance(2000, 0);
         invoke("pricelist", false, 200, 60);
-        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=61 n=40 cpu=2400 handler=8000 cold=0 rss=180"),
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=61 n=40 cpu=2400 idle=0 handler=8000 cold=0 rss=180"),
                 lines);
     }
 
     @Test
-    void functionsOfOneInstanceShareItsCpuByHandlerTime() {
+    void overlappingInvocationsSplitTheCpuOfTheOverlap() {
         stats.started("a", true);
         stats.started("b", false);
         sources.advance(100, 100);
         stats.finished("b", 25_000_000);
-        // the first window ended with b; a finishes in the next one
+        // the first window ended with b; a, still running, keeps its half for the next one
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=0 n=1 cpu=50 idle=0 handler=25 cold=0 rss=180"),
+                lines);
         lines.clear();
         sources.advance(60_000, 300);
         stats.finished("a", 75_000_000);
-        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/a window=60 n=1 cpu=300 handler=75 cold=0 rss=180"),
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/a window=60 n=1 cpu=350 idle=0 handler=75 cold=1 init=850 rss=180"),
                 lines);
     }
 
@@ -114,7 +116,7 @@ class InvocationStatsTest {
         sources.advance(60_000, 400);
         stats.finished("b", 100_000_000);
         // b ends the window: a has not finished yet, so it is not in the line
-        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=60 n=1 cpu=400 handler=100 cold=0 rss=180"),
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=60 n=1 cpu=200 idle=0 handler=100 cold=0 rss=180"),
                 lines);
         lines.clear();
         invoke("b", false, 100, 100);
@@ -122,8 +124,23 @@ class InvocationStatsTest {
         sources.advance(60_000, 0);
         invoke("b", false, 100, 100);
         assertEquals(List.of(
-                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/a window=60 n=1 cpu=120 handler=300 cold=0 rss=180 fns=2",
-                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=60 n=2 cpu=80 handler=200 cold=0 rss=180 fns=2"),
+                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/a window=60 n=1 cpu=250 idle=0 handler=300 cold=0 rss=180 fns=2",
+                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=60 n=2 cpu=150 idle=0 handler=200 cold=0 rss=180 fns=2"),
+                lines);
+    }
+
+    @Test
+    void cpuBetweenInvocationsIsIdleNotCpu() {
+        invoke("a", true, 200, 120);
+        lines.clear();
+        invoke("a", false, 100, 60);
+        sources.advance(30_000, 450); // JIT and GC while no request runs
+        invoke("b", false, 200, 10);
+        sources.advance(30_000, 0);
+        invoke("a", false, 100, 60);
+        assertEquals(List.of(
+                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/a window=60 n=2 cpu=120 idle=225 handler=200 cold=0 rss=180 fns=2",
+                "CLOUDHOPPER-STATS v=1 fn=com.example.shop/b window=60 n=1 cpu=10 idle=225 handler=200 cold=0 rss=180 fns=2"),
                 lines);
     }
 
@@ -174,7 +191,7 @@ class InvocationStatsTest {
         stats.restored();
         sources.advance(40, 0);
         invoke("a", true, 100, 50);
-        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=p/a window=0 n=1 cpu=50 handler=100 cold=1 init=40 rss=180"
+        assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=p/a window=0 n=1 cpu=50 idle=0 handler=100 cold=1 init=40 rss=180"
                 .replace("p/a", "com.example.shop/a")), lines);
     }
 }

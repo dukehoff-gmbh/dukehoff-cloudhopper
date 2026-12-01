@@ -15,6 +15,7 @@ const sidebars = {
                 'guides/writing-functions',
                 'guides/customizing-targets',
                 'guides/platform-specific-services',
+                'guides/smoke-tests',
                 'modules/maven-archetype',
             ],
         },

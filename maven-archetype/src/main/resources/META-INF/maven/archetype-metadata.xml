@@ -71,6 +71,13 @@
                 <include>**/*.java</include>
             </includes>
         </fileSet>
+        <!-- the smoke test against the deployed application (mvn verify -Psmoke) -->
+        <fileSet filtered="true" packaged="true">
+            <directory>src/test/java</directory>
+            <includes>
+                <include>**/*.java</include>
+            </includes>
+        </fileSet>
         <!-- the Spring Boot entry point; compiled only by the springboot-http, knative and scaleway-terraform profiles -->
         <fileSet filtered="true" packaged="true">
             <directory>src/main/springboot-http</directory>

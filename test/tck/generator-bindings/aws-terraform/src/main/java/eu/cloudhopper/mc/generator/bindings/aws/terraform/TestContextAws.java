@@ -407,6 +407,12 @@ public class TestContextAws implements TestContext {
 
     @Override
     public List<String> fetchLogs(String functionName) {
+        return fetchLogs(functionName, null);
+    }
+
+    /** A log group outlives a run of the TCK: only the events since {@code since} (at most one hour back). */
+    @Override
+    public List<String> fetchLogs(String functionName, java.time.Instant since) {
         String sanitizedFunctionName = functionName.toLowerCase();
         usedFunctions.add(sanitizedFunctionName);
         try {
@@ -416,11 +422,14 @@ public class TestContextAws implements TestContext {
             // and the LastEventTime of a stream is only updated with a delay
             List<String> lines = new ArrayList<>();
             String token = null;
-            long since = System.currentTimeMillis() - java.time.Duration.ofHours(1).toMillis();
+            long from = System.currentTimeMillis() - java.time.Duration.ofHours(1).toMillis();
+            if (since != null) {
+                from = Math.max(from, since.toEpochMilli());
+            }
             do {
                 FilterLogEventsResponse response = logsClient.filterLogEvents(FilterLogEventsRequest.builder()
                         .logGroupName(logGroupName)
-                        .startTime(since)
+                        .startTime(from)
                         .nextToken(token)
                         .build());
                 response.events().forEach(event -> lines.add(event.message()));

@@ -84,6 +84,9 @@ my-function
 ├── pom.xml
 ├── README.md
 └── src
+    ├── test
+    │   └── java/com/example/fn
+    │       └── HelloSmokeIT.java               // smoke test against the deployment (mvn verify -Psmoke)
     └── main
         ├── java
         │   └── com
@@ -195,6 +198,13 @@ For `scaleway-terraform` the project also uses this entry point and builds
 `<artifactId>-<version>-scaleway-terraform.jar`. `target/deployment/scaleway-terraform`
 contains the Dockerfile and the Terraform; see the
 [Scaleway setup guide](../setup/scaleway-prerequisites.md).
+
+With the service running, the example smoke test calls it through the client
+that is generated from the functions; see [Smoke tests](../guides/smoke-tests.md):
+
+```bash
+mvn verify -Pspringboot-http,smoke -Dcloudhopper.smoke.url=http://localhost:8080
+```
 
 ## Deploy with Terraform
 
