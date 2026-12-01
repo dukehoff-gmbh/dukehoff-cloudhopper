@@ -273,11 +273,17 @@ public class TestContextGcp implements TestContext {
 
     @Override
     public List<String> fetchLogs(String functionName) {
+        return fetchLogs(functionName, null);
+    }
+
+    /** Cloud Logging keeps the lines of earlier runs of the same service names: only those since {@code since}. */
+    @Override
+    public List<String> fetchLogs(String functionName, java.time.Instant since) {
         try (Logging logging = LoggingOptions.getDefaultInstance().getService()) {
             String filter = String.format(
                     "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"%s\"",
                     functionName
-            );
+            ) + (since == null ? "" : " AND timestamp>=\"" + since + "\"");
 
             Page<LogEntry> entries = logging.listLogEntries(Logging.EntryListOption.filter(filter));
 

@@ -31,6 +31,15 @@ public interface TestContext {
     String getHttpUrl(String functionName);
     Object invokeFunctionDirect(String functionName, Object input);
     List<String> fetchLogs(String functionName);
+
+    /**
+     * The log lines of a function written since a point in time, so that a test does not read the
+     * lines of an earlier run of the same functions. Contexts whose log store keeps no earlier
+     * runs return all lines.
+     */
+    default List<String> fetchLogs(String functionName, java.time.Instant since) {
+        return fetchLogs(functionName);
+    }
     void deployTestFunctions();
     void cleanupTestFunctions();
 
