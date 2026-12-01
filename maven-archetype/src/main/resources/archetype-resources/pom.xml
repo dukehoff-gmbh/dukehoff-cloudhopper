@@ -53,6 +53,17 @@
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <!-- makes the prefix "cloudhopper" known, e.g. mvn cloudhopper:smoke-init and
+                     mvn cloudhopper:smoke-test -Dcloudhopper.smoke.url=... -->
+                <plugin>
+                    <groupId>eu.cloudhopper.mc</groupId>
+                    <artifactId>cloudhopper-maven-plugin</artifactId>
+                    <version>\${cloudhopper.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <!-- The generated deployment depends on the options of the annotation processor (target,
                  runtime, architecture). An incremental build does not run the processor again when

@@ -9,7 +9,8 @@
     <artifactId>cloudhopper-maven-plugin</artifactId>
     <name>Cloudhopper: Maven Plugin</name>
     <description>Builds the native image of aws-terraform functions (cloudhopper:native-image) and runs it locally
-        against the Lambda Runtime Interface Emulator (cloudhopper:native-smoke).</description>
+        against the Lambda Runtime Interface Emulator (cloudhopper:native-smoke); creates and runs smoke tests
+        against a deployed application from the application manifest (cloudhopper:smoke-init, cloudhopper:smoke-test).</description>
     <packaging>maven-plugin</packaging>
 
     <properties>
