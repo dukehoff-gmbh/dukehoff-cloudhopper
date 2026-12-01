@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
+## the smoke test client, named after the artifactId: my-shop -> MyShopClient
+#set($clientName = "")
+#foreach($part in $artifactId.split("[^A-Za-z0-9_]"))
+#if($part.length() > 0)
+#set($clientName = "${clientName}${part.substring(0,1).toUpperCase()}${part.substring(1)}")
+#end
+#end
+#set($clientName = "${clientName}Client")
 
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -50,10 +58,48 @@
             <version>2.1.1</version>
             <scope>provided</scope>
         </dependency>
+        <!-- smoke tests against the deployed application (*IT, mvn verify -Psmoke): the base of the generated
+             client ${package}.${clientName} and @CloudhopperSmokeTest -->
+        <dependency>
+            <groupId>eu.cloudhopper.mc</groupId>
+            <artifactId>cloudhopper-smoke</artifactId>
+            <version>\${cloudhopper.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <!-- makes the prefix "cloudhopper" known, e.g. mvn cloudhopper:smoke-report -->
+                <plugin>
+                    <groupId>eu.cloudhopper.mc</groupId>
+                    <artifactId>cloudhopper-maven-plugin</artifactId>
+                    <version>\${cloudhopper.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
+            <!-- the smoke test client that the annotation processor generates from the functions -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>add-smoke-client</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>\${project.build.directory}/generated-test-sources/cloudhopper</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- The generated deployment depends on the options of the annotation processor (target,
                  runtime, architecture). An incremental build does not run the processor again when
                  only these change, e.g. -Paws-terraform,aws-native after -Paws-terraform: then the
@@ -110,6 +156,7 @@
                         <arg>-Aruntime=\${cloudhopper.runtime}</arg>
                         <arg>-AnativeArchitecture=\${native.architecture}</arg>
                         <arg>-AnativeReflectionPackages=\${native.reflection.packages}</arg>
+                        <arg>-AsmokeClient=${package}.${clientName}</arg>
                     </compilerArgs>
                 </configuration>
             </plugin>
@@ -595,6 +642,41 @@
             </build>
         </profile>
 #end
+        <!-- smoke tests against the deployed application, together with the profile of its target:
+             mvn verify -Pknative,smoke -Dcloudhopper.smoke.url=http://... runs the *IT classes and writes
+             target/smoke-test-report.json -->
+        <profile>
+            <id>smoke</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <version>3.5.3</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>eu.cloudhopper.mc</groupId>
+                        <artifactId>cloudhopper-maven-plugin</artifactId>
+                        <version>\${cloudhopper.version}</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>smoke-report</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>

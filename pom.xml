@@ -92,6 +92,7 @@
         <module>provider-http</module>
         <module>provider-springboot</module>
         <module>cloudhopper-maven-plugin</module>
+        <module>cloudhopper-smoke</module>
         <module>test/tck/api</module>
         <module>test/system-tests/test-functions</module>
         <module>test/system-tests/generator-aws-terraform</module>
