@@ -43,6 +43,13 @@ import java.util.function.Consumer;
  * ends after the first invocation, so that a cold start is reported even if the instance gets
  * no second one.
  * <p>
+ * {@code cpu} is the CPU time of the process while invocations of the function ran; when
+ * invocations of several functions overlap, the CPU of that time is split between them by the
+ * number of their running invocations. {@code idle} is the CPU time of the instance between
+ * invocations (JIT compilation, garbage collection, background threads), which only exists where
+ * the platform does not freeze the instance between requests; it is split between the functions
+ * of the window by their handler time.
+ * <p>
  * {@code CLOUDHOPPER_STATS=off} (or the system property {@code cloudhopper.stats}) turns it off;
  * {@code CLOUDHOPPER_STATS_WINDOW} ({@code cloudhopper.stats.window}) sets the window in seconds.
  */
@@ -80,6 +87,7 @@ final class InvocationStats implements InvocationObserver {
     private static final class FunctionWindow {
         int invocations;
         long handlerNanos;
+        long cpuNanos;
         int coldStarts;
         long initMillis = -1;
     }
@@ -91,7 +99,12 @@ final class InvocationStats implements InvocationObserver {
 
     private final Map<String, FunctionWindow> functions = new TreeMap<>();
     private long windowStart = -1;
-    private long windowStartCpu;
+    /** The CPU time of the process at the last start, end or flush; -1 before the first invocation or if unknown. */
+    private long lastCpu = -1;
+    /** The CPU time between invocations in this window. */
+    private long idleNanos;
+    /** The running invocations, by function; across windows. */
+    private final Map<String, Integer> running = new TreeMap<>();
     private boolean firstWindow = true;
     private long initStartMillis;
     private long throttledAtStart = Long.MIN_VALUE;
@@ -139,11 +152,12 @@ final class InvocationStats implements InvocationObserver {
         long now = sources.nanoTime();
         if (windowStart < 0) {
             windowStart = now;
-            windowStartCpu = sources.processCpuNanos();
             if (throttledAtStart == Long.MIN_VALUE) {
                 throttledAtStart = sources.throttledPeriods();
             }
         }
+        accountCpu();
+        running.merge(functionId, 1, Integer::sum);
         seen.add(functionId);
         FunctionWindow function = functions.computeIfAbsent(functionId, id -> new FunctionWindow());
         if (coldStart) {
@@ -156,6 +170,8 @@ final class InvocationStats implements InvocationObserver {
 
     @Override
     public synchronized void finished(String functionId, long durationNanos) {
+        accountCpu();
+        running.computeIfPresent(functionId, (id, n) -> n > 1 ? n - 1 : null);
         FunctionWindow function = functions.computeIfAbsent(functionId, id -> new FunctionWindow());
         function.invocations++;
         function.handlerNanos += durationNanos;
@@ -168,17 +184,44 @@ final class InvocationStats implements InvocationObserver {
     public synchronized void restored() {
         // the invocations before the snapshot (priming) are not those of this instance
         functions.clear();
+        running.clear();
         windowStart = -1;
+        lastCpu = -1;
+        idleNanos = 0;
         firstWindow = true;
         initStartMillis = sources.currentTimeMillis();
         throttledAtStart = Long.MIN_VALUE;
     }
 
+    /**
+     * Assigns the CPU time since the last event: to the running invocations, in equal parts per
+     * invocation, or to {@code idle} when none runs. The CPU before the first invocation is the
+     * start of the instance, which {@code init} reports.
+     */
+    private void accountCpu() {
+        long cpu = sources.processCpuNanos();
+        if (cpu < 0) {
+            lastCpu = -1;
+            return;
+        }
+        if (lastCpu >= 0) {
+            long delta = Math.max(0, cpu - lastCpu);
+            int total = running.values().stream().mapToInt(Integer::intValue).sum();
+            if (total == 0) {
+                idleNanos += delta;
+            } else {
+                running.forEach((id, n) -> functions.computeIfAbsent(id, i -> new FunctionWindow()).cpuNanos
+                        += delta * n / total);
+            }
+        }
+        lastCpu = cpu;
+    }
+
     /** Writes the lines of the window and starts the next one. */
     private void flush() {
         long now = sources.nanoTime();
-        long cpu = sources.processCpuNanos();
-        long cpuMillis = cpu >= 0 && windowStartCpu >= 0 ? (cpu - windowStartCpu) / 1_000_000 : -1;
+        accountCpu();
+        boolean cpuKnown = lastCpu >= 0;
         long peakKb = sources.peakRssKb();
         long seconds = Math.max(0, Math.round((now - windowStart) / 1e9));
         long handlerTotal = functions.values().stream().mapToLong(f -> f.handlerNanos).sum();
@@ -190,11 +233,12 @@ final class InvocationStats implements InvocationObserver {
             }
             StringBuilder line = new StringBuilder("CLOUDHOPPER-STATS v=1 fn=").append(project).append('/')
                     .append(entry.getKey()).append(" window=").append(seconds).append(" n=").append(f.invocations);
-            if (cpuMillis >= 0) {
-                // several functions in one instance share its CPU: each gets the share of its handler time
-                long share = active <= 1 || handlerTotal == 0 ? cpuMillis
-                        : Math.round(cpuMillis * (double) f.handlerNanos / handlerTotal);
-                line.append(" cpu=").append(share);
+            if (cpuKnown) {
+                line.append(" cpu=").append(f.cpuNanos / 1_000_000);
+                // the CPU between invocations belongs to the instance: each function gets the share of its handler time
+                long idle = active <= 1 || handlerTotal == 0 ? idleNanos
+                        : Math.round(idleNanos * (double) f.handlerNanos / handlerTotal);
+                line.append(" idle=").append(idle / 1_000_000);
             }
             line.append(" handler=").append(f.handlerNanos / 1_000_000);
             line.append(" cold=").append(f.coldStarts);
@@ -210,9 +254,10 @@ final class InvocationStats implements InvocationObserver {
             out.accept(line.toString());
         }
         warn(peakKb);
-        functions.clear();
+        // a function whose invocations still run keeps the CPU they used so far for its next line
+        functions.entrySet().removeIf(e -> e.getValue().invocations > 0 || !running.containsKey(e.getKey()));
+        idleNanos = 0;
         windowStart = now;
-        windowStartCpu = cpu;
         firstWindow = false;
     }
 

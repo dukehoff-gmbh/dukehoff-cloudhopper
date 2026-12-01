@@ -273,7 +273,7 @@ start is never lost; after that at most one line per function and window
 (60 seconds by default):
 
 ```
-CLOUDHOPPER-STATS v=1 fn=com.example.shop/createorder window=60 n=40 cpu=2400 handler=8000 cold=0 rss=180
+CLOUDHOPPER-STATS v=1 fn=com.example.shop/createorder window=60 n=40 cpu=2400 idle=150 handler=8000 cold=0 rss=180
 ```
 
 | Field | Content |
@@ -281,7 +281,8 @@ CLOUDHOPPER-STATS v=1 fn=com.example.shop/createorder window=60 n=40 cpu=2400 ha
 | `fn` | project and function ID, as in the [tags](#tags) |
 | `window` | the length of the window, in seconds |
 | `n` | invocations in the window |
-| `cpu` | CPU time of the process in the window, in ms, all threads including garbage collection |
+| `cpu` | CPU time of the process while invocations of the function ran, in ms, all threads including garbage collection |
+| `idle` | CPU time of the process between invocations in the window, in ms (JIT compilation, garbage collection, background threads) |
 | `handler` | the summed wall-clock time of the invocations, in ms |
 | `cold` | cold starts in the window |
 | `init` | with a cold start: the time from the start of the process (or the restore of a SnapStart snapshot) to the first invocation, in ms |
@@ -293,9 +294,14 @@ CLOUDHOPPER-STATS v=1 fn=com.example.shop/createorder window=60 n=40 cpu=2400 ha
   invocations say little; sums over many invocations are accurate.
 - Platforms give a function only part of a CPU at small memory sizes; a
   function that computes then shows `cpu` well below `handler`.
-- Where one instance runs several functions (Azure, Knative, Scaleway, Spring
-  Boot), they share the CPU time of the process: each line gets the share of
-  its handler time, and `fns` says how many shared it.
+- `idle` is close to 0 on Lambda, which freezes an instance between
+  invocations. Where the instance keeps running (Cloud Run, Azure, Knative,
+  Scaleway, Spring Boot), it is the work the JVM does in the background; it
+  costs CPU but belongs to no invocation.
+- Where invocations of several functions overlap in one instance (Azure,
+  Knative, Scaleway, Spring Boot), the CPU time of the overlap is split between
+  them by the number of their running invocations; `idle` is split by handler
+  time, and `fns` says how many functions shared the instance.
 - Values a platform does not provide are left out. The line contains no
   request data and no configuration values.
 

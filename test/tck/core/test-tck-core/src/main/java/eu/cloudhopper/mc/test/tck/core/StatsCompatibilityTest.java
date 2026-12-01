@@ -40,6 +40,8 @@ import org.junit.Assert;
  * instance reports its cold start.
  * <p>
  * The first window of an instance ends after its first invocation, later windows after 60 s.
+ * {@code cpu} counts only the CPU time during invocations, {@code idle} the CPU time between them
+ * (JIT, GC), which exists where the platform does not freeze an instance between requests.
  * Several functions in one instance (Azure, Knative, Scaleway, Spring Boot) share its CPU time
  * ({@code fns} &gt; 1); there the CPU values depend on the other tests and are not checked.
  */
@@ -54,6 +56,8 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
 
     @Override
     public void run(TestContext context) throws Exception {
+        // only the lines of this run: a log store may keep those of an earlier run of the same functions
+        java.time.Instant since = java.time.Instant.now().minusSeconds(60);
         context.invokeFunctionDirect(COMPUTE, null);
         context.invokeFunctionDirect(WAIT, null);
         // the next invocations end the 60 s window of instances that had invocations before
@@ -67,10 +71,10 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
         List<Map<String, String>> all = List.of();
         // logs reach the platform's log store with a delay (minutes on Azure Application Insights)
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            List<String> logs = context.fetchLogs(COMPUTE);
+            List<String> logs = context.fetchLogs(COMPUTE, since);
             all = stats(logs, "");
             compute = stats(logs, COMPUTE);
-            waiting = stats(context.fetchLogs(WAIT), WAIT);
+            waiting = stats(context.fetchLogs(WAIT, since), WAIT);
             if (!compute.isEmpty() && !waiting.isEmpty()) {
                 break;
             }
@@ -85,6 +89,9 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
         for (Map<String, String> line : concat(compute, waiting)) {
             Assert.assertTrue("invocations: " + line, number(line, "n") >= 1);
             Assert.assertTrue("handler time: " + line, number(line, "handler") >= 0);
+            if (line.containsKey("cpu")) {
+                Assert.assertTrue("the CPU time between invocations: " + line, number(line, "idle") >= 0);
+            }
             if (line.containsKey("rss")) {
                 Assert.assertTrue("peak memory: " + line, number(line, "rss") > 0);
             }
