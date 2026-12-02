@@ -264,6 +264,44 @@ names, no configuration values, no tags of your own. It contains no timestamps
 or paths of the build machine: the same code gives the same file, and the
 manifests of two targets differ only in `target`.
 
+### Upload the manifest
+
+The goal `cloudhopper:manifest-upload` sends the manifest of a build with an
+HTTP `POST` (`Content-Type: application/json`) to a URL, for a server that
+collects the manifests of several projects and targets. It is not bound to a
+phase; call it after the build:
+
+```bash
+mvn package -Paws-terraform cloudhopper:manifest-upload
+```
+
+The URL and an optional token come from the environment or from a server entry
+in your `settings.xml`, never from the POM:
+
+```xml
+<server>
+  <id>cloudhopper-manifest</id>
+  <password>your-token</password>
+  <configuration>
+    <url>https://manifests.example.com/api/manifests</url>
+  </configuration>
+</server>
+```
+
+| Property | Content |
+|---|---|
+| `cloudhopper.manifest.url` | the URL; else the environment variable `CLOUDHOPPER_MANIFEST_URL`, else `<url>` of the server entry |
+| `cloudhopper.manifest.serverId` | the server entry, `cloudhopper-manifest` by default; its password (encrypted passwords work) is the token, unless `CLOUDHOPPER_MANIFEST_TOKEN` is set |
+| `cloudhopper.manifest.target` | the target whose manifest to send, if the build has several |
+| `cloudhopper.manifest.file` | another manifest file |
+| `cloudhopper.manifest.failOnError` | `true` fails the build when the upload fails or no URL is set; by default the goal only logs a warning |
+| `cloudhopper.manifest.timeout` | connect and request timeout in seconds, 30 by default |
+| `cloudhopper.manifest.skip` | skips the goal |
+
+The token is sent as `Authorization: Bearer`, only over HTTPS (plain HTTP only to
+`localhost`, for local tests), and redirects are not followed. Without a URL the
+goal does nothing, so it can stay in a build that runs on machines without one.
+
 ## Statistics and warnings
 
 Every instance writes a short statistics line to its log (stdout), so that you

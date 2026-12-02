@@ -10,7 +10,7 @@
     <name>Cloudhopper: Maven Plugin</name>
     <description>Builds the native image of aws-terraform functions (cloudhopper:native-image) and runs it locally
         against the Lambda Runtime Interface Emulator (cloudhopper:native-smoke); writes the report of the smoke tests
-        (cloudhopper:smoke-report).</description>
+        (cloudhopper:smoke-report); uploads the application manifest (cloudhopper:manifest-upload).</description>
     <packaging>maven-plugin</packaging>
 
     <properties>
