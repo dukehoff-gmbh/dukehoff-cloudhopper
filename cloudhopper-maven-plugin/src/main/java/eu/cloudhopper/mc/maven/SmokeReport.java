@@ -67,6 +67,11 @@ final class SmokeReport {
      * of the given target if there are several.
      */
     static Path findManifest(Path buildDirectory, String target) throws MojoExecutionException {
+        return findManifest(buildDirectory, target, "cloudhopper.smoke.target");
+    }
+
+    /** As {@link #findManifest(Path, String)}, naming the property that chooses the target in the error. */
+    static Path findManifest(Path buildDirectory, String target, String targetProperty) throws MojoExecutionException {
         Path deployment = buildDirectory.resolve("deployment");
         if (target != null && !target.isBlank()) {
             Path manifest = deployment.resolve(target).resolve(MANIFEST);
@@ -90,7 +95,7 @@ final class SmokeReport {
             StringJoiner targets = new StringJoiner(", ");
             manifests.forEach(m -> targets.add(m.getParent().getFileName().toString()));
             throw new MojoExecutionException("Manifests of several targets under " + deployment + " (" + targets
-                    + "): choose one with -Dcloudhopper.smoke.target=<target>");
+                    + "): choose one with -D" + targetProperty + "=<target>");
         }
         return manifests.get(0);
     }
