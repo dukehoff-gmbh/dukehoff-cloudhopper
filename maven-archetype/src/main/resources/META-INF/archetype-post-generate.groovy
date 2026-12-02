@@ -20,6 +20,13 @@ println "Project directory is: $projectDir"
     FileUtils.deleteDirectory(tfDir)
   }
 }
+// The exit test (exitTest=true): the workflow and the scripts; removed otherwise
+if (request.properties['exitTest'] == 'true') {
+  ['ci/kind-setup.sh', 'ci/exit-test.sh'].each { new File(projectDir, it).setExecutable(true, false) }
+} else {
+  FileUtils.deleteDirectory(new File(projectDir, 'ci'))
+  FileUtils.deleteDirectory(new File(projectDir, '.github'))
+}
 // The Agent Skill: .agents/skills is read by Codex, Gemini CLI, Cursor and GitHub Copilot,
 // .claude/skills by Claude Code (and GitHub Copilot)
 def skills = new File(projectDir, '.agents/skills')

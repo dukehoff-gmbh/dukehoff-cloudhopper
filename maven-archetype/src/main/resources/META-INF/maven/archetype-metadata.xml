@@ -44,6 +44,10 @@
                 Options: aws-terraform, gcp-terraform, azure-terraform, springboot-http, knative, scaleway-terraform
             </description>
         </requiredProperty>
+        <requiredProperty key="exitTest">
+            <defaultValue>false</defaultValue>
+            <description>Add an exit test workflow (GitHub Actions) that runs the smoke tests on Knative in a kind cluster?</description>
+        </requiredProperty>
         <requiredProperty key="includeTerraformProfile">
             <defaultValue>false</defaultValue>
             <description>Add a deploy-with-terraform Maven profile?</description>
@@ -69,6 +73,19 @@
             <directory>src/main/java</directory>
             <includes>
                 <include>**/*.java</include>
+            </includes>
+        </fileSet>
+        <!-- the exit test (exitTest=true; the post-generate script removes it otherwise) -->
+        <fileSet filtered="false" packaged="false">
+            <directory>ci</directory>
+            <includes>
+                <include>**/*</include>
+            </includes>
+        </fileSet>
+        <fileSet filtered="false" packaged="false">
+            <directory>.github</directory>
+            <includes>
+                <include>**/*</include>
             </includes>
         </fileSet>
         <!-- the smoke test against the deployed application (mvn verify -Psmoke) -->

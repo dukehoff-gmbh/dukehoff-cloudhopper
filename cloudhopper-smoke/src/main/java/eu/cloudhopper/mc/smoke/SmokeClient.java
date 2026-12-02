@@ -63,7 +63,10 @@ import java.util.regex.Pattern;
  * }
  * }</pre>
  * <p>The base URL comes from the system property {@code cloudhopper.smoke.url} or the environment
- * variable {@code CLOUDHOPPER_SMOKE_URL}. Bodies are sent and read as JSON, as the functions do; a
+ * variable {@code CLOUDHOPPER_SMOKE_URL}. Where functions have URLs of their own (a Cloud Run
+ * service or function app per function, a Knative service per identity),
+ * {@code cloudhopper.smoke.url.<function ID>} ({@code CLOUDHOPPER_SMOKE_URL_<FUNCTION_ID>}) sets
+ * the base URL of one function. Bodies are sent and read as JSON, as the functions do; a
  * {@code String} body is sent as it is. Every call is recorded for the smoke test report.</p>
  */
 public abstract class SmokeClient {
@@ -155,9 +158,10 @@ public abstract class SmokeClient {
             TypeReference<T> resultType) {
         String resolvedPath = resolve(path, pathParams);
         String request = method + " " + resolvedPath;
+        String base = baseUrl(functionId);
         HttpRequest.Builder builder;
         try {
-            builder = HttpRequest.newBuilder(URI.create(join(settings.url(), resolvedPath) + query(query)))
+            builder = HttpRequest.newBuilder(URI.create(join(base, resolvedPath) + query(query)))
                     .timeout(settings.timeout());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(request + ": " + e.getMessage(), e);
@@ -192,26 +196,32 @@ public abstract class SmokeClient {
             });
         }
         all.forEach(builder::header);
-        HttpResponse<String> response = send(builder.build(), request);
+        HttpResponse<String> response = send(builder.build(), request, base);
         SmokeRecorder.record(functionId, request, response.statusCode());
         return new SmokeResponse<>(functionId, request, response.statusCode(), response.headers().map(), response.body(),
                 mapper, mapper.getTypeFactory().constructType(resultType));
     }
 
-    private HttpResponse<String> send(HttpRequest request, String description) {
-        Instant deadline = STARTED.contains(settings.url()) ? Instant.now() : Instant.now().plus(settings.startWait());
+    /** The base URL of a function: its own one ({@code cloudhopper.smoke.url.<id>}), else the common one. */
+    private String baseUrl(String functionId) {
+        String own = SmokeSettings.setting("cloudhopper.smoke.url." + functionId);
+        return own != null ? own : settings.url();
+    }
+
+    private HttpResponse<String> send(HttpRequest request, String description, String base) {
+        Instant deadline = STARTED.contains(base) ? Instant.now() : Instant.now().plus(settings.startWait());
         while (true) {
             try {
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-                STARTED.add(settings.url());
+                STARTED.add(base);
                 return response;
             } catch (ConnectException e) {
                 if (Instant.now().isAfter(deadline)) {
-                    throw new AssertionError(description + ": no connection to " + settings.url(), e);
+                    throw new AssertionError(description + ": no connection to " + base, e);
                 }
                 sleep();
             } catch (IOException e) {
-                throw new AssertionError(description + ": no answer from " + settings.url() + ": " + e, e);
+                throw new AssertionError(description + ": no answer from " + base + ": " + e, e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new AssertionError(description + ": interrupted", e);

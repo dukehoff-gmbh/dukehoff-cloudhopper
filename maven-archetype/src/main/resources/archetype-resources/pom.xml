@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+#if($exitTest == "true" && !$generatorIds.contains("knative"))
+## the exit test runs the project on Knative
+#set($generatorIds = "${generatorIds},knative")
+#end
 ## the smoke test client, named after the artifactId: my-shop -> MyShopClient
 #set($clientName = "")
 #foreach($part in $artifactId.split("[^A-Za-z0-9_]"))

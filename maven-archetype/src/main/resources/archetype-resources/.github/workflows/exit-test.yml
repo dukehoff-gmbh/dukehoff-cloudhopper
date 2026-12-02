@@ -1,0 +1,53 @@
+name: Exit test
+
+# Builds the project for the knative target, installs it on a kind cluster in the runner and runs
+# the smoke tests (*IT classes with @CloudhopperSmokeTest) against it: the same code on a second
+# target, without a cloud account. See ci/exit-test.sh; the configuration is ci/exit-test-values.yaml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exit-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Install kind
+        run: |
+          curl -sSLo kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64
+          sudo install kind /usr/local/bin/kind
+          kind version; helm version --short; kubectl version --client
+
+      - name: Create the cluster
+        run: bash ci/kind-setup.sh
+
+      # secrets of the functions, e.g.:
+      # - name: Secrets
+      #   env:
+      #     REPORT_API_KEY: ${{ secrets.REPORT_API_KEY }}
+      #   run: kubectl create secret generic report --from-literal=api-key="$REPORT_API_KEY"
+
+      - name: Exit test
+        run: bash ci/exit-test.sh
+
+      - name: Smoke test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-report
+          path: target/smoke-test-report.*
+          if-no-files-found: ignore

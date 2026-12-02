@@ -16,6 +16,15 @@ SEAWEEDFS_IMAGE=${SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.50}
 POSTGRES_IMAGE=${POSTGRES_IMAGE:-postgres:17-alpine}
 GH=https://github.com
 wait_ns() { kubectl wait deployment --all -n "$1" --for=condition=Available --timeout=300s; }
+# a release manifest from GitHub; a download fails now and then (rate limits, 5xx), so try again
+apply_release() {
+  for attempt in 1 2 3 4 5; do
+    kubectl apply -f "$GH/$1" && return 0
+    echo "download of $1 failed (attempt $attempt), retrying in $((attempt * 10))s"
+    sleep $((attempt * 10))
+  done
+  return 1
+}
 
 if ! kind get clusters | grep -qx "$CLUSTER"; then
   kind create cluster --name "$CLUSTER" --config - <<KIND
@@ -33,9 +42,9 @@ fi
 kubectl config use-context "kind-$CLUSTER"
 
 # Serving with Kourier
-kubectl apply -f $GH/knative/serving/releases/download/$KNATIVE/serving-crds.yaml
-kubectl apply -f $GH/knative/serving/releases/download/$KNATIVE/serving-core.yaml
-kubectl apply -f $GH/knative-extensions/net-kourier/releases/download/$KNATIVE/kourier.yaml
+apply_release knative/serving/releases/download/$KNATIVE/serving-crds.yaml
+apply_release knative/serving/releases/download/$KNATIVE/serving-core.yaml
+apply_release knative-extensions/net-kourier/releases/download/$KNATIVE/kourier.yaml
 kubectl patch configmap/config-network -n knative-serving --type merge \
   -p '{"data":{"ingress-class":"kourier.ingress.networking.knative.dev"}}'
 kubectl patch configmap/config-domain -n knative-serving --type merge \
@@ -46,12 +55,12 @@ kubectl patch service/kourier -n kourier-system --type merge \
   -p '{"spec":{"type":"NodePort","ports":[{"name":"http2","port":80,"targetPort":8080,"nodePort":31080}]}}'
 
 # Eventing core, the Kafka source and the Kafka sink (dead-letter topics)
-kubectl apply -f $GH/knative/eventing/releases/download/$KNATIVE/eventing-crds.yaml
-kubectl apply -f $GH/knative/eventing/releases/download/$KNATIVE/eventing-core.yaml
+apply_release knative/eventing/releases/download/$KNATIVE/eventing-crds.yaml
+apply_release knative/eventing/releases/download/$KNATIVE/eventing-core.yaml
 wait_ns knative-eventing
-kubectl apply -f $GH/knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-controller.yaml
-kubectl apply -f $GH/knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-source.yaml
-kubectl apply -f $GH/knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-sink.yaml
+apply_release knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-controller.yaml
+apply_release knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-source.yaml
+apply_release knative-extensions/eventing-kafka-broker/releases/download/$KNATIVE/eventing-kafka-sink.yaml
 wait_ns knative-eventing
 
 # Single-node Kafka (KRaft)

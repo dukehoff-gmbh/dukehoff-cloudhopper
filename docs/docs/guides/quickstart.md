@@ -203,6 +203,13 @@ Expected response:
 "hello world"
 ```
 
+The example smoke test `HelloSmokeIT` does the same call with the client
+generated from your functions:
+
+```bash
+mvn verify -Paws-terraform,smoke -Dcloudhopper.smoke.url=https://your-function-url
+```
+
 ---
 
 ## What’s Next?
@@ -210,3 +217,4 @@ Expected response:
 - [Write your own functions](writing-functions.md): request bodies, schedules, queue and storage events, messages, configuration and secrets
 - [Cloud Providers](../platforms/generator-overview.md): what each target generates and supports
 - [Maven archetype](../modules/maven-archetype.md): the generated project and its profiles
+- [Smoke tests](smoke-tests.md) and an [exit test in CI](exit-test.md) (archetype option `-DexitTest=true`): the same code tested on Knative in every CI run

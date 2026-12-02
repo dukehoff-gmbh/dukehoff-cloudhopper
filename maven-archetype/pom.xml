@@ -44,6 +44,15 @@
                 <targetPath>archetype-resources/.agents/skills</targetPath>
                 <filtering>false</filtering>
             </resource>
+            <!-- the kind cluster of the exit test (exitTest=true) is the one of the Knative TCK -->
+            <resource>
+                <directory>${project.basedir}/../test/knative</directory>
+                <targetPath>archetype-resources/ci</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>kind-setup.sh</include>
+                </includes>
+            </resource>
         </resources>
 
         <pluginManagement>

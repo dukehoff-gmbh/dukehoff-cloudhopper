@@ -67,7 +67,8 @@ class OrderSmokeIT {
 
 Projects from the [archetype](../modules/maven-archetype.md) have an example,
 `HelloSmokeIT`. `mvn test` does not run `*IT` classes, since nothing is deployed
-there.
+there. To run them on every CI run against Knative in a kind cluster, see
+[Exit test in CI](exit-test.md).
 
 ## Run the tests
 
@@ -91,6 +92,7 @@ GitHub Actions job the Markdown is also added to the job summary.
 | Property | Default | |
 |---|---|---|
 | `cloudhopper.smoke.url` | (required) | base URL of the application; also the environment variable `CLOUDHOPPER_SMOKE_URL` |
+| `cloudhopper.smoke.url.<function ID>` | | base URL of one function, where functions have URLs of their own: a Cloud Run service or function app per function, a Knative service per identity; also `CLOUDHOPPER_SMOKE_URL_<FUNCTION_ID>` |
 | `cloudhopper.smoke.requireAll` | `false` | fail while a function is not called by any test |
 | `cloudhopper.smoke.timeout` | `60` | timeout of one request, in seconds |
 | `cloudhopper.smoke.wait` | `60` | how long the first request retries a refused connection, in seconds |

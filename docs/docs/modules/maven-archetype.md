@@ -40,6 +40,12 @@ If you want to use Maven to deploy your functions, the archetype can optionally 
 ```
 ---
 
+`-DexitTest=true` adds an exit test workflow for GitHub Actions: the project is
+also built for `knative`, installed on a kind cluster in the runner and tested
+with its smoke tests; see [Exit test in CI](../guides/exit-test.md). It adds
+`.github/workflows/exit-test.yml` and the directory `ci`.
+
+
 ## Supported Generators
 
 You can specify one or more `generatorIds` (comma-separated) to activate support for the following providers:
