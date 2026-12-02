@@ -28,6 +28,8 @@ package eu.cloudhopper.mc.runtime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.cloudhopper.mc.runtime.spi.InvocationObserver;
+import eu.cloudhopper.mc.runtime.spi.WindowStatistics;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,27 @@ class InvocationStatsTest {
         invoke("pricelist", true, 200, 120);
         assertEquals(List.of("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=0 n=1 cpu=120 idle=0 handler=200 cold=1 init=850 rss=180"),
                 lines);
+    }
+
+    @Test
+    void theObserversReceiveTheWindowsAlsoWithoutTheLine() {
+        List<WindowStatistics> windows = new ArrayList<>();
+        InvocationObserver listener = new InvocationObserver() {
+            @Override public void started(String functionId, boolean coldStart) { }
+            @Override public void finished(String functionId, long durationNanos) { }
+            @Override public void window(WindowStatistics statistics) { windows.add(statistics); }
+        };
+        sources.limitMb = 190; // above 90 %: the warning belongs to the line
+        InvocationStats silent = new InvocationStats("com.example.shop", 60, sources, null, List.of(listener));
+        silent.started("pricelist", true);
+        sources.advance(200, 120);
+        silent.finished("pricelist", 200_000_000);
+
+        assertEquals(List.of(new WindowStatistics("com.example.shop", "pricelist", sources.millis, 0, 1, 200, 120, 0, 1, 850, 180, 1)),
+                windows);
+        assertEquals("CLOUDHOPPER-STATS v=1 fn=com.example.shop/pricelist window=0 n=1 cpu=120 idle=0 handler=200 cold=1 init=850 rss=180",
+                InvocationStats.line(windows.get(0)));
+        assertTrue(lines.isEmpty());
     }
 
     @Test

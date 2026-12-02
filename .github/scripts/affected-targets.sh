@@ -36,6 +36,8 @@ target_of() {
       echo "aws awsnative knative scaleway" ;;
     provider-aws-keyvalue/*)
       echo "aws awsnative" ;;
+    provider-aws-metrics/*)
+      echo "aws awsnative" ;;
     # knative and scaleway-terraform keep tables in PostgreSQL
     provider-jdbc-keyvalue/*)
       echo "knative scaleway" ;;

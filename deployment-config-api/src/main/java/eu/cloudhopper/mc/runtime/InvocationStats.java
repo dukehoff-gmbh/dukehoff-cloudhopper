@@ -26,8 +26,10 @@ package eu.cloudhopper.mc.runtime;
  */
 
 import eu.cloudhopper.mc.runtime.spi.InvocationObserver;
+import eu.cloudhopper.mc.runtime.spi.WindowStatistics;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -50,8 +52,10 @@ import java.util.function.Consumer;
  * the platform does not freeze the instance between requests; it is split between the functions
  * of the window by their handler time.
  * <p>
- * {@code CLOUDHOPPER_STATS=off} (or the system property {@code cloudhopper.stats}) turns it off;
- * {@code CLOUDHOPPER_STATS_WINDOW} ({@code cloudhopper.stats.window}) sets the window in seconds.
+ * {@code CLOUDHOPPER_STATS=off} (or the system property {@code cloudhopper.stats}) turns the line and
+ * the warnings off; {@code CLOUDHOPPER_STATS_WINDOW} ({@code cloudhopper.stats.window}) sets the
+ * window in seconds. The other observers receive every window ({@link InvocationObserver#window}),
+ * also with the line turned off.
  */
 final class InvocationStats implements InvocationObserver {
 
@@ -95,7 +99,9 @@ final class InvocationStats implements InvocationObserver {
     private final String project;
     private final long windowNanos;
     private final Sources sources;
+    /** Where the lines go; {@code null} if they are turned off. */
     private final Consumer<String> out;
+    private final List<InvocationObserver> listeners;
 
     private final Map<String, FunctionWindow> functions = new TreeMap<>();
     private long windowStart = -1;
@@ -113,17 +119,28 @@ final class InvocationStats implements InvocationObserver {
     private final java.util.Set<String> seen = new java.util.TreeSet<>();
 
     InvocationStats(String project, int windowSeconds, Sources sources, Consumer<String> out) {
+        this(project, windowSeconds, sources, out, List.of());
+    }
+
+    InvocationStats(String project, int windowSeconds, Sources sources, Consumer<String> out,
+            List<InvocationObserver> listeners) {
         this.project = project;
         this.windowNanos = windowSeconds * 1_000_000_000L;
         this.sources = sources;
         this.out = out;
+        this.listeners = List.copyOf(listeners);
         this.initStartMillis = sources.initStartMillis();
     }
 
-    /** @return the statistics configured by the environment, or {@code null} if turned off */
-    static InvocationStats fromEnvironment() {
+    /**
+     * @param listeners the observers that receive the windows
+     * @return the statistics configured by the environment, or {@code null} if the line is turned
+     *         off and no observer receives the windows
+     */
+    static InvocationStats fromEnvironment(List<InvocationObserver> listeners) {
         String setting = setting("CLOUDHOPPER_STATS", "cloudhopper.stats");
-        if (setting != null && (setting.equalsIgnoreCase("off") || setting.equalsIgnoreCase("false"))) {
+        boolean lines = setting == null || !(setting.equalsIgnoreCase("off") || setting.equalsIgnoreCase("false"));
+        if (!lines && listeners.isEmpty()) {
             return null;
         }
         int window = DEFAULT_WINDOW;
@@ -136,7 +153,7 @@ final class InvocationStats implements InvocationObserver {
             }
         }
         String project = java.util.Objects.requireNonNullElse(RuntimeEnvironment.get("CLOUDHOPPER_PROJECT"), "unknown");
-        return new InvocationStats(project, window, new InstanceSources(), System.out::println);
+        return new InvocationStats(project, window, new InstanceSources(), lines ? System.out::println : null, listeners);
     }
 
     private static String setting(String variable, String property) {
@@ -231,34 +248,50 @@ final class InvocationStats implements InvocationObserver {
             if (f.invocations == 0) {
                 continue;
             }
-            StringBuilder line = new StringBuilder("CLOUDHOPPER-STATS v=1 fn=").append(project).append('/')
-                    .append(entry.getKey()).append(" window=").append(seconds).append(" n=").append(f.invocations);
-            if (cpuKnown) {
-                line.append(" cpu=").append(f.cpuNanos / 1_000_000);
-                // the CPU between invocations belongs to the instance: each function gets the share of its handler time
-                long idle = active <= 1 || handlerTotal == 0 ? idleNanos
-                        : Math.round(idleNanos * (double) f.handlerNanos / handlerTotal);
-                line.append(" idle=").append(idle / 1_000_000);
+            // the CPU between invocations belongs to the instance: each function gets the share of its handler time
+            long idle = active <= 1 || handlerTotal == 0 ? idleNanos
+                    : Math.round(idleNanos * (double) f.handlerNanos / handlerTotal);
+            WindowStatistics window = new WindowStatistics(project, entry.getKey(), sources.currentTimeMillis(), seconds,
+                    f.invocations, f.handlerNanos / 1_000_000, cpuKnown ? f.cpuNanos / 1_000_000 : -1,
+                    cpuKnown ? idle / 1_000_000 : -1, f.coldStarts, f.initMillis,
+                    peakKb >= 0 ? (peakKb + 1023) / 1024 : -1, active);
+            if (out != null) {
+                out.accept(line(window));
             }
-            line.append(" handler=").append(f.handlerNanos / 1_000_000);
-            line.append(" cold=").append(f.coldStarts);
-            if (f.initMillis >= 0) {
-                line.append(" init=").append(f.initMillis);
+            for (InvocationObserver listener : listeners) {
+                Invocations.window(listener, window);
             }
-            if (peakKb >= 0) {
-                line.append(" rss=").append((peakKb + 1023) / 1024);
-            }
-            if (active > 1) {
-                line.append(" fns=").append(active);
-            }
-            out.accept(line.toString());
         }
-        warn(peakKb);
+        if (out != null) {
+            warn(peakKb);
+        }
         // a function whose invocations still run keeps the CPU they used so far for its next line
         functions.entrySet().removeIf(e -> e.getValue().invocations > 0 || !running.containsKey(e.getKey()));
         idleNanos = 0;
         windowStart = now;
         firstWindow = false;
+    }
+
+    /** The {@code CLOUDHOPPER-STATS} line of a window. */
+    static String line(WindowStatistics w) {
+        StringBuilder line = new StringBuilder("CLOUDHOPPER-STATS v=1 fn=").append(w.project()).append('/')
+                .append(w.functionId()).append(" window=").append(w.windowSeconds()).append(" n=").append(w.invocations());
+        if (w.cpuMillis() >= 0) {
+            line.append(" cpu=").append(w.cpuMillis());
+            line.append(" idle=").append(w.idleMillis());
+        }
+        line.append(" handler=").append(w.handlerMillis());
+        line.append(" cold=").append(w.coldStarts());
+        if (w.initMillis() >= 0) {
+            line.append(" init=").append(w.initMillis());
+        }
+        if (w.memoryPeakMb() >= 0) {
+            line.append(" rss=").append(w.memoryPeakMb());
+        }
+        if (w.functions() > 1) {
+            line.append(" fns=").append(w.functions());
+        }
+        return line.toString();
     }
 
     private void warn(long peakKb) {

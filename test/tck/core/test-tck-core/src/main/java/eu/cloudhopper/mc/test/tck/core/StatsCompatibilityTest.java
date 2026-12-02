@@ -25,6 +25,7 @@ package eu.cloudhopper.mc.test.tck.core;
  * #L%
  */
 import eu.cloudhopper.mc.annotations.Function;
+import eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest;
 import eu.cloudhopper.mc.test.tck.api.FeatureAwareTest;
 import eu.cloudhopper.mc.test.tck.api.RequiredFeature;
 import eu.cloudhopper.mc.test.tck.api.TestContext;
@@ -115,6 +116,31 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
                     number(line, "cpu") * 2 <= number(line, "handler"));
         }
         System.out.println("📊 CPU checked on " + (ownCompute.size() + ownWait.size()) + " lines of single-function instances");
+
+        if (context.supportedCapabilities().contains(CapabilityAwareTest.NATIVE_METRICS)) {
+            checkMetrics(context, since);
+        }
+    }
+
+    /** The computing function is listed for native metrics: its windows reach the metrics service. */
+    private static void checkMetrics(TestContext context, java.time.Instant since) throws InterruptedException {
+        List<Double> invocations = List.of();
+        List<Double> cpu = List.of();
+        // metrics become readable a few minutes after they were sent
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            invocations = context.fetchMetric(COMPUTE, "Invocations", since);
+            cpu = context.fetchMetric(COMPUTE, "CpuTime", since);
+            if (!invocations.isEmpty() && !cpu.isEmpty()) {
+                break;
+            }
+            System.out.println("📊 No metrics yet (attempt " + attempt + ")");
+            Thread.sleep(30_000);
+        }
+        System.out.println("📊 metrics of " + COMPUTE + ": Invocations " + invocations + ", CpuTime " + cpu);
+        Assert.assertTrue("the invocations of " + COMPUTE + " as a metric: " + invocations,
+                invocations.stream().mapToDouble(Double::doubleValue).sum() >= 1);
+        Assert.assertTrue("the CPU time of " + COMPUTE + " as a metric: " + cpu,
+                cpu.stream().mapToDouble(Double::doubleValue).sum() > 0);
     }
 
     /** The CLOUDHOPPER-STATS lines of a function (all of them for ""), as field maps. */

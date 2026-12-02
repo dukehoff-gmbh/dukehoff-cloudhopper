@@ -51,6 +51,12 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String PLATFORM_PERMISSIONS = "platform-permissions";
 
     /**
+     * The statistics of the functions listed for it reach the platform's metrics service (AWS:
+     * {@code cloudhopper_metrics} and CloudWatch); {@link TestContext#fetchMetric} reads them.
+     */
+    String NATIVE_METRICS = "native-metrics";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();

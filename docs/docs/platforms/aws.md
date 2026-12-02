@@ -357,4 +357,5 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | `eu.cloudhopper.mc:provider-aws-publisher` | compile | `@Queue` publishers for SQS, without the AWS SDK |
 | `eu.cloudhopper.mc:provider-aws-blobstore` | compile | `@Bucket` stores for S3 and S3-compatible storage, without the AWS SDK |
 | `eu.cloudhopper.mc:provider-aws-keyvalue` | compile | `@Table` stores for DynamoDB, without the AWS SDK |
+| `eu.cloudhopper.mc:provider-aws-metrics` | compile | the [statistics as CloudWatch metrics](generator-overview.md#cloudwatch-metrics-aws) for the functions in `cloudhopper_metrics`, without the AWS SDK |
 | `eu.cloudhopper.mc:cloudhopper-maven-plugin` | build plugin | the goals `native-image` and `native-smoke` (profile `aws-native`); `smoke-report` for the [smoke tests](../guides/smoke-tests.md) |

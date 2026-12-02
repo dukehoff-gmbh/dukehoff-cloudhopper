@@ -362,7 +362,51 @@ nothing measurable. To turn them off, or to change the window:
 To observe invocations yourself, implement
 `eu.cloudhopper.mc.runtime.spi.InvocationObserver` and register it with
 `ServiceLoader` (`META-INF/services`); the providers call it around every
-invocation.
+invocation. Its method `window(WindowStatistics)` receives the values of each
+line, also when the line is turned off.
+
+### CloudWatch metrics (AWS)
+
+For dashboards and alarms, or to watch a function for a while, the AWS target can
+send the same values as CloudWatch metrics. List the functions and the time until
+which their metrics are sent in `cloudhopper_metrics`:
+
+```hcl
+cloudhopper_metrics = {
+  createorder = "2026-12-07T00:00Z" # until then
+  pricelist   = ""                  # without an end
+}
+```
+
+This sets `CLOUDHOPPER_METRICS=cloudwatch` and `CLOUDHOPPER_METRICS_UNTIL` in
+the environment of these functions only, and allows the role of their identity
+`cloudwatch:PutMetricData` in the namespace `Cloudhopper` (other functions with the
+same identity get the permission too, but send nothing). Sending needs the
+dependency `eu.cloudhopper.mc:provider-aws-metrics`, which the archetype adds to the
+`aws-terraform` profiles; without it, the runtime ignores the setting with a warning.
+
+The metrics are in the namespace `Cloudhopper`, with one dimension
+`Function=<project>/<function ID>`, one value per window:
+
+| Metric | Unit | Statistic to use |
+|---|---|---|
+| `Invocations` | Count | Sum |
+| `HandlerTime` | Milliseconds | Sum |
+| `CpuTime` | Milliseconds | Sum; `CpuTime / HandlerTime` is the share of time the function computes |
+| `MemoryPeak` | Megabytes | Maximum |
+| `ColdStarts` | Count | Sum; sent only for windows with a cold start |
+
+On the JVM, the invocation that ends a window sends it (one request per window and
+instance, typically 10 to 30 ms); the native runtime sends after the response,
+before the next invocation. A failure is logged once and never fails the function.
+After `CLOUDHOPPER_METRICS_UNTIL`, nothing is sent; remove the entry with the next
+deployment.
+
+CloudWatch charges per metric and month, prorated by the hour: a function sends four
+to five metrics, so watching it for a day costs a few cents, watching 100 functions
+for a month about as much as 500 custom metrics. Changing the environment in the
+console or CLI works too and takes effect with the next instance, but the next
+`terraform apply` resets it.
 
 ## Terraform and provider versions
 

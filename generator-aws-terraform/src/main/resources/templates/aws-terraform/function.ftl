@@ -61,6 +61,12 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
       CLOUDHOPPER_TARGET      = "${tagTarget}"
       CLOUDHOPPER_STATS       = var.cloudhopper_stats ? "on" : "off"
       CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
+    }, {
+      # CloudWatch metrics while the function is in var.cloudhopper_metrics (provider-aws-metrics)
+      for name, value in {
+        CLOUDHOPPER_METRICS       = "cloudwatch"
+        CLOUDHOPPER_METRICS_UNTIL = lookup(var.cloudhopper_metrics, "${handlerInfo.functionId}", "")
+      } : name => value if contains(keys(var.cloudhopper_metrics), "${handlerInfo.functionId}") && value != ""
     }, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) }, {
 <#list handlerInfo.publishedQueues as q>
       # @Queue(name = "${q.name}")
@@ -128,6 +134,24 @@ resource "aws_iam_role_policy" "${handlerInfo.functionId}_secrets" {
 resource "aws_cloudwatch_log_group" "${handlerInfo.functionId}_logs" {
   name              = "/aws/lambda/${"$"}{var.cloudhopper_name_prefix}${handlerInfo.functionId}"
   retention_in_days = var.log_retention_days
+}
+
+# While the function is in var.cloudhopper_metrics, its identity's role may send metrics to the
+# namespace Cloudhopper (all functions of the identity may, only this one does).
+resource "aws_iam_role_policy" "${handlerInfo.functionId}_metrics" {
+  count = contains(keys(var.cloudhopper_metrics), "${handlerInfo.functionId}") ? 1 : 0
+  name  = "cloudhopper-metrics-${handlerInfo.functionId}"
+  role  = aws_iam_role.identity_${handlerInfo.identity}.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "cloudwatch:PutMetricData"
+      Resource  = "*"
+      Condition = { StringEquals = { "cloudwatch:namespace" = "Cloudhopper" } }
+    }]
+  })
 }
 <#if snapStart>
 
