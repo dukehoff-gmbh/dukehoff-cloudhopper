@@ -3,14 +3,16 @@
 <#-- the properties of this function, and those without a default -->
 <#assign configNames><#list handlerInfo.configProperties as p>"${p.name}"<#sep>, </#sep></#list></#assign>
 <#assign requiredNames><#list handlerInfo.configProperties?filter(p -> p.required) as p>"${p.name}"<#sep>, </#sep></#list></#assign>
-<#-- with SnapStart, the triggers invoke the published version through the alias "live" -->
+<#-- with SnapStart or minInstances, the triggers invoke the published version through the alias "live" -->
 <#-- with -Aruntime=native, the functions run a native image on the custom runtime: one
      executable for all functions, built for the architecture -AnativeArchitecture -->
 <#assign native = (runtime!"jvm") == "native">
 <#assign artifact = native?then("${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}-native.zip", "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.jar")>
 <#-- SnapStart exists only for the Java runtime; a native image starts fast without it -->
 <#assign snapStart = !native && (handlerInfo.extensionsMap["x-aws-snapstart"]!"") == "PublishedVersions">
-<#assign lambdaTarget = snapStart?then("aws_lambda_alias.${handlerInfo.functionId}_live", "aws_lambda_function.${handlerInfo.functionId}")>
+<#-- @Function(minInstances) keeps instances of the published version provisioned -->
+<#assign aliased = snapStart || handlerInfo.minInstances gt 0>
+<#assign lambdaTarget = aliased?then("aws_lambda_alias.${handlerInfo.functionId}_live", "aws_lambda_function.${handlerInfo.functionId}")>
 resource "aws_lambda_function" "${handlerInfo.functionId}" {
   function_name = "${"$"}{var.cloudhopper_name_prefix}${handlerInfo.functionId}"
   role          = aws_iam_role.identity_${handlerInfo.identity}.arn
@@ -42,10 +44,13 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
     "cloudhopper:identity" = "${unit}"
     "cloudhopper:function" = "${handlerInfo.functionId}"
   })
-<#if snapStart>
+<#if aliased>
 
-  # every deployment publishes a version; Lambda takes the SnapStart snapshot of it
+  # every deployment publishes a version, which the alias "live" points to
   publish = true
+</#if>
+<#if snapStart>
+  # Lambda takes the SnapStart snapshot of each published version
   snap_start {
     apply_on = "PublishedVersions"
   }
@@ -168,13 +173,25 @@ resource "terraform_data" "${handlerInfo.functionId}_version_active" {
     command = "aws lambda wait published-version-active --region ${"$"}{aws_lambda_function.${handlerInfo.functionId}.region} --function-name ${"$"}{aws_lambda_function.${handlerInfo.functionId}.function_name} --qualifier ${"$"}{aws_lambda_function.${handlerInfo.functionId}.version}"
   }
 }
+</#if>
+<#if aliased>
 
-# The triggers invoke the latest active version through this alias, so that new instances
-# start from its SnapStart snapshot.
+# The triggers invoke the latest active version through this alias<#if snapStart>, so that new instances
+# start from its SnapStart snapshot</#if>.
 resource "aws_lambda_alias" "${handlerInfo.functionId}_live" {
   name             = "live"
   function_name    = aws_lambda_function.${handlerInfo.functionId}.function_name
-  function_version = terraform_data.${handlerInfo.functionId}_version_active.output
+  function_version = <#if snapStart>terraform_data.${handlerInfo.functionId}_version_active.output<#else>aws_lambda_function.${handlerInfo.functionId}.version</#if>
+}
+</#if>
+<#if handlerInfo.minInstances gt 0>
+
+# @Function(minInstances): instances of the alias's version kept initialized. Provisioned
+# concurrency is billed while it is configured, also without requests.
+resource "aws_lambda_provisioned_concurrency_config" "${handlerInfo.functionId}" {
+  function_name                     = aws_lambda_function.${handlerInfo.functionId}.function_name
+  qualifier                         = aws_lambda_alias.${handlerInfo.functionId}_live.name
+  provisioned_concurrent_executions = ${handlerInfo.minInstances?c}
 }
 </#if>
 <#if handlerInfo.publishedQueues?has_content>
