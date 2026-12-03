@@ -285,7 +285,8 @@ public HttpResponse<Item> create(@RequestBody Item item,
 - The message of an `HttpStatusException` goes to the client; keep internal
   details out of it. Any other exception is logged with its stack trace, and the
   client gets no details.
-- On AWS, every response also carries `Access-Control-Allow-Origin: *`.
+- Browser pages on other origins need a CORS policy of the deployment, see
+  [CORS](../platforms/generator-overview.md#cors).
 
 ## Authentication
 

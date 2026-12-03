@@ -106,7 +106,8 @@ public class TestContextScaleway implements TestContext {
     @Override
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
     }
 
     @Override
@@ -295,6 +296,7 @@ public class TestContextScaleway implements TestContext {
                 "-var", "registry_namespace=" + registryNamespace,
                 "-var", "cloudhopper_name_prefix=" + namePrefix,
                 "-var", "cloudhopper_config=" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.terraformVariable(),
+                "-var", "cloudhopper_cors=" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.CORS_TERRAFORM,
                 "-var", "cloudhopper_secrets={\"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY
                         + "\" = \"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET + "\"}",
                 // one instance stays up, so that the cron triggers and the logs do not wait for cold starts

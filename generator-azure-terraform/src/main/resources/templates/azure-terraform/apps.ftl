@@ -40,6 +40,16 @@ resource "azurerm_linux_function_app" "shared_function_app" {
     application_stack {
       java_version = "21" 
     }
+
+    # App Service answers the preflights and adds the CORS headers; it allows any method and
+    # header a preflight asks for, and has no settings for exposed headers or the cache time
+    dynamic "cors" {
+      for_each = var.cloudhopper_cors == null ? [] : [var.cloudhopper_cors]
+      content {
+        allowed_origins     = cors.value.allow_origins
+        support_credentials = cors.value.allow_credentials
+      }
+    }
   }
 
   # the identity the functions read their secrets with

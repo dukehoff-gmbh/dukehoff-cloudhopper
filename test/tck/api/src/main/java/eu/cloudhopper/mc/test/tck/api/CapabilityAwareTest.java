@@ -57,6 +57,12 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String NATIVE_METRICS = "native-metrics";
 
     /**
+     * The binding deploys with the TCK's CORS policy ({@code TckConfiguration.CORS_TERRAFORM}
+     * or the equivalent Helm value or environment).
+     */
+    String CORS = "cors";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();

@@ -126,9 +126,8 @@ public abstract class ApiGatewayV2HttpEventHandler<I, O> implements RequestHandl
     }
 
     private static APIGatewayV2HTTPResponse toResponse(HttpReply reply) {
-        Map<String, String> headers = new HashMap<>();
-        headers.put("Access-Control-Allow-Origin", "*");
-        headers.putAll(reply.headers());
+        // CORS is API Gateway's (cors_configuration of the API, from cloudhopper_cors)
+        Map<String, String> headers = new HashMap<>(reply.headers());
         APIGatewayV2HTTPResponse response = new APIGatewayV2HTTPResponse();
         response.setStatusCode(reply.status());
         response.setHeaders(headers);

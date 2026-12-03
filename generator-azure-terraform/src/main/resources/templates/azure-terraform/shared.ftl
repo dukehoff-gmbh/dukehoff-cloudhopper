@@ -23,6 +23,26 @@ variable "cloudhopper_stats_window" {
   default     = 60
 }
 
+# CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
+# may send; null (the default) sends no CORS headers. See "CORS" in the docs.
+variable "cloudhopper_cors" {
+  description = "CORS of the HTTP routes: allowed origins (or [\"*\"]), methods and headers ([\"*\"]: any), headers the browser may read, preflight cache time in seconds, and whether requests may carry credentials"
+  type = object({
+    allow_origins     = list(string)
+    allow_methods     = optional(list(string), ["*"])
+    allow_headers     = optional(list(string), ["*"])
+    expose_headers    = optional(list(string), [])
+    max_age           = optional(number, 0)
+    allow_credentials = optional(bool, false)
+  })
+  default = null
+
+  validation {
+    condition     = var.cloudhopper_cors == null ? true : length(var.cloudhopper_cors.allow_origins) > 0 && !(var.cloudhopper_cors.allow_credentials && contains(var.cloudhopper_cors.allow_origins, "*"))
+    error_message = "cloudhopper_cors needs at least one origin in allow_origins, and with allow_credentials the origins must be listed: browsers do not send credentials to \"*\"."
+  }
+}
+
 # Tags of your own for the generated functions, e.g. { "cost-center" = "4711" }; the tags
 # cloudhopper:* (project, version, target, identity, function) are always set and take precedence.
 variable "cloudhopper_tags" {

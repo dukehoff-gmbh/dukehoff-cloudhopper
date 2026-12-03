@@ -57,6 +57,32 @@ public class HttpClientHelper {
         return request("PATCH", uri, jsonBody, Map.of());
     }
 
+    /**
+     * A request without body with headers HttpURLConnection refuses to send, e.g. {@code Origin}
+     * and {@code Access-Control-Request-Method} of a CORS preflight.
+     *
+     * @param method  e.g. {@code OPTIONS}
+     * @param uri     the URL
+     * @param headers the request headers
+     * @return the response
+     */
+    public static HttpResponse send(String method, URI uri, Map<String, String> headers) throws Exception {
+        java.net.http.HttpRequest.Builder request = java.net.http.HttpRequest.newBuilder(uri)
+                .timeout(java.time.Duration.ofSeconds(30))
+                .method(method, java.net.http.HttpRequest.BodyPublishers.noBody());
+        headers.forEach(request::header);
+        java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(30)).build()
+                .send(request.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+        Map<String, String> responseHeaders = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        response.headers().map().forEach((name, values) -> {
+            if (!values.isEmpty()) {
+                responseHeaders.put(name, values.get(0));
+            }
+        });
+        return new HttpResponse(response.statusCode(), response.body(), responseHeaders);
+    }
+
     private static HttpResponse request(String method, URI uri, String body, Map<String, String> headers) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
         conn.setRequestMethod(method);

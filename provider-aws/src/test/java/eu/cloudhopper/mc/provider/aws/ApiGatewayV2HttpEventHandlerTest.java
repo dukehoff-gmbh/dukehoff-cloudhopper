@@ -77,7 +77,7 @@ class ApiGatewayV2HttpEventHandlerTest {
         assertEquals(200, response.getStatusCode());
         assertEquals("{\"id\":7}", response.getBody());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
-        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+        assertFalse(response.getHeaders().containsKey("Access-Control-Allow-Origin"), "CORS is API Gateway's");
     }
 
     @Test
