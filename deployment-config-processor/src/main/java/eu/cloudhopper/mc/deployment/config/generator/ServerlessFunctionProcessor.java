@@ -149,6 +149,9 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
     /** The metadata of @Reflective types and of -AnativeReflectionPackages. */
     private NativeReflectionMetadata nativeReflection;
 
+    /** The functions of the module by class, for compilations of only some classes. */
+    private FunctionFragments fragments;
+
     @Override
     public boolean process(Set<? extends TypeElement> annoTypes, RoundEnvironment round) {
         if (deploymentGenerator == null) {
@@ -158,190 +161,16 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             nativeReflection = new NativeReflectionMetadata(processingEnv);
         }
         nativeReflection.process(round);
+        if (fragments == null) {
+            fragments = new FunctionFragments(processingEnv, java.nio.file.Path.of(targetDir));
+            // the functions of classes this compilation does not compile first: an error about a
+            // clash with a compiled function then points to the compiled one
+            for (FunctionFragments.Replayed replayed : fragments.replay(round)) {
+                processFunction(replayed.method(), replayed.annotations(), false);
+            }
+        }
         for (Element e : round.getElementsAnnotatedWith(Function.class)) {
-
-            ExecutableElement m = (ExecutableElement) e;
-            TypeElement cls = (TypeElement) m.getEnclosingElement();
-            Function fn = m.getAnnotation(Function.class);
-            HttpTrigger http = m.getAnnotation(HttpTrigger.class);
-            ScheduledTrigger sched = m.getAnnotation(ScheduledTrigger.class);
-            EventTrigger event = m.getAnnotation(EventTrigger.class);
-            if (featureValidator != null) {
-                featureValidator.validate(m);
-            }
-
-            List<ParamInfo> params = new ArrayList<>();
-            for (VariableElement p : m.getParameters()) {
-                TypeMirror tm = p.asType();
-                String name = p.getSimpleName().toString();
-                if (typeUtils.isSameType(tm, contextType)) {
-                    params.add(new ParamInfo(CONTEXT, null, tm.toString(), name));
-                } else if (typeUtils.isSameType(tm, eventMetadataType)) {
-                    params.add(new ParamInfo(EVENT_METADATA, null, tm.toString(), name));
-                } else if (typeUtils.isSameType(tm, claimsType)) {
-                    params.add(new ParamInfo(ParamType.CLAIMS, null, tm.toString(), name));
-                } else if (p.getAnnotation(eu.cloudhopper.mc.annotations.ClaimParam.class) != null) {
-                    params.add(new ParamInfo(ParamType.CLAIM,
-                            p.getAnnotation(eu.cloudhopper.mc.annotations.ClaimParam.class).value(), tm.toString(), name));
-                } else if (p.getAnnotation(PathParam.class) != null) {
-                    PathParam ann = p.getAnnotation(PathParam.class);
-
-                    String pathParamName = ann.value().isBlank()
-                            ? p.getSimpleName().toString()
-                            : ann.value();
-                    params.add(new ParamInfo(ParamType.PATH, pathParamName, p.asType().toString(), p.getSimpleName().toString()));
-
-                } else if (p.getAnnotation(QueryParam.class) != null) {
-                    QueryParam queryParamAnnotation = p.getAnnotation(QueryParam.class);
-                    String queryParamName = queryParamAnnotation.value().isBlank()
-                            ? p.getSimpleName().toString()
-                            : queryParamAnnotation.value();
-                    params.add(new ParamInfo(QUERY,
-                            queryParamName,
-                            tm.toString(), name));
-                } else if (p.getAnnotation(eu.cloudhopper.mc.annotations.Queue.class) != null) {
-                    var queue = p.getAnnotation(eu.cloudhopper.mc.annotations.Queue.class);
-                    params.add(new ParamInfo(ParamType.QUEUE, queue.name(), tm.toString(), name,
-                            String.valueOf(queue.existing())));
-                } else if (p.getAnnotation(eu.cloudhopper.mc.annotations.Bucket.class) != null) {
-                    var bucket = p.getAnnotation(eu.cloudhopper.mc.annotations.Bucket.class);
-                    // access and existing, e.g. "READ_WRITE:false"
-                    params.add(new ParamInfo(ParamType.BUCKET, bucket.name(), tm.toString(), name,
-                            bucket.access().name() + ":" + bucket.existing()));
-                } else if (p.getAnnotation(eu.cloudhopper.mc.annotations.Table.class) != null) {
-                    var table = p.getAnnotation(eu.cloudhopper.mc.annotations.Table.class);
-                    // access and existing, e.g. "READ_WRITE:false"
-                    params.add(new ParamInfo(ParamType.TABLE, table.name(), tm.toString(), name,
-                            table.access().name() + ":" + table.existing()));
-                } else if (p.getAnnotation(org.eclipse.microprofile.config.inject.ConfigProperty.class) != null) {
-                    var config = p.getAnnotation(org.eclipse.microprofile.config.inject.ConfigProperty.class);
-                    params.add(new ParamInfo(ParamType.CONFIG, config.name(), tm.toString(), name,
-                            config.defaultValue()));
-                } else if (p.getAnnotation(HeaderParam.class) != null) {
-                    params.add(new ParamInfo(HEADER,
-                            p.getAnnotation(HeaderParam.class).value(),
-                            tm.toString(), name));
-                } else {
-                    params.add(new ParamInfo(BODY, null, tm.toString(), name));
-                }
-            }
-
-            boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
-            if (!validateFunctionName(m, fn) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
-                    || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
-                    || !validateNativeImage(m, fn)) {
-                continue;
-            }
-            String pkg = elementUtils.getPackageOf(cls).getQualifiedName().toString();
-            String handlerCN = cls.getSimpleName() + "_" + m.getSimpleName() + "_Handler";
-            String serviceFQ = cls.getQualifiedName().toString();
-            String bodyType = params.stream()
-                    .filter(pi -> pi.getType() == BODY)
-                    .map(ParamInfo::getTypeName)
-                    .findFirst().orElse("java.lang.Void");
-            String returnType = m.getReturnType().toString();
-
-            MethodHandlerInfo info = new MethodHandlerInfo(
-                    pkg, handlerCN, serviceFQ,
-                    m.getSimpleName().toString(),
-                    bodyType, returnType, params,
-                    !m.getThrownTypes().isEmpty()
-            );
-            info.setAuthentication(authenticated, http == null ? List.of() : List.of(http.scopes()));
-            List<Map.Entry<String, Boolean>> primeMethods = primeMethods(cls);
-            if (primeMethods == null) {
-                continue;
-            }
-            info.setPrimeMethods(primeMethods);
-            try {
-                HandlerGenerator.generateHandler(info, processingEnv.getFiler());
-            } catch (Exception ex) {
-                processingEnv.getMessager().printMessage(ERROR,
-                        "Failed to generate adapter: " + ex.getMessage(), m);
-                continue;
-            }
-            String adapterSimpleName = info.getHandlerClassName();
-            String adapterFQN = info.getPackageName() + "." + adapterSimpleName;
-            if ("void".equals(returnType)) {
-                returnType = "java.lang.Void";
-            }
-
-            HandlerInfo hinfo = new HandlerInfo(
-                    fn.name(), fn.memory(), fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
-                    adapterSimpleName,
-                    adapterFQN, pkg,
-                    m.getSimpleName().toString(),
-                    bodyType, returnType,
-                    artifactId, version, classifier, targetDir
-            );
-            List<eu.cloudhopper.mc.generator.api.QueueInfo> queues = params.stream()
-                    .filter(pi -> pi.getType() == ParamType.QUEUE)
-                    .map(pi -> new eu.cloudhopper.mc.generator.api.QueueInfo(pi.getName(),
-                            Boolean.parseBoolean(pi.getDefaultValue())))
-                    .toList();
-            hinfo.setPublishedQueues(queues);
-            queues.forEach(q -> queueUses.add(new QueueUse(m, q)));
-            if (event != null && event.source() == eu.cloudhopper.mc.annotations.EventSource.QUEUE && event.create()) {
-                consumedQueues.add(event.name());
-            }
-            List<eu.cloudhopper.mc.generator.api.BucketInfo> buckets = params.stream()
-                    .filter(pi -> pi.getType() == ParamType.BUCKET)
-                    .map(pi -> new eu.cloudhopper.mc.generator.api.BucketInfo(pi.getName(),
-                            pi.getDefaultValue().split(":")[0], Boolean.parseBoolean(pi.getDefaultValue().split(":")[1])))
-                    .toList();
-            hinfo.setBuckets(buckets);
-            buckets.forEach(b -> bucketUses.add(new BucketUse(m, b)));
-            List<eu.cloudhopper.mc.generator.api.TableInfo> tables = params.stream()
-                    .filter(pi -> pi.getType() == ParamType.TABLE)
-                    .map(pi -> new eu.cloudhopper.mc.generator.api.TableInfo(pi.getName(),
-                            pi.getDefaultValue().split(":")[0], Boolean.parseBoolean(pi.getDefaultValue().split(":")[1])))
-                    .toList();
-            hinfo.setTables(tables);
-            BindingTypes bindingTypes = new BindingTypes(elementUtils).add(m.getReturnType());
-            m.getParameters().forEach(p -> bindingTypes.add(p.asType()));
-            hinfo.setBindingTypes(bindingTypes.names());
-            tables.forEach(t -> tableUses.add(new TableUse(m, t)));
-            List<eu.cloudhopper.mc.generator.api.ConfigPropertyInfo> configProperties = new ArrayList<>(params.stream()
-                    .filter(pi -> pi.getType() == ParamType.CONFIG)
-                    .map(pi -> new eu.cloudhopper.mc.generator.api.ConfigPropertyInfo(pi.getName(),
-                            !pi.getTypeName().startsWith("java.util.Optional<")
-                            && org.eclipse.microprofile.config.inject.ConfigProperty.UNCONFIGURED_VALUE.equals(pi.getDefaultValue())))
-                    .toList());
-            if (authenticated) {
-                // the provider of the tokens, passed like any other configuration property
-                for (String[] auth : new String[][] {
-                        {eu.cloudhopper.mc.runtime.Authenticator.ISSUER, "true"},
-                        {eu.cloudhopper.mc.runtime.Authenticator.AUDIENCE, "true"},
-                        {eu.cloudhopper.mc.runtime.Authenticator.JWKS_URI, "false"},
-                        {eu.cloudhopper.mc.runtime.Authenticator.JWKS, "false"},
-                        {eu.cloudhopper.mc.runtime.Authenticator.REQUIRED_CLAIMS, "false"}}) {
-                    if (configProperties.stream().noneMatch(c -> c.getName().equals(auth[0]))) {
-                        configProperties.add(new eu.cloudhopper.mc.generator.api.ConfigPropertyInfo(auth[0],
-                                Boolean.parseBoolean(auth[1])));
-                    }
-                }
-            }
-            hinfo.setConfigProperties(configProperties);
-            try {
-                deploymentGenerator.generateServerlessFunctionConfiguration(
-                        generatorId, configOutputDir, hinfo, processingEnv);
-                if (http != null) {
-                    deploymentGenerator.generateApiResourceAndIntegration(
-                            generatorId, configOutputDir, hinfo, http, processingEnv);
-                }
-                if (sched != null) {
-                    deploymentGenerator.generateScheduledTrigger(
-                            generatorId, configOutputDir, hinfo, sched, processingEnv);
-                }
-                if (event != null) {
-                    deploymentGenerator.generateEventTrigger(
-                            generatorId, configOutputDir, hinfo, event, processingEnv);
-                }
-                smokeClient.add(smokeFunction(m, fn, http, sched, event, params, pkg));
-            } catch (ConfigGenerationException cex) {
-                processingEnv.getMessager().printMessage(ERROR,
-                        cex.getMessage(), m);
-            }
+            processFunction((ExecutableElement) e, FunctionFragments.SOURCE, true);
         }
 
         if (round.processingOver()) {
@@ -349,6 +178,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             checkQueues();
             checkBuckets();
             checkTables();
+            fragments.save();
             try {
                 deploymentGenerator.finalizeConfig(generatorId, configOutputDir);
             } catch (ConfigGenerationException e) {
@@ -357,6 +187,200 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
 
         return true;
+    }
+
+    /**
+     * Generates the handler and the deployment configuration of a function.
+     *
+     * @param annotations the annotations of the function and its parameters
+     * @param compiled    whether this compilation compiles the function's class; else it is
+     *                    replayed from {@link FunctionFragments}
+     */
+    private void processFunction(ExecutableElement m, FunctionFragments.Annotations annotations, boolean compiled) {
+        TypeElement cls = (TypeElement) m.getEnclosingElement();
+        Function fn = annotations.of(m, Function.class);
+        HttpTrigger http = annotations.of(m, HttpTrigger.class);
+        ScheduledTrigger sched = annotations.of(m, ScheduledTrigger.class);
+        EventTrigger event = annotations.of(m, EventTrigger.class);
+        if (featureValidator != null && compiled) {
+            featureValidator.validate(m);
+        }
+
+        List<ParamInfo> params = new ArrayList<>();
+        for (VariableElement p : m.getParameters()) {
+            TypeMirror tm = p.asType();
+            String name = annotations.nameOf(p);
+            if (typeUtils.isSameType(tm, contextType)) {
+                params.add(new ParamInfo(CONTEXT, null, tm.toString(), name));
+            } else if (typeUtils.isSameType(tm, eventMetadataType)) {
+                params.add(new ParamInfo(EVENT_METADATA, null, tm.toString(), name));
+            } else if (typeUtils.isSameType(tm, claimsType)) {
+                params.add(new ParamInfo(ParamType.CLAIMS, null, tm.toString(), name));
+            } else if (annotations.of(p, eu.cloudhopper.mc.annotations.ClaimParam.class) != null) {
+                params.add(new ParamInfo(ParamType.CLAIM,
+                        annotations.of(p, eu.cloudhopper.mc.annotations.ClaimParam.class).value(), tm.toString(), name));
+            } else if (annotations.of(p, PathParam.class) != null) {
+                PathParam ann = annotations.of(p, PathParam.class);
+
+                String pathParamName = ann.value().isBlank()
+                        ? annotations.nameOf(p)
+                        : ann.value();
+                params.add(new ParamInfo(ParamType.PATH, pathParamName, p.asType().toString(), annotations.nameOf(p)));
+
+            } else if (annotations.of(p, QueryParam.class) != null) {
+                QueryParam queryParamAnnotation = annotations.of(p, QueryParam.class);
+                String queryParamName = queryParamAnnotation.value().isBlank()
+                        ? annotations.nameOf(p)
+                        : queryParamAnnotation.value();
+                params.add(new ParamInfo(QUERY,
+                        queryParamName,
+                        tm.toString(), name));
+            } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Queue.class) != null) {
+                var queue = annotations.of(p, eu.cloudhopper.mc.annotations.Queue.class);
+                params.add(new ParamInfo(ParamType.QUEUE, queue.name(), tm.toString(), name,
+                        String.valueOf(queue.existing())));
+            } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Bucket.class) != null) {
+                var bucket = annotations.of(p, eu.cloudhopper.mc.annotations.Bucket.class);
+                // access and existing, e.g. "READ_WRITE:false"
+                params.add(new ParamInfo(ParamType.BUCKET, bucket.name(), tm.toString(), name,
+                        bucket.access().name() + ":" + bucket.existing()));
+            } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Table.class) != null) {
+                var table = annotations.of(p, eu.cloudhopper.mc.annotations.Table.class);
+                // access and existing, e.g. "READ_WRITE:false"
+                params.add(new ParamInfo(ParamType.TABLE, table.name(), tm.toString(), name,
+                        table.access().name() + ":" + table.existing()));
+            } else if (annotations.of(p, org.eclipse.microprofile.config.inject.ConfigProperty.class) != null) {
+                var config = annotations.of(p, org.eclipse.microprofile.config.inject.ConfigProperty.class);
+                params.add(new ParamInfo(ParamType.CONFIG, config.name(), tm.toString(), name,
+                        config.defaultValue()));
+            } else if (annotations.of(p, HeaderParam.class) != null) {
+                params.add(new ParamInfo(HEADER,
+                        annotations.of(p, HeaderParam.class).value(),
+                        tm.toString(), name));
+            } else {
+                params.add(new ParamInfo(BODY, null, tm.toString(), name));
+            }
+        }
+
+        boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
+        if (!validateFunctionName(m, fn) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
+                || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
+                || !validateNativeImage(m, fn)) {
+            return;
+        }
+        String pkg = elementUtils.getPackageOf(cls).getQualifiedName().toString();
+        String handlerCN = cls.getSimpleName() + "_" + m.getSimpleName() + "_Handler";
+        String serviceFQ = cls.getQualifiedName().toString();
+        String bodyType = params.stream()
+                .filter(pi -> pi.getType() == BODY)
+                .map(ParamInfo::getTypeName)
+                .findFirst().orElse("java.lang.Void");
+        String returnType = m.getReturnType().toString();
+
+        MethodHandlerInfo info = new MethodHandlerInfo(
+                pkg, handlerCN, serviceFQ,
+                m.getSimpleName().toString(),
+                bodyType, returnType, params,
+                !m.getThrownTypes().isEmpty()
+        );
+        info.setAuthentication(authenticated, http == null ? List.of() : List.of(http.scopes()));
+        List<Map.Entry<String, Boolean>> primeMethods = primeMethods(cls);
+        if (primeMethods == null) {
+            return;
+        }
+        info.setPrimeMethods(primeMethods);
+        try {
+            HandlerGenerator.generateHandler(info, processingEnv.getFiler());
+        } catch (Exception ex) {
+            processingEnv.getMessager().printMessage(ERROR,
+                    "Failed to generate adapter: " + ex.getMessage(), m);
+            return;
+        }
+        String adapterSimpleName = info.getHandlerClassName();
+        String adapterFQN = info.getPackageName() + "." + adapterSimpleName;
+        if ("void".equals(returnType)) {
+            returnType = "java.lang.Void";
+        }
+
+        HandlerInfo hinfo = new HandlerInfo(
+                fn.name(), fn.memory(), fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
+                adapterSimpleName,
+                adapterFQN, pkg,
+                m.getSimpleName().toString(),
+                bodyType, returnType,
+                artifactId, version, classifier, targetDir
+        );
+        List<eu.cloudhopper.mc.generator.api.QueueInfo> queues = params.stream()
+                .filter(pi -> pi.getType() == ParamType.QUEUE)
+                .map(pi -> new eu.cloudhopper.mc.generator.api.QueueInfo(pi.getName(),
+                        Boolean.parseBoolean(pi.getDefaultValue())))
+                .toList();
+        hinfo.setPublishedQueues(queues);
+        queues.forEach(q -> queueUses.add(new QueueUse(m, q)));
+        if (event != null && event.source() == eu.cloudhopper.mc.annotations.EventSource.QUEUE && event.create()) {
+            consumedQueues.add(event.name());
+        }
+        List<eu.cloudhopper.mc.generator.api.BucketInfo> buckets = params.stream()
+                .filter(pi -> pi.getType() == ParamType.BUCKET)
+                .map(pi -> new eu.cloudhopper.mc.generator.api.BucketInfo(pi.getName(),
+                        pi.getDefaultValue().split(":")[0], Boolean.parseBoolean(pi.getDefaultValue().split(":")[1])))
+                .toList();
+        hinfo.setBuckets(buckets);
+        buckets.forEach(b -> bucketUses.add(new BucketUse(m, b)));
+        List<eu.cloudhopper.mc.generator.api.TableInfo> tables = params.stream()
+                .filter(pi -> pi.getType() == ParamType.TABLE)
+                .map(pi -> new eu.cloudhopper.mc.generator.api.TableInfo(pi.getName(),
+                        pi.getDefaultValue().split(":")[0], Boolean.parseBoolean(pi.getDefaultValue().split(":")[1])))
+                .toList();
+        hinfo.setTables(tables);
+        BindingTypes bindingTypes = new BindingTypes(elementUtils).add(m.getReturnType());
+        m.getParameters().forEach(p -> bindingTypes.add(p.asType()));
+        hinfo.setBindingTypes(bindingTypes.names());
+        tables.forEach(t -> tableUses.add(new TableUse(m, t)));
+        List<eu.cloudhopper.mc.generator.api.ConfigPropertyInfo> configProperties = new ArrayList<>(params.stream()
+                .filter(pi -> pi.getType() == ParamType.CONFIG)
+                .map(pi -> new eu.cloudhopper.mc.generator.api.ConfigPropertyInfo(pi.getName(),
+                        !pi.getTypeName().startsWith("java.util.Optional<")
+                        && org.eclipse.microprofile.config.inject.ConfigProperty.UNCONFIGURED_VALUE.equals(pi.getDefaultValue())))
+                .toList());
+        if (authenticated) {
+            // the provider of the tokens, passed like any other configuration property
+            for (String[] auth : new String[][] {
+                    {eu.cloudhopper.mc.runtime.Authenticator.ISSUER, "true"},
+                    {eu.cloudhopper.mc.runtime.Authenticator.AUDIENCE, "true"},
+                    {eu.cloudhopper.mc.runtime.Authenticator.JWKS_URI, "false"},
+                    {eu.cloudhopper.mc.runtime.Authenticator.JWKS, "false"},
+                    {eu.cloudhopper.mc.runtime.Authenticator.REQUIRED_CLAIMS, "false"}}) {
+                if (configProperties.stream().noneMatch(c -> c.getName().equals(auth[0]))) {
+                    configProperties.add(new eu.cloudhopper.mc.generator.api.ConfigPropertyInfo(auth[0],
+                            Boolean.parseBoolean(auth[1])));
+                }
+            }
+        }
+        hinfo.setConfigProperties(configProperties);
+        try {
+            deploymentGenerator.generateServerlessFunctionConfiguration(
+                    generatorId, configOutputDir, hinfo, processingEnv);
+            if (http != null) {
+                deploymentGenerator.generateApiResourceAndIntegration(
+                        generatorId, configOutputDir, hinfo, http, processingEnv);
+            }
+            if (sched != null) {
+                deploymentGenerator.generateScheduledTrigger(
+                        generatorId, configOutputDir, hinfo, sched, processingEnv);
+            }
+            if (event != null) {
+                deploymentGenerator.generateEventTrigger(
+                        generatorId, configOutputDir, hinfo, event, processingEnv);
+            }
+            smokeClient.add(smokeFunction(m, fn, http, sched, event, params, pkg));
+            if (compiled) {
+                fragments.record(cls, m);
+            }
+        } catch (ConfigGenerationException cex) {
+            processingEnv.getMessager().printMessage(ERROR,
+                    cex.getMessage(), m);
+        }
     }
 
     /** A function for the smoke test client: its trigger and the parameters a caller passes. */
