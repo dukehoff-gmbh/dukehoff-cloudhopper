@@ -29,6 +29,21 @@ variable "cloudhopper_stats_window" {
   default     = 60
 }
 
+# CloudWatch metrics of selected functions (module provider-aws-metrics): the function ID and the
+# time until which they are sent, e.g. { pricelist = "2026-12-07T00:00Z" }; "" sends without an end.
+# Metrics cost per metric and month, so watch a function for a while rather than for ever; see
+# "Statistics and warnings" in the docs.
+variable "cloudhopper_metrics" {
+  description = "Function IDs whose statistics are sent as CloudWatch metrics, with the ISO time until which they are sent (\"\" for no end)"
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for until in values(var.cloudhopper_metrics) : until == "" || can(regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$", until))])
+    error_message = "The values of cloudhopper_metrics are ISO timestamps with a time zone, e.g. 2026-12-07T00:00Z, or \"\"."
+  }
+}
+
 # Tags of your own for the generated functions, e.g. { "cost-center" = "4711" }; the tags
 # cloudhopper:* (project, version, target, identity, function) are always set and take precedence.
 variable "cloudhopper_tags" {

@@ -40,6 +40,20 @@ public interface TestContext {
     default List<String> fetchLogs(String functionName, java.time.Instant since) {
         return fetchLogs(functionName);
     }
+    /**
+     * The values of a native metric of a function (namespace {@code Cloudhopper}), summed per
+     * minute, since a point in time; empty where the target sends none
+     * ({@link CapabilityAwareTest#NATIVE_METRICS}).
+     *
+     * @param functionName the name given in {@code @Function}
+     * @param metric       e.g. {@code Invocations}
+     * @param since        the earliest time
+     * @return the sums per minute
+     */
+    default List<Double> fetchMetric(String functionName, String metric, java.time.Instant since) {
+        return List.of();
+    }
+
     void deployTestFunctions();
     void cleanupTestFunctions();
 

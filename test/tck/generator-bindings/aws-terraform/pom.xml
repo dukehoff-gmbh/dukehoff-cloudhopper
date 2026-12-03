@@ -29,6 +29,10 @@
             <artifactId>cloudwatchlogs</artifactId>
         </dependency>
         <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>cloudwatch</artifactId>
+        </dependency>
+        <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
             <artifactId>test-support</artifactId>
             <version>${project.version}</version>

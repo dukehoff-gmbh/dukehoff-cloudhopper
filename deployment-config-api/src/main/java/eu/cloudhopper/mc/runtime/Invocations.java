@@ -120,23 +120,40 @@ public final class Invocations {
         }
     }
 
+    /** Passes a window of the statistics to an observer. */
+    static void window(InvocationObserver observer, eu.cloudhopper.mc.runtime.spi.WindowStatistics window) {
+        try {
+            observer.window(window);
+        } catch (RuntimeException | LinkageError e) {
+            failed(observer, e);
+        }
+    }
+
     private static List<InvocationObserver> observers() {
         List<InvocationObserver> result = observers;
         if (result == null) {
             synchronized (Invocations.class) {
                 result = observers;
                 if (result == null) {
-                    result = new ArrayList<>();
-                    InvocationStats stats = InvocationStats.fromEnvironment();
-                    if (stats != null) {
-                        result.add(stats);
-                    }
+                    List<InvocationObserver> loaded = new ArrayList<>();
                     try {
                         ServiceLoader.load(InvocationObserver.class, Invocations.class.getClassLoader())
-                                .forEach(result::add);
+                                .forEach(loaded::add);
                     } catch (ServiceConfigurationError e) {
                         System.err.println("Cloudhopper: cannot load an InvocationObserver: " + e);
                     }
+                    String metrics = RuntimeEnvironment.get("CLOUDHOPPER_METRICS");
+                    if (loaded.isEmpty() && metrics != null && !metrics.isBlank() && !metrics.trim().equalsIgnoreCase("off")) {
+                        System.err.println("Cloudhopper: CLOUDHOPPER_METRICS=" + metrics.trim()
+                                + " is ignored: no metrics module (e.g. provider-aws-metrics) is on the classpath");
+                    }
+                    result = new ArrayList<>();
+                    // the statistics first: they end a window before the others see the end of the invocation
+                    InvocationStats stats = InvocationStats.fromEnvironment(loaded);
+                    if (stats != null) {
+                        result.add(stats);
+                    }
+                    result.addAll(loaded);
                     observers = result = List.copyOf(result);
                 }
             }

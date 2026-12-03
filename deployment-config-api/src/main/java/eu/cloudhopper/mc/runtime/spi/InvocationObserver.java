@@ -60,6 +60,17 @@ public interface InvocationObserver {
     default void idle() {
     }
 
+    /**
+     * The built-in statistics have ended a window of a function, at the end of an invocation and
+     * before {@link #finished(String, long)} of this observer. Called also when the statistics line
+     * is turned off ({@code CLOUDHOPPER_STATS=off}), so that an observer can publish the values
+     * elsewhere without measuring them again.
+     *
+     * @param statistics the values of the window
+     */
+    default void window(WindowStatistics statistics) {
+    }
+
     /** The instance has been restored from a snapshot (SnapStart); state measured before is void. */
     default void restored() {
     }

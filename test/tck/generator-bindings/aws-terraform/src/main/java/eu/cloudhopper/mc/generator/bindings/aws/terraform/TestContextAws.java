@@ -99,6 +99,10 @@ public class TestContextAws implements TestContext {
                                 "ssm:" + greetingParameter())));
         env.put("TF_VAR_tck_jwks", eu.cloudhopper.mc.test.tck.api.TckIssuer.jwks());
         env.put("TF_VAR_tck_secret", eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET);
+        // the statistics of the computing function of the stats test as CloudWatch metrics, for some hours
+        env.put("TF_VAR_cloudhopper_metrics", "{ statscpu = \""
+                + java.time.Instant.now().plus(java.time.Duration.ofHours(4)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+                + "\" }");
         env.put("TF_VAR_cloudhopper_secrets", "{\"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY
                 + "\" = \"" + namePrefix + "cloudhopper-tck-secret\"}");
         return env;
@@ -331,7 +335,31 @@ public class TestContextAws implements TestContext {
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.NATIVE_METRICS);
+    }
+
+    @Override
+    public List<Double> fetchMetric(String functionName, String metric, java.time.Instant since) {
+        try (LambdaClient lambdaClient = LambdaClient.create();
+                software.amazon.awssdk.services.cloudwatch.CloudWatchClient cloudWatch
+                        = software.amazon.awssdk.services.cloudwatch.CloudWatchClient.create()) {
+            String project = lambdaClient.getFunctionConfiguration(GetFunctionConfigurationRequest.builder()
+                    .functionName(namePrefix + functionName).build())
+                    .environment().variables().get("CLOUDHOPPER_PROJECT");
+            var response = cloudWatch.getMetricStatistics(r -> r
+                    .namespace("Cloudhopper")
+                    .metricName(metric)
+                    .dimensions(d -> d.name("Function").value(project + "/" + functionName.toLowerCase(java.util.Locale.ROOT)))
+                    .startTime(since.truncatedTo(java.time.temporal.ChronoUnit.MINUTES))
+                    .endTime(java.time.Instant.now().plusSeconds(60))
+                    .period(60)
+                    .statistics(software.amazon.awssdk.services.cloudwatch.model.Statistic.SUM));
+            return response.datapoints().stream()
+                    .sorted(java.util.Comparator.comparing(software.amazon.awssdk.services.cloudwatch.model.Datapoint::timestamp))
+                    .map(software.amazon.awssdk.services.cloudwatch.model.Datapoint::sum)
+                    .toList();
+        }
     }
 
     @Override
