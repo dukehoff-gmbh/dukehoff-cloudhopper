@@ -59,7 +59,7 @@ aws lambda invoke --function-name <prefix><function> --payload '{}' \
   --cli-binary-format raw-in-base64-out response.json
 ```
 
-With [SnapStart](#snapstart), add `--qualifier live` to run the published version.
+With [SnapStart](#snapstart) or [minimum instances](#minimum-instances), add `--qualifier live` to run the published version.
 
 ## Terraform variables
 
@@ -130,7 +130,31 @@ create random values, unique IDs and network connections in the function call, n
 constructors or static initializers, or renew them in a `org.crac` `afterRestore` hook.
 
 Terraform does not delete old versions; they count toward Lambda's code storage quota per
-region. SnapStart cannot be combined with provisioned concurrency.
+region. SnapStart cannot be combined with provisioned concurrency, see
+[Minimum instances](#minimum-instances).
+
+## Minimum instances
+
+`@Function(minInstances = n)` becomes provisioned concurrency: Lambda keeps `n` instances of
+the function initialized, so that requests up to that concurrency do not wait for a cold start.
+
+```java
+@Function(name = "checkout", minInstances = 1)
+```
+
+As with SnapStart, every `terraform apply` that changes the function publishes a new version,
+the alias `live` points to it, and API Gateway, EventBridge schedules, SQS and S3 invoke the
+alias. The provisioned concurrency is configured on the alias. Lambda initializes the
+instances when the alias moves to a new version, which adds a few minutes to a deployment;
+until they are ready, requests are served by on-demand instances.
+
+Provisioned concurrency is billed per instance and hour while it is configured, also without
+requests, in addition to the requests themselves. The account's concurrency limit must leave at
+least 100 unreserved executions besides it.
+
+Lambda does not combine provisioned concurrency with SnapStart on one version, so a function
+with both fails the build; a [native image](#native-image) has no SnapStart and can use
+`minInstances`.
 
 ## Native image
 

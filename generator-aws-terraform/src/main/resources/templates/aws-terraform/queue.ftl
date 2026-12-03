@@ -1,7 +1,9 @@
-<#-- with SnapStart, the triggers invoke the published version through the alias "live" -->
+<#-- with SnapStart or minInstances, the triggers invoke the published version through the alias "live" -->
 <#-- SnapStart exists only for the Java runtime, not for a native image (-Aruntime=native) -->
 <#assign snapStart = (runtime!"jvm") != "native" && (handlerInfo.extensionsMap["x-aws-snapstart"]!"") == "PublishedVersions">
-<#assign lambdaTarget = snapStart?then("aws_lambda_alias.${handlerInfo.functionId}_live", "aws_lambda_function.${handlerInfo.functionId}")>
+<#-- @Function(minInstances) keeps instances of the published version provisioned -->
+<#assign aliased = snapStart || handlerInfo.minInstances gt 0>
+<#assign lambdaTarget = aliased?then("aws_lambda_alias.${handlerInfo.functionId}_live", "aws_lambda_function.${handlerInfo.functionId}")>
 <#if eventSource == "QUEUE">
 <#assign fid = handlerInfo.functionId>
 <#-- Lambda requires the queue's visibility timeout to be at least the function timeout; AWS recommends six times it -->

@@ -381,6 +381,24 @@ public class TestContextAws implements TestContext {
     }
 
     @Override
+    public int getDeployedMinInstances(String functionName) {
+        usedFunctions.add(functionName.toLowerCase());
+        try (LambdaClient lambdaClient = LambdaClient.create()) {
+            // @Function(minInstances) is the provisioned concurrency of the alias "live"
+            var config = lambdaClient.getProvisionedConcurrencyConfig(r -> r
+                    .functionName(namePrefix + functionName.toLowerCase())
+                    .qualifier("live"));
+            System.out.println("🔥 Provisioned concurrency of " + functionName + ":live: requested "
+                    + config.requestedProvisionedConcurrentExecutions() + ", allocated "
+                    + config.allocatedProvisionedConcurrentExecutions() + ", status " + config.status());
+            return config.status() == software.amazon.awssdk.services.lambda.model.ProvisionedConcurrencyStatusEnum.READY
+                    ? config.allocatedProvisionedConcurrentExecutions() : 0;
+        } catch (software.amazon.awssdk.services.lambda.model.ProvisionedConcurrencyConfigNotFoundException e) {
+            return 0;
+        }
+    }
+
+    @Override
     public String getDeployedIdentity(String functionName) {
         try (LambdaClient lambdaClient = LambdaClient.create()) {
             return lambdaClient.getFunctionConfiguration(GetFunctionConfigurationRequest.builder()

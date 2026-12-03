@@ -265,7 +265,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
         if (!validateFunctionName(m, fn) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
                 || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
-                || !validateNativeImage(m, fn)) {
+                || !validateNativeImage(m, fn) || !validateProvisionedConcurrency(m, fn)) {
             return;
         }
         String pkg = elementUtils.getPackageOf(cls).getQualifiedName().toString();
@@ -564,6 +564,27 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             }
         }
         return valid;
+    }
+
+    /**
+     * On AWS, {@code minInstances} is provisioned concurrency, which Lambda does not combine with
+     * SnapStart on the same version.
+     */
+    private boolean validateProvisionedConcurrency(ExecutableElement method, Function fn) {
+        if (fn.minInstances() <= 0 || !generatorId.startsWith("aws")) {
+            return true;
+        }
+        for (eu.cloudhopper.mc.annotations.Extension extension : fn.extensions()) {
+            if (eu.cloudhopper.mc.annotations.ExtensionKeys.Aws.SnapStart.KEY.equals(extension.name())
+                    && eu.cloudhopper.mc.annotations.ExtensionKeys.Aws.SnapStart.Values.PUBLISHED_VERSIONS.equals(extension.value())
+                    && !"native".equals(java.util.Objects.requireNonNullElse(processingEnv.getOptions().get("runtime"), "jvm").trim())) {
+                processingEnv.getMessager().printMessage(ERROR, "Function " + fn.name() + " has minInstances = "
+                        + fn.minInstances() + " and SnapStart: on AWS, minInstances is provisioned concurrency,"
+                        + " which Lambda does not combine with SnapStart. Remove one of them.", method);
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

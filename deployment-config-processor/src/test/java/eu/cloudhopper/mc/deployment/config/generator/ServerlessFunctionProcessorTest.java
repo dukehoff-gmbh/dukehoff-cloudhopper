@@ -395,6 +395,29 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void onAwsMinInstancesAndSnapStartExcludeEachOther() {
+        String source = ""
+                + "package com.example;\n"
+                + "import eu.cloudhopper.mc.annotations.*;\n"
+                + "public class Warm {\n"
+                + "  @Function(name=\"warm\", minInstances=1, extensions=@Extension(name=ExtensionKeys.Aws.SnapStart.KEY, value=\"PublishedVersions\"))\n"
+                + "  public String warm() { return null; }\n"
+                + "}\n";
+        Compilation aws = javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=aws-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Warm", source));
+        assertThat(aws).hadErrorContaining("Function warm has minInstances = 1 and SnapStart");
+
+        // a native image has no SnapStart; other targets ignore the extension
+        assertThat(javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=aws-terraform", "-Aruntime=native")
+                .compile(JavaFileObjects.forSourceString("com.example.Warm", source))).succeeded();
+        assertThat(javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=gcp-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Warm", source))).succeeded();
+    }
+
+    @Test
     public void aNativeImageHasOneArchitectureAndNoSnapStart() {
         String source = ""
                 + "package com.example;\n"
