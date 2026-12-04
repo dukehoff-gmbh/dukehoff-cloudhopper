@@ -52,7 +52,8 @@ account, for the runtime and for the queue triggers (connection `CloudhopperStor
 A new role assignment can take a few minutes to take effect. Until then, Storage refuses
 the requests of a function; the runtime sends a refused request again for up to two
 minutes. Deploying needs permission to create role assignments, as for
-[secrets](#secrets).
+[secrets](#secrets); if that permission is limited by a condition to certain roles, it must
+include the roles in the table.
 
 When testing locally, e.g. with Azurite, the runtime uses the connection string
 `CloudhopperStorage`, or `AzureWebJobsStorage` without one, with its account key.
