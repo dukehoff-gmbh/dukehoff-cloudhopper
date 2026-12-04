@@ -21,5 +21,8 @@ resource "azurerm_role_assignment" "${handlerInfo.functionId}_queue" {
   scope                = each.value
   role_definition_name = "Storage Queue Data Contributor"
   principal_id         = azurerm_linux_function_app.shared_function_app["${unit}"].identity[0].principal_id
+  # sent with the request, so that a condition on the principal type of role assignments
+  # (managed identities are service principals) can be checked
+  principal_type       = "ServicePrincipal"
 }
 </#if>

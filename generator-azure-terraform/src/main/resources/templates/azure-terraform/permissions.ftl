@@ -34,4 +34,7 @@ resource "azurerm_role_assignment" "cloudhopper_storage" {
   scope                = each.value.scope
   role_definition_name = each.value.role
   principal_id         = azurerm_linux_function_app.shared_function_app[each.value.unit].identity[0].principal_id
+  # sent with the request, so that a condition on the principal type of role assignments
+  # (managed identities are service principals) can be checked
+  principal_type       = "ServicePrincipal"
 }
