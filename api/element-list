@@ -31,6 +31,7 @@ eu.cloudhopper.mc.provider.http
 eu.cloudhopper.mc.provider.jdbc.keyvalue
 eu.cloudhopper.mc.provider.springboot
 eu.cloudhopper.mc.provider.springboot.blobstore
+eu.cloudhopper.mc.provider.springboot.cors
 eu.cloudhopper.mc.provider.springboot.kafka
 eu.cloudhopper.mc.provider.springboot.keyvalue
 eu.cloudhopper.mc.provider.springboot.publisher
