@@ -73,6 +73,10 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
 
     private static final Logger LOG = Logger.getLogger(GcpCloudFunctionRequestHandler.class.getName());
 
+    /** The CORS policy of the deployment (cloudhopper_cors), {@code null} without one. */
+    private static final eu.cloudhopper.mc.runtime.CorsPolicy CORS =
+            eu.cloudhopper.mc.runtime.CorsPolicy.fromEnvironment().orElse(null);
+
     private final CloudRequestHandler<I, O> handler;
     private final Type inputType;
     private final Gson gson = new Gson();
@@ -98,9 +102,33 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      */
     @Override
     public void service(HttpRequest request, HttpResponse response) throws IOException {
+        if (cors(request, response, CORS)) {
+            return;
+        }
         try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(null)) {
             serve(request, response);
         }
+    }
+
+    /**
+     * CORS behind the API Gateway, which passes the browser's preflights through: answers a
+     * preflight without calling the function, and adds the CORS headers of the request's origin.
+     *
+     * @return whether the request was a preflight and is answered
+     */
+    static boolean cors(HttpRequest request, HttpResponse response, eu.cloudhopper.mc.runtime.CorsPolicy cors) {
+        Map<String, String> headers = Headers.ofFirstValues(request.getHeaders());
+        if (eu.cloudhopper.mc.runtime.CorsPolicy.isPreflight(request.getMethod(), headers)) {
+            response.setStatusCode(204);
+            if (cors != null) {
+                cors.preflightHeaders(headers).forEach(response::appendHeader);
+            }
+            return true;
+        }
+        if (cors != null) {
+            cors.responseHeaders(headers.get("Origin")).forEach(response::appendHeader); // case-insensitive map
+        }
+        return false;
     }
 
     private void serve(HttpRequest request, HttpResponse response) throws IOException {

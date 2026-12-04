@@ -101,7 +101,8 @@ public class TestContextKnative implements TestContext {
 
     @Override
     public java.util.Set<String> supportedCapabilities() {
-        return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS);
+        return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
     }
 
     @Override
@@ -146,7 +147,10 @@ public class TestContextKnative implements TestContext {
             }
             Path envValues = moduleDir.resolve("target").resolve("tck-env-values.json");
             Files.createDirectories(envValues.getParent());
-            Files.writeString(envValues, env.append("]}").toString());
+            // the TCK's CORS policy, through the chart's value cors
+            env.append("], \"cors\": {\"allowOrigins\": [").append(jsonString(eu.cloudhopper.mc.test.tck.api.TckConfiguration.CORS_ORIGIN))
+                    .append("], \"allowMethods\": [\"GET\", \"POST\"], \"exposeHeaders\": [\"Location\"], \"maxAge\": 60");
+            Files.writeString(envValues, env.append("}}").toString());
             helm.addAll(List.of("--values", envValues.toString()));
             helm.addAll(List.of(
                     "--set-string", "secrets[0].property=" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY,

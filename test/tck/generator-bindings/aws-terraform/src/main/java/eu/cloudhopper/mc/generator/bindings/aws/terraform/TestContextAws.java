@@ -336,7 +336,8 @@ public class TestContextAws implements TestContext {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.NATIVE_METRICS);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.NATIVE_METRICS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
     }
 
     @Override

@@ -48,6 +48,7 @@ public class CompatibilityTestRunner {
                 new ConfigPropertyCompatibilityTest(),
                 new SecretCompatibilityTest(),
                 new ProjectConfigCompatibilityTest(),
+                new CorsCompatibilityTest(),
                 new DirectCallToAPIFunctionCompatibilityTest(),
                 new MemoryFunctionCompatibilityTest(),
                 new HandlerContextCompatibilityTest(),

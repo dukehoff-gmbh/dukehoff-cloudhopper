@@ -69,6 +69,23 @@ spec:
             value: {{ if .Values.stats }}"on"{{ else }}"off"{{ end }}
           - name: CLOUDHOPPER_STATS_WINDOW
             value: {{ .Values.statsWindow | default 60 | quote }}
+          {{- with .Values.cors }}
+          {{- if .allowOrigins }}
+          # the CORS policy (eu.cloudhopper.mc.runtime.CorsPolicy)
+          - name: CLOUDHOPPER_CORS_ALLOW_ORIGINS
+            value: {{ join "," .allowOrigins | quote }}
+          - name: CLOUDHOPPER_CORS_ALLOW_METHODS
+            value: {{ join "," (.allowMethods | default (list "*")) | quote }}
+          - name: CLOUDHOPPER_CORS_ALLOW_HEADERS
+            value: {{ join "," (.allowHeaders | default (list "*")) | quote }}
+          - name: CLOUDHOPPER_CORS_EXPOSE_HEADERS
+            value: {{ join "," (.exposeHeaders | default (list)) | quote }}
+          - name: CLOUDHOPPER_CORS_MAX_AGE
+            value: {{ .maxAge | default 0 | quote }}
+          - name: CLOUDHOPPER_CORS_ALLOW_CREDENTIALS
+            value: {{ .allowCredentials | default false | quote }}
+          {{- end }}
+          {{- end }}
           {{- with .Values.env }}
           {{- toYaml . | nindent 10 }}
           {{- end }}

@@ -85,6 +85,11 @@ public class TestContextSpringBoot implements TestContext {
     private int port;
 
     @Override
+    public java.util.Set<String> supportedCapabilities() {
+        return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
+    }
+
+    @Override
     public void deployTestFunctions() {
         try {
             Path jar = findExecutableJar();
@@ -101,6 +106,7 @@ public class TestContextSpringBoot implements TestContext {
                     .redirectErrorStream(true)
                     .redirectOutput(logFile.toFile());
             builder.environment().putAll(eu.cloudhopper.mc.test.tck.api.TckConfiguration.environment());
+            builder.environment().putAll(eu.cloudhopper.mc.test.tck.api.TckConfiguration.corsEnvironment());
             process = builder.start();
             waitForPort();
             System.out.println("✅ Service is up");

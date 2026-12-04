@@ -302,6 +302,39 @@ The token is sent as `Authorization: Bearer`, only over HTTPS (plain HTTP only t
 `localhost`, for local tests), and redirects are not followed. Without a URL the
 goal does nothing, so it can stay in a build that runs on machines without one.
 
+## CORS
+
+A browser page on another origin may call the HTTP routes only if the responses allow its
+origin (CORS). The policy is set per deployment, since the origins differ between environments;
+without it, no target sends CORS headers.
+
+```hcl
+# terraform.tfvars (aws-terraform, azure-terraform, gcp-terraform, scaleway-terraform)
+cloudhopper_cors = {
+  allow_origins     = ["https://app.example.com"]  # or ["*"]
+  allow_methods     = ["GET", "POST"]              # default ["*"]: any
+  allow_headers     = ["Content-Type"]             # default ["*"]: any
+  expose_headers    = ["Location"]                 # response headers the page may read
+  max_age           = 600                          # seconds a browser may cache a preflight
+  allow_credentials = false                        # cookies and Authorization
+}
+```
+
+With `allow_credentials`, the origins must be listed: browsers do not send credentials to `*`.
+
+| Target | Setting | Who answers |
+|---|---|---|
+| AWS | `cloudhopper_cors` | API Gateway (`cors_configuration` of the HTTP API) |
+| Azure | `cloudhopper_cors` | App Service (`site_config.cors` of each function app): only the origins and `allow_credentials` apply; it allows any method and header a preflight asks for and has no setting for exposed headers or the cache time |
+| GCP | `cloudhopper_cors` | the function: API Gateway passes the preflights (`OPTIONS` operations in the API config) to a function of the path |
+| Scaleway | `cloudhopper_cors` | the application in the container |
+| Knative | Helm value `cors` with `allowOrigins`, `allowMethods`, `allowHeaders`, `exposeHeaders`, `maxAge`, `allowCredentials` | the application |
+| Spring Boot | `cloudhopper.cors.allow-origins`, `.allow-methods`, `.allow-headers`, `.expose-headers`, `.max-age`, `.allow-credentials` (or `CLOUDHOPPER_CORS_ALLOW_ORIGINS` etc.), comma separated | the application |
+
+Where the function or application answers, a preflight does not call the function. A request
+from an origin that is not allowed is still served; only the browser refuses the response to
+the page.
+
 ## Statistics and warnings
 
 Every instance writes a short statistics line to its log (stdout), so that you

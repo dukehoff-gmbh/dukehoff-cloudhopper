@@ -29,6 +29,26 @@ variable "cloudhopper_stats_window" {
   default     = 60
 }
 
+# CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
+# may send; null (the default) sends no CORS headers. See "CORS" in the docs.
+variable "cloudhopper_cors" {
+  description = "CORS of the HTTP routes: allowed origins (or [\"*\"]), methods and headers ([\"*\"]: any), headers the browser may read, preflight cache time in seconds, and whether requests may carry credentials"
+  type = object({
+    allow_origins     = list(string)
+    allow_methods     = optional(list(string), ["*"])
+    allow_headers     = optional(list(string), ["*"])
+    expose_headers    = optional(list(string), [])
+    max_age           = optional(number, 0)
+    allow_credentials = optional(bool, false)
+  })
+  default = null
+
+  validation {
+    condition     = var.cloudhopper_cors == null ? true : length(var.cloudhopper_cors.allow_origins) > 0 && !(var.cloudhopper_cors.allow_credentials && contains(var.cloudhopper_cors.allow_origins, "*"))
+    error_message = "cloudhopper_cors needs at least one origin in allow_origins, and with allow_credentials the origins must be listed: browsers do not send credentials to \"*\"."
+  }
+}
+
 # CloudWatch metrics of selected functions (module provider-aws-metrics): the function ID and the
 # time until which they are sent, e.g. { pricelist = "2026-12-07T00:00Z" }; "" sends without an end.
 # Metrics cost per metric and month, so watch a function for a while rather than for ever; see

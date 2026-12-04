@@ -64,6 +64,17 @@ stats: true
 # the window of the statistics line, in seconds
 statsWindow: 60
 
+# CORS for browsers on other origins; without allowOrigins no CORS headers are sent. See "CORS"
+# in the docs. Example:
+#   cors:
+#     allowOrigins: [https://app.example.com]   # or ["*"]
+#     allowMethods: [GET, POST]                  # default: any
+#     allowHeaders: [Content-Type]               # default: any
+#     exposeHeaders: [Location]
+#     maxAge: 600                                # seconds a browser may cache a preflight
+#     allowCredentials: false
+cors: {}
+
 # additional environment variables, e.g. [{name: SPRING_PROFILES_ACTIVE, value: prod}]
 env: []
 

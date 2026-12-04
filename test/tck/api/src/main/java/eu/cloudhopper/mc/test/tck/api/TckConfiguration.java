@@ -81,6 +81,22 @@ public final class TckConfiguration {
     private TckConfiguration() {
     }
 
+    /** The origin the TCK's CORS policy allows (CorsCompatibilityTest). */
+    public static final String CORS_ORIGIN = "https://tck.cloudhopper.example";
+
+    /** The CORS policy of the TCK deployments, as the Terraform variable {@code cloudhopper_cors}. */
+    public static final String CORS_TERRAFORM = "{ allow_origins = [\"" + CORS_ORIGIN
+            + "\"], allow_methods = [\"GET\", \"POST\"], expose_headers = [\"Location\"], max_age = 60 }";
+
+    /**
+     * @return the TCK's CORS policy as the environment variables of the runtime, for targets
+     *         without Terraform or Helm value (springboot-http)
+     */
+    public static Map<String, String> corsEnvironment() {
+        return Map.of("CLOUDHOPPER_CORS_ALLOW_ORIGINS", CORS_ORIGIN, "CLOUDHOPPER_CORS_ALLOW_METHODS", "GET,POST",
+                "CLOUDHOPPER_CORS_EXPOSE_HEADERS", "Location", "CLOUDHOPPER_CORS_MAX_AGE", "60");
+    }
+
     /**
      * @return the values as environment variables, named as MicroProfile Config looks them up
      *         ({@code tck.greeting} → {@code TCK_GREETING})
@@ -122,10 +138,11 @@ public final class TckConfiguration {
     }
 
     /**
-     * @return the environment for Terraform commands: {@code TF_VAR_cloudhopper_config}
+     * @return the environment for Terraform commands: {@code TF_VAR_cloudhopper_config} and
+     *         {@code TF_VAR_cloudhopper_cors}
      */
     public static Map<String, String> terraformEnvironment() {
-        return Map.of("TF_VAR_cloudhopper_config", terraformVariable());
+        return Map.of("TF_VAR_cloudhopper_cors", CORS_TERRAFORM, "TF_VAR_cloudhopper_config", terraformVariable());
     }
 
     /**
@@ -133,7 +150,7 @@ public final class TckConfiguration {
      * @return the environment for Terraform commands without these properties
      */
     public static Map<String, String> terraformEnvironment(java.util.Set<String> without) {
-        return Map.of("TF_VAR_cloudhopper_config", terraformVariable(without));
+        return Map.of("TF_VAR_cloudhopper_cors", CORS_TERRAFORM, "TF_VAR_cloudhopper_config", terraformVariable(without));
     }
 
     /**
@@ -142,6 +159,6 @@ public final class TckConfiguration {
      * @return the environment for Terraform commands
      */
     public static Map<String, String> terraformEnvironment(java.util.Set<String> without, Map<String, String> replaced) {
-        return Map.of("TF_VAR_cloudhopper_config", terraformVariable(without, replaced));
+        return Map.of("TF_VAR_cloudhopper_cors", CORS_TERRAFORM, "TF_VAR_cloudhopper_config", terraformVariable(without, replaced));
     }
 }

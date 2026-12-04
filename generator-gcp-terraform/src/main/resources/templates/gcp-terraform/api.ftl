@@ -26,6 +26,28 @@ locals {
         project = var.gcp_project_id
       })}<#if key_has_next>,</#if>
 </#list>
+<#-- with cloudhopper_cors, the gateway passes the browsers' preflights to a function of the
+     path, which answers them without calling the function (CorsPolicy) -->
+<#assign corsFunction = lambdaMetaMap[pathMap[path][0]]['functionId']>
+%{ if var.cloudhopper_cors != null ~}
+      ,
+      "options": {
+        "operationId": "${corsFunction}_cors",
+<#if path?contains("{")>
+        "parameters": [
+<#list path?matches(r"\{([^}]+)\}") as p>
+          { "name": "${p?groups[1]}", "in": "path", "required": true, "type": "string" }<#sep>,</#sep>
+</#list>
+        ],
+</#if>
+        "responses": { "default": { "description": "CORS preflight" } },
+        "x-google-backend": {
+          "address": "https://${"$"}{var.gcp_region}-${"$"}{var.gcp_project_id}.cloudfunctions.net/${corsFunction}-api",
+          "protocol": "h2",
+          "path_translation": "APPEND_PATH_TO_ADDRESS"
+        }
+      }
+%{ endif ~}
     }<#if path_has_next>,</#if>
 </#list>
   }

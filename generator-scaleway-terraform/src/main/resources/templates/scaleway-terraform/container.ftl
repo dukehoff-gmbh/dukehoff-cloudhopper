@@ -124,6 +124,38 @@ variable "cloudhopper_stats_window" {
   default     = 60
 }
 
+# CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
+# may send; null (the default) sends no CORS headers. See "CORS" in the docs.
+variable "cloudhopper_cors" {
+  description = "CORS of the HTTP routes: allowed origins (or [\"*\"]), methods and headers ([\"*\"]: any), headers the browser may read, preflight cache time in seconds, and whether requests may carry credentials"
+  type = object({
+    allow_origins     = list(string)
+    allow_methods     = optional(list(string), ["*"])
+    allow_headers     = optional(list(string), ["*"])
+    expose_headers    = optional(list(string), [])
+    max_age           = optional(number, 0)
+    allow_credentials = optional(bool, false)
+  })
+  default = null
+
+  validation {
+    condition     = var.cloudhopper_cors == null ? true : length(var.cloudhopper_cors.allow_origins) > 0 && !(var.cloudhopper_cors.allow_credentials && contains(var.cloudhopper_cors.allow_origins, "*"))
+    error_message = "cloudhopper_cors needs at least one origin in allow_origins, and with allow_credentials the origins must be listed: browsers do not send credentials to \"*\"."
+  }
+}
+
+# the CORS policy as the functions read it (eu.cloudhopper.mc.runtime.CorsPolicy)
+locals {
+  cloudhopper_cors_environment = var.cloudhopper_cors == null ? {} : {
+    CLOUDHOPPER_CORS_ALLOW_ORIGINS     = join(",", var.cloudhopper_cors.allow_origins)
+    CLOUDHOPPER_CORS_ALLOW_METHODS     = join(",", var.cloudhopper_cors.allow_methods)
+    CLOUDHOPPER_CORS_ALLOW_HEADERS     = join(",", var.cloudhopper_cors.allow_headers)
+    CLOUDHOPPER_CORS_EXPOSE_HEADERS    = join(",", var.cloudhopper_cors.expose_headers)
+    CLOUDHOPPER_CORS_MAX_AGE           = tostring(var.cloudhopper_cors.max_age)
+    CLOUDHOPPER_CORS_ALLOW_CREDENTIALS = tostring(var.cloudhopper_cors.allow_credentials)
+  }
+}
+
 # Tags of your own for the containers, e.g. ["cost-center=4711"]; the tags cloudhopper:* (project,
 # version, target, identity, function) are always set.
 variable "cloudhopper_tags" {
@@ -179,7 +211,7 @@ resource "scaleway_container" "app" {
   privacy                      = var.privacy
   # cloudhopper:function: the IDs of the functions the container runs, the same on every target
   tags = concat(local.cloudhopper_tags, ["cloudhopper:identity=${each.key}"], [for f, u in local.cloudhopper_function_units : "cloudhopper:function=${f}" if u == each.key])
-  environment_variables        = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, var.environment_variables, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_STATS = var.cloudhopper_stats ? "on" : "off", CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window), CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
+  environment_variables        = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, local.cloudhopper_cors_environment, var.environment_variables, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_STATS = var.cloudhopper_stats ? "on" : "off", CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window), CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
   secret_environment_variables = merge(local.cloudhopper_publisher_secrets, local.cloudhopper_blobstore_secrets, local.cloudhopper_keyvalue_secrets, { for name, value in local.cloudhopper_secrets : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, var.secret_environment_variables)
   # the cron triggers call the schedules; an in-process schedule would run in every instance
   args = ["--cloudhopper.schedules.in-process=false"]

@@ -23,7 +23,7 @@ locals {
     # @Table(name = "${t.name}"), defined in tables.tf
     ${t.nameEnvironmentName} = local.cloudhopper_table_${t.id}
 </#list>
-  }, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) })
+  }, local.cloudhopper_cors_environment, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) })
   cloudhopper_function_${handlerInfo.functionId}_secrets = { for name, ref in local.cloudhopper_secrets : name => ref if contains([${configNames}], name) }
 }
 
