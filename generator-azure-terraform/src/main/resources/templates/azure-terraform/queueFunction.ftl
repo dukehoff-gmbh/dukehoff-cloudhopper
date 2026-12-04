@@ -18,7 +18,7 @@ public class Azure${handlerInfo.handlerClassName}EventFunction extends AzureBase
 
     @FunctionName("${handlerInfo.functionId}_event")
     public void onQueueMessage(
-            @QueueTrigger(name = "message", queueName = "${eventName}", connection = "AzureWebJobsStorage") String message,
+            @QueueTrigger(name = "message", queueName = "${eventName}", connection = "CloudhopperStorage") String message,
             @BindingName("Id") String id,
             @BindingName("DequeueCount") long dequeueCount,
             @BindingName("InsertionTime") String insertionTime,
@@ -30,7 +30,7 @@ public class Azure${handlerInfo.handlerClassName}EventFunction extends AzureBase
     <#-- Event Grid puts the "blob created" events of the container on this queue (see storage.ftl) -->
     @FunctionName("${handlerInfo.functionId}_event")
     public void onStorageEvent(
-            @QueueTrigger(name = "message", queueName = "${storageEventQueue(eventName)}", connection = "AzureWebJobsStorage") String message,
+            @QueueTrigger(name = "message", queueName = "${storageEventQueue(eventName)}", connection = "CloudhopperStorage") String message,
             @BindingName("DequeueCount") long dequeueCount,
             final ExecutionContext context) {
         handleBlobCreatedEvent(message, dequeueCount, context);

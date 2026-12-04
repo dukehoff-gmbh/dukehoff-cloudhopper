@@ -357,23 +357,24 @@ class AzureTableKeyValueStore implements KeyValueStore {
         }
         String contentType = body == null ? "" : JSON;
         String lastError = null;
+        long denied = 0;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             String date = RFC_1123.format(clock.instant());
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint + path + query))
-                    .timeout(Duration.ofSeconds(30))
-                    .header("Authorization", account.tableSharedKey(method, contentType, date, basePath + path))
-                    .header("x-ms-date", date)
-                    .header("x-ms-version", VERSION)
-                    .header("Accept", "application/json;odata=minimalmetadata")
-                    .header("DataServiceVersion", "3.0;NetFx")
-                    .header("MaxDataServiceVersion", "3.0;NetFx")
-                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
-                            : HttpRequest.BodyPublishers.ofByteArray(content));
-            headers.forEach(builder::header);
-            if (body != null) {
-                builder.header("Content-Type", contentType);
-            }
             try {
+                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint + path + query))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Authorization", account.tableAuthorization(method, contentType, date, basePath + path))
+                        .header("x-ms-date", date)
+                        .header("x-ms-version", VERSION)
+                        .header("Accept", "application/json;odata=minimalmetadata")
+                        .header("DataServiceVersion", "3.0;NetFx")
+                        .header("MaxDataServiceVersion", "3.0;NetFx")
+                        .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofByteArray(content));
+                headers.forEach(builder::header);
+                if (body != null) {
+                    builder.header("Content-Type", contentType);
+                }
                 HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
                 int status = response.statusCode();
                 if (status / 100 == 2) {
@@ -395,6 +396,11 @@ class AzureTableKeyValueStore implements KeyValueStore {
                     return new Response(null, response.headers(), code);
                 }
                 if (status == 403) {
+                    denied = denied == 0 ? System.nanoTime() : denied;
+                    if (account.awaitRole(denied)) {
+                        attempt--;
+                        continue;
+                    }
                     throw new KeyValueAccessDeniedException("Table Storage refused " + what + " in table " + table + ": "
                             + lastError);
                 }

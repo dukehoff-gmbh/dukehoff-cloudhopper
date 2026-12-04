@@ -440,13 +440,13 @@ public String download(@PathParam("id") String id,
   `delete(key)` removes it; `list(prefix)` returns the keys that start with the prefix.
 - `access` is `READ` (the default), `WRITE` or `READ_WRITE`. The runtime refuses
   every operation the parameter did not declare with `BlobAccessDeniedException`,
-  on every target. On AWS and GCP, the generator also gives the function's
+  on every target. On AWS, GCP and Azure, the generator also gives the function's
   [identity](#identities-and-permissions) exactly these permissions on this bucket;
-  on Azure, Scaleway and Knative the key of the storage applies to all functions.
+  on Scaleway and Knative the key of the storage applies to all functions.
   Other failures throw `BlobStoreException`.
 - The generator creates the bucket once per name (on AWS and Scaleway named
-  `<cloudhopper_name_prefix><name>`, on Azure a blob container in the function
-  app's storage account). On Knative the buckets must exist; see
+  `<cloudhopper_name_prefix><name>`, on Azure a blob container in the functions'
+  storage account). On Knative the buckets must exist; see
   [Knative](../platforms/knative.md#buckets). If a [storage trigger](#storage-buckets) of
   the project has the same name, both use its bucket. A bucket that another system
   owns is declared with `@Bucket(name = "...", existing = true)` and used under
@@ -622,7 +622,7 @@ functions need, such as receiving from the function's queue. Nothing else: a fun
 that reads another bucket, writes to a database or calls another account needs
 permissions from your own deployment configuration, attached to the identity. How to
 refer to the identity is described per target: [AWS](../platforms/aws.md#identities-and-permissions),
-[GCP](../platforms/gcp.md#identities-and-permissions).
+[GCP](../platforms/gcp.md#identities-and-permissions), [Azure](../platforms/azure.md#identities).
 
 The name of an identity does not depend on the function names. Renaming a function
 keeps its identity, so policies elsewhere that refer to it, for example a role in

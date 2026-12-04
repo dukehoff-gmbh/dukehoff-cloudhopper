@@ -26,14 +26,14 @@ package eu.cloudhopper.mc.provider.azure.secrets;
  */
 
 import com.fasterxml.jackson.databind.JsonNode;
+import eu.cloudhopper.mc.provider.azure.auth.ManagedIdentity;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 
 /**
@@ -50,8 +50,7 @@ public class KeyVaultClient {
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http;
-    private final URI identityEndpoint;
-    private final String identityHeader;
+    private final ManagedIdentity identity;
     private final Duration backoff;
 
     /**
@@ -62,8 +61,7 @@ public class KeyVaultClient {
      */
     public KeyVaultClient(HttpClient http, URI identityEndpoint, String identityHeader, Duration backoff) {
         this.http = http;
-        this.identityEndpoint = identityEndpoint;
-        this.identityHeader = identityHeader;
+        this.identity = new ManagedIdentity(http, identityEndpoint, identityHeader, Clock.systemUTC());
         this.backoff = backoff;
     }
 
@@ -92,7 +90,7 @@ public class KeyVaultClient {
                 HttpResponse<String> response = http.send(HttpRequest.newBuilder(
                                 URI.create(secretUri + (secretUri.contains("?") ? "&" : "?") + "api-version=7.4"))
                         .timeout(Duration.ofSeconds(10))
-                        .header("Authorization", "Bearer " + token())
+                        .header("Authorization", "Bearer " + identity.token(VAULT_RESOURCE))
                         .GET().build(), HttpResponse.BodyHandlers.ofString());
                 JsonNode json = parse(response.body());
                 if (response.statusCode() == 200 && json.hasNonNull("value")) {
@@ -116,18 +114,6 @@ public class KeyVaultClient {
             }
         }
         throw new IllegalStateException("Cannot read secret " + secretUri + " from Key Vault: " + lastError);
-    }
-
-    private String token() throws IOException, InterruptedException {
-        URI uri = URI.create(identityEndpoint + (identityEndpoint.toString().contains("?") ? "&" : "?")
-                + "resource=" + URLEncoder.encode(VAULT_RESOURCE, StandardCharsets.UTF_8) + "&api-version=2019-08-01");
-        HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
-                .header("X-IDENTITY-HEADER", identityHeader).GET().build(), HttpResponse.BodyHandlers.ofString());
-        JsonNode json = parse(response.body());
-        if (response.statusCode() != 200 || !json.hasNonNull("access_token")) {
-            throw new IOException("The managed identity endpoint answered " + response.statusCode());
-        }
-        return json.get("access_token").asText();
     }
 
     private JsonNode parse(String body) {

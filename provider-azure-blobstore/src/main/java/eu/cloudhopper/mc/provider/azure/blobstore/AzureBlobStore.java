@@ -146,20 +146,21 @@ class AzureBlobStore implements BlobStore {
             separator = "&";
         }
         String lastError = null;
+        long denied = 0;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             Map<String, String> msHeaders = new LinkedHashMap<>(headers);
             msHeaders.put("x-ms-date", RFC_1123.format(clock.instant()));
             msHeaders.put("x-ms-version", VERSION);
-            String authorization = account.sharedKey(method, path, query, body.length, contentType, msHeaders);
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(uri.toString())).timeout(Duration.ofSeconds(30))
-                    .header("Authorization", authorization)
-                    .method(method, body.length == 0 && !"PUT".equals(method) ? HttpRequest.BodyPublishers.noBody()
-                            : HttpRequest.BodyPublishers.ofByteArray(body));
-            msHeaders.forEach(builder::header);
-            if (!contentType.isEmpty()) {
-                builder.header("Content-Type", contentType);
-            }
             try {
+                String authorization = account.authorization(method, path, query, body.length, contentType, msHeaders);
+                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(uri.toString())).timeout(Duration.ofSeconds(30))
+                        .header("Authorization", authorization)
+                        .method(method, body.length == 0 && !"PUT".equals(method) ? HttpRequest.BodyPublishers.noBody()
+                                : HttpRequest.BodyPublishers.ofByteArray(body));
+                msHeaders.forEach(builder::header);
+                if (!contentType.isEmpty()) {
+                    builder.header("Content-Type", contentType);
+                }
                 HttpResponse<byte[]> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
                 int status = response.statusCode();
                 if (status / 100 == 2) {
@@ -175,6 +176,11 @@ class AzureBlobStore implements BlobStore {
                             + account.name());
                 }
                 if (status == 403) {
+                    denied = denied == 0 ? System.nanoTime() : denied;
+                    if (account.awaitRole(denied)) {
+                        attempt--;
+                        continue;
+                    }
                     throw new BlobAccessDeniedException("Blob Storage refused " + what + " in container " + container
                             + ": " + lastError);
                 }

@@ -125,8 +125,22 @@ resource "azurerm_resource_group" "function_rg" {
   location = var.azure_region
 }
 
+# The functions' data: the containers of @Bucket and storage triggers, the tables of @Table and
+# the queues. The function apps reach it with their managed identities, which have roles on
+# exactly the containers, tables and queues of their functions (storage_permissions.tf), not
+# with the account key.
 resource "azurerm_storage_account" "function_storage" {
   name                     = "${r'${lower(replace(var.project_name, "-", ""))}${var.environment}'}"
+  resource_group_name      = azurerm_resource_group.function_rg.name
+  location                 = azurerm_resource_group.function_rg.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+}
+
+# The Functions host's own storage (AzureWebJobsStorage: keys, timer leases, queue trigger
+# bookkeeping). The apps have its account key, so it holds nothing of the functions' data.
+resource "azurerm_storage_account" "host_storage" {
+  name                     = "${r'${substr(lower(replace(var.project_name, "-", "")), 0, 20 - length(var.environment))}${var.environment}host'}"
   resource_group_name      = azurerm_resource_group.function_rg.name
   location                 = azurerm_resource_group.function_rg.location
   account_tier             = "Standard"
