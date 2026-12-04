@@ -37,7 +37,7 @@ messages are sent through `@Queue` publishers.
 - [AWS: Setup](https://cloudhopper.eu/docs/setup/aws-prerequisites): This guide helps you prepare your environment for deploying Cloudhopper functions to AWS Lambda using the `aws-terraform` generator.
 - [AWS Lambda](https://cloudhopper.eu/docs/platforms/aws): The profile `aws-terraform` deploys every function as an AWS Lambda function, with Terraform for the infrastructure.
 - [Azure: Setup](https://cloudhopper.eu/docs/setup/azure-prerequisites): This guide prepares your environment for deploying Cloudhopper functions to Azure Functions with the `azure-terraform` generator.
-- [Azure Functions](https://cloudhopper.eu/docs/platforms/azure): The profile `azure-terraform` deploys all functions into one Azure function app on the consumption plan, with Terraform for the infrastructure.
+- [Azure Functions](https://cloudhopper.eu/docs/platforms/azure): The profile `azure-terraform` deploys the functions into Azure function apps (one per identity) on the consumption plan, with Terraform for the infrastructure.
 - [GCP: Setup](https://cloudhopper.eu/docs/setup/gcp-prerequisites): This guide prepares your environment for deploying Cloudhopper functions to Google Cloud Functions with the `gcp-terraform` generator.
 - [Google Cloud Functions](https://cloudhopper.eu/docs/platforms/gcp): The profile `gcp-terraform` deploys every function as a Cloud Function (2nd gen), with Terraform for the infrastructure.
 - [Spring Boot](https://cloudhopper.eu/docs/platforms/springboot): The profile `springboot-http` turns the functions into one Spring Boot application that runs on any server or container platform.
