@@ -114,21 +114,29 @@ class StorageQueuePublisher<T> implements Publisher<T> {
     private void put(String data) {
         byte[] body = ("<QueueMessage><MessageText>" + data + "</MessageText></QueueMessage>").getBytes(StandardCharsets.UTF_8);
         String lastError = null;
+        long denied = 0;
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             String date = RFC_1123.format(clock.instant());
             String contentType = "application/xml";
-            String authorization = account.sharedKey("POST", messages.getRawPath(), Map.of(), body.length, contentType,
-                    Map.of("x-ms-date", date, "x-ms-version", VERSION));
-            HttpRequest request = HttpRequest.newBuilder(messages).timeout(Duration.ofSeconds(30))
-                    .header("x-ms-date", date).header("x-ms-version", VERSION)
-                    .header("Content-Type", contentType).header("Authorization", authorization)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
             try {
+                String authorization = account.authorization("POST", messages.getRawPath(), Map.of(), body.length,
+                        contentType, Map.of("x-ms-date", date, "x-ms-version", VERSION));
+                HttpRequest request = HttpRequest.newBuilder(messages).timeout(Duration.ofSeconds(30))
+                        .header("x-ms-date", date).header("x-ms-version", VERSION)
+                        .header("Content-Type", contentType).header("Authorization", authorization)
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() == 201) {
                     return;
                 }
                 lastError = response.statusCode() + ": " + response.body();
+                if (response.statusCode() == 403) {
+                    denied = denied == 0 ? System.nanoTime() : denied;
+                    if (account.awaitRole(denied)) {
+                        attempt--;
+                        continue;
+                    }
+                }
                 if (!RETRYABLE.contains(response.statusCode())) {
                     break;
                 }

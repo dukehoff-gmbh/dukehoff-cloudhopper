@@ -39,9 +39,8 @@ import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
- * Stores for the tables of the function app's storage account, whose connection string the app
- * has as {@code AzureWebJobsStorage}. The table's name is {@code cloudhopper.table.<name>.name},
- * or the name of the annotation. A {@code TableEndpoint} in the connection string, such as
+ * Stores for the tables of the functions' storage account (see {@link StorageAccount}). The
+ * table's name is {@code cloudhopper.table.<name>.name}, or the name of the annotation. A {@code TableEndpoint} in the connection string, such as
  * Azurite's, takes the place of the account's Table service endpoint.
  */
 public class AzureTableKeyValueStoreFactory implements KeyValueStoreFactory {
@@ -52,17 +51,17 @@ public class AzureTableKeyValueStoreFactory implements KeyValueStoreFactory {
     @Override
     public KeyValueStore table(String name, boolean existing) {
         Config config = ConfigProvider.getConfig();
-        String connection = config.getOptionalValue("AzureWebJobsStorage", String.class)
-                .orElseThrow(() -> new KeyValueStoreException("No storage account for table " + name
-                        + ": the function app has no AzureWebJobsStorage setting"));
-        StorageAccount account = StorageAccount.parse(connection);
+        StorageAccount account = account(name);
         String table = config.getOptionalValue("cloudhopper.table." + name + ".name", String.class).orElse(name);
-        return new AzureTableKeyValueStore(MAPPER, HTTP, account, URI.create(endpoint(connection, account)), table,
-                Clock.systemUTC(), Duration.ofMillis(100));
+        return new AzureTableKeyValueStore(MAPPER, HTTP, account, URI.create(endpoint(StorageAccount.connectionString(AzureTableKeyValueStoreFactory::setting), account)),
+                table, Clock.systemUTC(), Duration.ofMillis(100));
     }
 
     /** The connection string's TableEndpoint, or the account's Table service endpoint. */
     static String endpoint(String connection, StorageAccount account) {
+        if (connection == null || account.identity() != null) {
+            return account.endpoint("table");
+        }
         for (String part : connection.split(";")) {
             int eq = part.indexOf('=');
             if (eq > 0 && "TableEndpoint".equals(part.substring(0, eq).trim())) {
@@ -70,5 +69,19 @@ public class AzureTableKeyValueStoreFactory implements KeyValueStoreFactory {
             }
         }
         return account.endpoint("table");
+    }
+
+    /** The functions' storage account (see {@link StorageAccount}). */
+    static StorageAccount account(String name) {
+        try {
+            return StorageAccount.configured(AzureTableKeyValueStoreFactory::setting);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new KeyValueStoreException("No storage account for table " + name + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** A setting of the function app, {@code null} if it is not set. */
+    static String setting(String name) {
+        return ConfigProvider.getConfig().getOptionalValue(name, String.class).orElse(null);
     }
 }

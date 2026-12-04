@@ -134,6 +134,14 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
     private final Map<String, eu.cloudhopper.mc.generator.api.TableInfo> tables = new java.util.TreeMap<>();
     /** The access of each identity to each table (READ, WRITE or READ_WRITE), by table name and identity. */
     private final Map<String, Map<String, String>> tableAccess = new java.util.TreeMap<>();
+    /**
+     * On targets with one deployment unit per identity: the access of each unit (see
+     * {@link #unit}) to each bucket, by bucket name and unit; the same for tables, and the units
+     * that send to each queue.
+     */
+    private final Map<String, Map<String, String>> unitBucketAccess = new java.util.TreeMap<>();
+    private final Map<String, Map<String, String>> unitTableAccess = new java.util.TreeMap<>();
+    private final Map<String, Set<String>> unitQueuePublishers = new java.util.TreeMap<>();
     /** The function whose storage trigger (@EventTrigger STORAGE) has each bucket, by bucket name. */
     private final Map<String, String> storageBuckets = new java.util.TreeMap<>();
     /** Whether that storage trigger creates the bucket (@EventTrigger create), by bucket name. */
@@ -212,18 +220,24 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                 publishedQueues.putIfAbsent(queue.getName(), queue);
                 queuePublishers.computeIfAbsent(queue.getName(), name -> new java.util.TreeSet<>())
                         .add(handlerInfo.getIdentity());
+                unitQueuePublishers.computeIfAbsent(queue.getName(), name -> new java.util.TreeSet<>())
+                        .add(unit(handlerInfo));
             });
             handlerInfo.getBuckets().forEach(bucket -> {
                 buckets.putIfAbsent(bucket.getName(), bucket);
                 bucketAccess.computeIfAbsent(bucket.getName(), name -> new java.util.TreeMap<>())
                         .merge(handlerInfo.getIdentity(), bucket.getAccess(),
                                 (a, b) -> a.equals(b) ? a : "READ_WRITE");
+                unitBucketAccess.computeIfAbsent(bucket.getName(), name -> new java.util.TreeMap<>())
+                        .merge(unit(handlerInfo), bucket.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
             });
             handlerInfo.getTables().forEach(table -> {
                 tables.putIfAbsent(table.getName(), table);
                 tableAccess.computeIfAbsent(table.getName(), name -> new java.util.TreeMap<>())
                         .merge(handlerInfo.getIdentity(), table.getAccess(),
                                 (a, b) -> a.equals(b) ? a : "READ_WRITE");
+                unitTableAccess.computeIfAbsent(table.getName(), name -> new java.util.TreeMap<>())
+                        .merge(unit(handlerInfo), table.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
             });
             runPhase(processingEnv, GenerationPhase.FUNCTION, dataModel, handlerInfo, outputDir, handlerInfo.getFunctionId().toLowerCase());
         } catch (ConfigGenerationException e) {
@@ -271,6 +285,9 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         saveManifest(configOutputDir, dataModel);
         dataModel.put("buckets", new ArrayList<>(buckets.values()));
         dataModel.put("bucketAccess", bucketAccess);
+        dataModel.put("unitBucketAccess", unitBucketAccess);
+        dataModel.put("unitTableAccess", unitTableAccess);
+        dataModel.put("unitQueuePublishers", unitQueuePublishers);
         dataModel.put("storageBuckets", storageBuckets);
         dataModel.put("storageBucketCreated", storageBucketCreated);
         dataModel.put("tables", new ArrayList<>(tables.values()));

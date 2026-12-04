@@ -5,7 +5,7 @@ sidebar_label: Azure Functions
 
 # Azure Functions
 
-The profile `azure-terraform` deploys all functions into one Azure function app on
+The profile `azure-terraform` deploys the functions into Azure function apps (one per [identity](#identities)) on
 the consumption plan, with Terraform for the infrastructure: HTTP routes of the
 function app, timer triggers for schedules, Storage queues and Event Grid for
 events. Set up the subscription and the tools with the
@@ -19,10 +19,48 @@ events. Set up the subscription and the tools with the
 | `apiIntegrationClass.ftl` | Java | Function class for an `@HttpTrigger` route |
 | `schedule.ftl` | Java | Function class with `@TimerTrigger` |
 | `queueFunction.ftl` | Java | Function class with `@QueueTrigger`, for queue messages and blob events |
-| `shared.ftl` | Terraform | Resource group, storage account, consumption plan, function app, Application Insights |
+| `shared.ftl` | Terraform | Resource group, storage accounts for the functions' data and for the host, consumption plan, Application Insights |
+| `apps.ftl` | Terraform | One function app per identity, with a managed identity |
 | `output.ftl` | Terraform | Outputs with the function URLs |
-| `queue.ftl` | Terraform | Storage queue |
+| `queue.ftl` | Terraform | Storage queue, its poison queue and the trigger's role on them |
 | `storage.ftl` | Terraform | Blob container, event queue and Event Grid subscription |
+| `buckets.ftl`, `tables.ftl` | Terraform | Blob containers of `@Bucket`, tables of `@Table` |
+| `permissions.ftl` | Terraform | Roles of each function app on its containers, tables and queues (`storage_permissions.tf`) |
+
+## Storage and permissions
+
+The functions' data, the containers, tables and queues, is in one storage account
+(`function_storage`). The function apps reach it with their managed identities, not with
+the account key: each app (one per [identity](#identities)) gets a role on exactly the
+containers, tables and queues of its functions, by the declared `access`:
+
+| Use | Role, on the container, table or queue |
+|---|---|
+| `@Bucket`, `READ` | Storage Blob Data Reader |
+| `@Bucket`, `WRITE` or `READ_WRITE` | Storage Blob Data Contributor |
+| `@Table`, `READ` | Storage Table Data Reader |
+| `@Table`, `WRITE` or `READ_WRITE` | Storage Table Data Contributor |
+| `@Queue` | Storage Queue Data Message Sender |
+| Queue or storage trigger | Storage Queue Data Contributor on its queue and poison queue |
+
+Azure has no role that writes without reading; the runtime refuses the operations a
+parameter did not declare. The Functions host keeps its own state (keys, timer leases) in
+a second account, `host_storage`, whose key the apps have as `AzureWebJobsStorage`; it holds
+none of the functions' data. The setting `CloudhopperStorage__accountName` names the data
+account, for the runtime and for the queue triggers (connection `CloudhopperStorage`).
+
+A new role assignment can take a few minutes to take effect. Until then, Storage refuses
+the requests of a function; the runtime sends a refused request again for up to two
+minutes. Deploying needs permission to create role assignments, as for
+[secrets](#secrets); if that permission is limited by a condition to certain roles, it must
+include the roles in the table.
+
+When testing locally, e.g. with Azurite, the runtime uses the connection string
+`CloudhopperStorage`, or `AzureWebJobsStorage` without one, with its account key.
+
+Deployments made before 1.14.0 kept the data and the host's state in `function_storage`;
+they keep the data there. A queue's poison queue that the host created there already must
+be imported (`terraform import`) before the next apply.
 
 On Azure, triggers are Java annotations on generated classes; Terraform
 creates the infrastructure they bind to.
@@ -38,8 +76,7 @@ keeps telemetry and logs. Application Insights accepts 30, 60, 90, 120, 180, 270
 A function with a [`@Queue`](../guides/writing-functions.md#sending-messages)
 parameter needs the dependency `eu.cloudhopper.mc:provider-azure-publisher`; the
 archetype adds it. It sends to the Storage queue of that name in the function app's
-storage account, signed with the account key from the app's `AzureWebJobsStorage`
-setting, without the Azure SDK. A message can be at most 64 KiB after Base64
+storage account, with a token of the app's managed identity, without the Azure SDK. A message can be at most 64 KiB after Base64
 encoding, and the Queue service has no batches, so `sendAll` sends one request per
 message. Queues of other storage accounts (`existing = true`) are not supported yet.
 
@@ -47,12 +84,12 @@ message. Queues of other storage accounts (`existing = true`) are not supported 
 
 A function with a [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets)
 parameter needs the dependency `eu.cloudhopper.mc:provider-azure-blobstore`; the
-archetype adds it. A bucket is the blob container of that name in the function
-app's storage account, which the generated Terraform creates (`buckets.tf`) unless
+archetype adds it. A bucket is the blob container of that name in the
+functions' storage account, which the generated Terraform creates (`buckets.tf`) unless
 a storage trigger of the project already does. The runtime calls the Blob service
-REST API, signed with the account key from `AzureWebJobsStorage`, without the
-Azure SDK. The functions share the app's storage account and have no identity of
-their own, so the declared `access` is enforced by the runtime only. Containers of
+REST API with a token of the app's managed identity, without the Azure SDK. The
+declared `access` is enforced by the runtime and by the app's role on the container
+(see [Storage and permissions](#storage-and-permissions)). Containers of
 other storage accounts (`existing = true`) and `cloudhopper_bucket_names` are not
 supported yet.
 
@@ -61,13 +98,13 @@ supported yet.
 A function with a [`@Table`](../guides/writing-functions.md#reading-and-writing-tables)
 parameter needs the dependency `eu.cloudhopper.mc:provider-azure-keyvalue`; the
 archetype adds it. A table is the table of that name in Table Storage of the
-function app's storage account, which the generated Terraform creates
-(`tables.tf`). The runtime calls the Table service REST API, signed with the
-account key from `AzureWebJobsStorage`, without the Azure SDK. The partition key
+functions' storage account, which the generated Terraform creates
+(`tables.tf`). The runtime calls the Table service REST API with a token of the
+app's managed identity, without the Azure SDK. The partition key
 is the entity's `PartitionKey`, the sort key its `RowKey`; strings, booleans,
 `Long` and `Double` are properties of the attribute's name, lists and maps are
 stored as JSON in the property `_<name>`. As for buckets, the declared `access` is
-enforced by the runtime only. Tables of other storage accounts
+enforced by the runtime and by the app's role on the table. Tables of other storage accounts
 (`existing = true`) are not supported yet.
 
 Destroying the deployment deletes the tables, with their items.
@@ -115,7 +152,9 @@ runs only the functions of its identity (the host's `functions` list,
 `AzureFunctionsJobHost__functions__<n>`), so a function is not reachable through another
 app. The outputs `function_app_principal_ids` (the object ID of each app's managed identity,
 by identity; `""` for the default app) and `function_app_hostnames` let your own Terraform
-grant an identity further access. The apps share the storage account and the plan.
+grant an identity further access. Each app reaches only the containers, tables and queues of
+its functions ([Storage and permissions](#storage-and-permissions)). The apps share the
+storage accounts and the plan.
 
 ## Runtime modules
 
@@ -124,7 +163,7 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-azure-terraform` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-azure` | compile | `AzureBaseFunctionWrapper`, the base class of the generated function classes (HTTP, timer and queue triggers), `StorageAccount`, which reads `AzureWebJobsStorage` and signs Storage requests, and the `ConfigSource` that reads secrets from Key Vault |
+| `eu.cloudhopper.mc:provider-azure` | compile | `AzureBaseFunctionWrapper`, the base class of the generated function classes (HTTP, timer and queue triggers), `StorageAccount`, which authorizes Storage requests with the managed identity (or an account key when testing locally), and the `ConfigSource` that reads secrets from Key Vault |
 | `eu.cloudhopper.mc:provider-azure-publisher` | compile | `@Queue` publishers for Storage queues, without the Azure SDK |
 | `eu.cloudhopper.mc:provider-azure-blobstore` | compile | `@Bucket` stores for blob containers, without the Azure SDK |
 | `eu.cloudhopper.mc:provider-azure-keyvalue` | compile | `@Table` stores for Table Storage, without the Azure SDK |

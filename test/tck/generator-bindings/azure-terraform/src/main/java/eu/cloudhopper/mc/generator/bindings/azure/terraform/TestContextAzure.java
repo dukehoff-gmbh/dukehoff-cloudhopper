@@ -79,7 +79,9 @@ public class TestContextAzure implements TestContext {
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS,
+                // each identity's app reaches only its own containers and tables
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS);
     }
 
     @Override

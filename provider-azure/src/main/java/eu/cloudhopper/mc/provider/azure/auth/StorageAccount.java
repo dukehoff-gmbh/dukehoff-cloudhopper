@@ -25,6 +25,7 @@ package eu.cloudhopper.mc.provider.azure.auth;
  * #L%
  */
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
@@ -36,15 +37,70 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * A storage account from a connection string such as the function app's
- * {@code AzureWebJobsStorage}, and the SharedKey signature of requests to it.
+ * A storage account and the authorization of requests to it: SharedKey with the account key of
+ * a connection string, or a token of the function app's managed identity.
+ * <p>
+ * The functions' data (buckets, tables, queues) is in the account the function app's settings
+ * name: {@code CloudhopperStorage__accountName} with the managed identity, which has roles on
+ * exactly the containers, tables and queues of its functions; otherwise the connection string
+ * {@code CloudhopperStorage}, or {@code AzureWebJobsStorage} (e.g. Azurite when testing locally).
  *
  * @param name           the account name
- * @param key            the account key (Base64)
+ * @param key            the account key (Base64), {@code null} with a managed identity
  * @param protocol       {@code https} or {@code http}
  * @param endpointSuffix e.g. {@code core.windows.net}
+ * @param identity       the managed identity, {@code null} with an account key
  */
-public record StorageAccount(String name, String key, String protocol, String endpointSuffix) {
+public record StorageAccount(String name, String key, String protocol, String endpointSuffix, ManagedIdentity identity) {
+
+    private static final java.time.Duration ROLE_DELAY = java.time.Duration.ofMinutes(2);
+    private static final java.time.Duration ROLE_POLL = java.time.Duration.ofSeconds(5);
+
+    /** The setting of the functions' storage account (the connection of the queue triggers). */
+    public static final String CONNECTION = "CloudhopperStorage";
+
+    /**
+     * An account with a key.
+     *
+     * @param name           the account name
+     * @param key            the account key (Base64)
+     * @param protocol       {@code https} or {@code http}
+     * @param endpointSuffix e.g. {@code core.windows.net}
+     */
+    public StorageAccount(String name, String key, String protocol, String endpointSuffix) {
+        this(name, key, protocol, endpointSuffix, null);
+    }
+
+    /**
+     * @param settings the function app's settings by name; {@code null} if one is not set
+     * @return the functions' storage account (see the class description)
+     * @throws IllegalStateException if no account is set
+     */
+    public static StorageAccount configured(java.util.function.UnaryOperator<String> settings) {
+        String accountName = settings.apply(CONNECTION + "__accountName");
+        if (accountName != null && !accountName.isBlank()) {
+            return new StorageAccount(accountName.trim(), null, "https", "core.windows.net", ManagedIdentity.fromEnvironment());
+        }
+        String connection = connectionString(settings);
+        if (connection == null) {
+            throw new IllegalStateException("The function app has no storage account for the functions: none of "
+                    + CONNECTION + "__accountName, " + CONNECTION + " and AzureWebJobsStorage is set");
+        }
+        return parse(connection);
+    }
+
+    /**
+     * @param settings the function app's settings by name; {@code null} if one is not set
+     * @return the connection string of the functions' storage account, {@code null} if the
+     *         account is reached with the managed identity or not set
+     */
+    public static String connectionString(java.util.function.UnaryOperator<String> settings) {
+        String connection = settings.apply(CONNECTION);
+        if (connection == null || connection.isBlank()) {
+            connection = settings.apply("AzureWebJobsStorage");
+        }
+        return connection == null || connection.isBlank() ? null : connection;
+    }
 
     /**
      * @param connectionString {@code DefaultEndpointsProtocol=https;AccountName=...;AccountKey=...;EndpointSuffix=...}
@@ -127,6 +183,59 @@ public record StorageAccount(String name, String key, String protocol, String en
                 + date + "\n"
                 + "/" + name + path;
         return "SharedKey " + name + ":" + sign(stringToSign);
+    }
+
+    /**
+     * The {@code Authorization} header of a request to the Blob or Queue service: a token of the
+     * managed identity, or SharedKey (see {@link #sharedKey}).
+     *
+     * @param method        the HTTP method
+     * @param path          the URL path
+     * @param query         the query parameters, may be empty
+     * @param contentLength the body length
+     * @param contentType   the content type, or an empty string
+     * @param msHeaders     the {@code x-ms-*} headers that are sent
+     * @return the header value
+     * @throws IOException if the managed identity has no token
+     */
+    public String authorization(String method, String path, Map<String, String> query, long contentLength,
+            String contentType, Map<String, String> msHeaders) throws IOException, InterruptedException {
+        return identity != null ? "Bearer " + identity.token(ManagedIdentity.STORAGE)
+                : sharedKey(method, path, query, contentLength, contentType, msHeaders);
+    }
+
+    /**
+     * The {@code Authorization} header of a request to the Table service: a token of the managed
+     * identity, or SharedKey (see {@link #tableSharedKey}).
+     *
+     * @param method      the HTTP method
+     * @param contentType the content type, or an empty string
+     * @param date        the value of the {@code x-ms-date} header
+     * @param path        the encoded URL path as sent
+     * @return the header value
+     * @throws IOException if the managed identity has no token
+     */
+    public String tableAuthorization(String method, String contentType, String date, String path)
+            throws IOException, InterruptedException {
+        return identity != null ? "Bearer " + identity.token(ManagedIdentity.STORAGE)
+                : tableSharedKey(method, contentType, date, path);
+    }
+
+    /**
+     * With a managed identity, a refused request (403) can be a role assignment that has not
+     * taken effect yet, which takes up to a few minutes after a deployment. Waits a little before
+     * the request is sent again.
+     *
+     * @param since {@link System#nanoTime()} of the first refusal of the request
+     * @return whether to send the request again: with a managed identity, for up to two minutes
+     *         after the first refusal
+     */
+    public boolean awaitRole(long since) throws InterruptedException {
+        if (identity == null || System.nanoTime() - since > ROLE_DELAY.toNanos()) {
+            return false;
+        }
+        Thread.sleep(ROLE_POLL.toMillis());
+        return true;
     }
 
     private String sign(String stringToSign) {

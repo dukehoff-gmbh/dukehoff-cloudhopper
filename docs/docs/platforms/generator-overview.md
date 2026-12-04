@@ -335,6 +335,10 @@ Where the function or application answers, a preflight does not call the functio
 from an origin that is not allowed is still served; only the browser refuses the response to
 the page.
 
+The policy applies to all routes of a deployment. Routes that need a different policy, e.g. a
+public API for any origin next to routes for one origin with credentials, go into a project of
+their own, with the shared code in a library module.
+
 ## Statistics and warnings
 
 Every instance writes a short statistics line to its log (stdout), so that you

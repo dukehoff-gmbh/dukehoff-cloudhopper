@@ -37,8 +37,8 @@ import java.time.Duration;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
- * Publishers for the Storage queues of the function app's storage account, whose connection
- * string the app has as {@code AzureWebJobsStorage}; the queue triggers read the same account.
+ * Publishers for the Storage queues of the functions' storage account (see {@link StorageAccount});
+ * the queue triggers read the same account.
  */
 public class StorageQueuePublisherFactory implements PublisherFactory {
 
@@ -47,11 +47,22 @@ public class StorageQueuePublisherFactory implements PublisherFactory {
 
     @Override
     public <T> Publisher<T> queue(String name, boolean existing) {
-        String connection = ConfigProvider.getConfig().getOptionalValue("AzureWebJobsStorage", String.class)
-                .orElseThrow(() -> new PublishException("No storage account for queue " + name
-                        + ": the function app has no AzureWebJobsStorage setting"));
-        StorageAccount account = StorageAccount.parse(connection);
+        StorageAccount account = account(name);
         return new StorageQueuePublisher<>(MAPPER, HTTP, account, URI.create(account.endpoint("queue")), name,
                 Clock.systemUTC(), Duration.ofMillis(100));
+    }
+
+    /** The functions' storage account (see {@link StorageAccount}). */
+    static StorageAccount account(String name) {
+        try {
+            return StorageAccount.configured(StorageQueuePublisherFactory::setting);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new PublishException("No storage account for queue " + name + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** A setting of the function app, {@code null} if it is not set. */
+    static String setting(String name) {
+        return ConfigProvider.getConfig().getOptionalValue(name, String.class).orElse(null);
     }
 }

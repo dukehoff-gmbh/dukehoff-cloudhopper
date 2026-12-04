@@ -33,8 +33,9 @@ resource "azurerm_linux_function_app" "shared_function_app" {
   })
 
   service_plan_id            = azurerm_service_plan.function_plan.id
-  storage_account_name       = azurerm_storage_account.function_storage.name
-  storage_account_access_key = azurerm_storage_account.function_storage.primary_access_key
+  # the host's storage; the functions' data is in function_storage, reached with the identity
+  storage_account_name       = azurerm_storage_account.host_storage.name
+  storage_account_access_key = azurerm_storage_account.host_storage.primary_access_key
 
   site_config {
     application_stack {
@@ -52,7 +53,7 @@ resource "azurerm_linux_function_app" "shared_function_app" {
     }
   }
 
-  # the identity the functions read their secrets with
+  # the identity the functions read their secrets and their data with
   identity {
     type = "SystemAssigned"
   }
@@ -67,6 +68,9 @@ resource "azurerm_linux_function_app" "shared_function_app" {
     CLOUDHOPPER_STATS           = var.cloudhopper_stats ? "on" : "off"
     CLOUDHOPPER_STATS_WINDOW    = tostring(var.cloudhopper_stats_window)
     CLOUDHOPPER_REGION          = azurerm_resource_group.function_rg.location
+    # the functions' storage account, reached with the managed identity: by the runtime and by
+    # the queue triggers (connection "CloudhopperStorage")
+    CloudhopperStorage__accountName = azurerm_storage_account.function_storage.name
     WEBSITE_RUN_FROM_PACKAGE    = "${"$"}{azurerm_storage_blob.function_code.url}?${"$"}{trim(data.azurerm_storage_account_blob_container_sas.function_zip_sas.sas, "?")}"
     
     # Enable Application Logging (Filesystem)

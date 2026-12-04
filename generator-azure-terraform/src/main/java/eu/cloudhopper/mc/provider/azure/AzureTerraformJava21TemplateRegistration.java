@@ -191,6 +191,15 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
             ),
             @Template(
                     phase = GenerationPhase.FINALIZE,
+                    templateName = "permissions.ftl",
+                    description = "Generates the roles of the function apps on their containers, tables and queues (Terraform)",
+                    outputFileExtension = "tf",
+                    outputSubDirectory = "",
+                    outputFileName = "storage_permissions.tf",
+                    javaFile = false
+            ),
+            @Template(
+                    phase = GenerationPhase.FINALIZE,
                     templateName = "tables.ftl",
                     description = "Generates the tables of @Table parameters (Terraform)",
                     outputFileExtension = "tf",
