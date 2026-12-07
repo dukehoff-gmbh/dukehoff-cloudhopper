@@ -74,6 +74,8 @@ while IFS= read -r path; do
     # documentation only: the site, Markdown files at the top level and the
     # short README of each module (deeper READMEs, e.g. in the archetype, are code)
     docs/*) continue ;;
+    # the Terraform of the TCK's AWS account is applied by hand; no check deploys it
+    test/tck/infra/*) continue ;;
     */*/*) ;;
     */README.md) continue ;;
     */*) ;;
