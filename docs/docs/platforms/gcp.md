@@ -35,11 +35,13 @@ Function logs go to Cloud Logging. The project's `_Default` log bucket keeps the
 
 A function with a [`@Queue`](../guides/writing-functions.md#sending-messages)
 parameter needs the dependency `eu.cloudhopper.mc:provider-gcp-publisher`; the
-archetype adds it. It publishes to the Pub/Sub topic of the queue's name in the
-function's project through the Pub/Sub REST API, with a token of the function's
-service account from the metadata server, without the Google client libraries.
-The configuration property `cloudhopper.queue.<name>.url`
-(`projects/<project>/topics/<topic>`) names another topic.
+archetype adds it. It publishes to the queue's Pub/Sub topic through the Pub/Sub REST
+API, with a token of the function's service account from the metadata server, without
+the Google client libraries. The generated Terraform passes the topic
+(`projects/<project>/topics/<cloudhopper_name_prefix><name>`) as the environment variable
+`CLOUDHOPPER_QUEUE_<NAME>_URL`; for a queue declared `existing`, the topic of the queue's
+name in the function's project is used. The configuration property
+`cloudhopper.queue.<name>.url` (`projects/<project>/topics/<topic>`) names another topic.
 
 Give a function that sends at least 256 MB (`@Function(memory = 256)`): with the
 default of 128 MB, a Java function that sends over HTTP exceeds the limit on GCP and
@@ -56,7 +58,7 @@ archetype adds it. It calls the Cloud Storage JSON API with a token of the
 function's service account from the metadata server, without the Google client
 libraries. The generated Terraform (`buckets.tf`)
 
-- creates the bucket `<name>` in `gcp_region`, unless a storage trigger of the
+- creates the bucket `<cloudhopper_name_prefix><name>` in `gcp_region`, unless a storage trigger of the
   project already creates it, the parameter is `existing`, or the local
   `cloudhopper_bucket_names` names a bucket of your own;
 - passes the bucket's name as the environment variable
@@ -128,8 +130,8 @@ Every [identity](../guides/writing-functions.md#identities-and-permissions) beco
 service account, `google_service_account.identity_<identity>`, and its functions run
 as it instead of the project's default compute service account, which usually has
 the role Editor. Service account IDs have 6 to 30 characters, so the ID is
-`project_name` and the identity, shortened, with a hash of both; the display name is
-`<project_name> <identity>`.
+`cloudhopper_name_prefix`, `project_name` and the identity, shortened, with a hash of all
+three; the display name is `<project_name> <identity>`.
 
 The generated Terraform grants a service account only what its functions' own
 resources need, such as `roles/pubsub.publisher` on the topics they send to, the

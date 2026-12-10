@@ -2,7 +2,7 @@
 <#assign fid = handlerInfo.functionId>
 <#if eventCreate>
 resource "google_pubsub_topic" "${fid}_topic" {
-  name = "${eventName}"
+  name = "${"$"}{var.cloudhopper_name_prefix}${eventName}"
 }
 <#assign topicId = "google_pubsub_topic.${fid}_topic.id">
 <#else>
@@ -15,7 +15,7 @@ data "google_pubsub_topic" "${fid}_topic" {
 # Delivers each message on the topic to the function's Cloud Run service. The service account
 # already has roles/run.invoker on it (see the function resource). A failed invocation is retried.
 resource "google_eventarc_trigger" "${fid}_event" {
-  name     = "${fid?lower_case}-event"
+  name     = "${"$"}{var.cloudhopper_name_prefix}${fid?lower_case}-event"
   location = var.gcp_region
 
   matching_criteria {

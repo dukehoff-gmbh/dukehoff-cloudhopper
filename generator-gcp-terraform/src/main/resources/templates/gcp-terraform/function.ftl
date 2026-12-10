@@ -15,6 +15,10 @@ locals {
     CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
     CLOUDHOPPER_REGION       = var.gcp_region
     FUNCTION_TIMEOUT_SECONDS = ${handlerInfo.timeout}
+<#list handlerInfo.publishedQueues?filter(q -> !q.existing) as q>
+    # @Queue(name = "${q.name}"): the topic, defined in publishers.tf
+    ${q.urlEnvironmentName} = local.cloudhopper_topic_${q.name?lower_case?replace("[^a-z0-9_]", "_", "r")}
+</#list>
 <#list handlerInfo.buckets as b>
     # @Bucket(name = "${b.name}"), defined in buckets.tf
     ${b.nameEnvironmentName} = local.cloudhopper_bucket_${b.id}
@@ -28,7 +32,7 @@ locals {
 }
 
 resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
-  name        = "${handlerInfo.functionId}"
+  name        = "${"$"}{var.cloudhopper_name_prefix}${handlerInfo.functionId}"
   location    = var.gcp_region
   description = "Cloud function for ${handlerInfo.functionId}"
 

@@ -11,6 +11,15 @@ terraform {
 # that checked out the build's target directory).
 # The statistics line of each instance (CLOUDHOPPER-STATS) and its warnings (CLOUDHOPPER-WARN) in
 # the logs; see "Statistics and warnings" in the docs.
+# Prefix of the names of the generated resources (functions, topics, buckets, triggers, jobs,
+# service accounts, API), e.g. "dev-": keeps several deployments in one project apart. Resources
+# declared with existing = true keep their names. Changing it replaces the resources.
+variable "cloudhopper_name_prefix" {
+  description = "Prefix of the names of the generated resources, e.g. to keep several deployments in one project apart"
+  type        = string
+  default     = ""
+}
+
 variable "cloudhopper_stats" {
   description = "Write the CLOUDHOPPER-STATS line and the CLOUDHOPPER-WARN warnings of the functions to their logs"
   type        = bool
@@ -134,7 +143,7 @@ locals {
 
 # Shared storage bucket for all function JARs
 resource "google_storage_bucket" "function_bucket" {
-  name     = "${r"${var.project_name}-${var.environment}-functions"}"
+  name     = "${r"${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}-functions"}"
   location = var.gcp_region
 }
 

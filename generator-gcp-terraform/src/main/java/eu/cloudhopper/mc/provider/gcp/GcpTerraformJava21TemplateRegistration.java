@@ -224,7 +224,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
             @Template(
                     phase = GenerationPhase.FINALIZE,
                     templateName = "publishers.ftl",
-                    description = "Grants the identities that send with @Queue roles/pubsub.publisher on the topics (Terraform)",
+                    description = "The topics of the @Queue publishers and roles/pubsub.publisher of their identities on them (Terraform)",
                     outputFileExtension = "tf",
                     outputSubDirectory = "",
                     outputFileName = "publishers.tf",

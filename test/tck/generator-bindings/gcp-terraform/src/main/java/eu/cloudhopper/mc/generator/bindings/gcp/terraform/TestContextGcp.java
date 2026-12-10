@@ -52,6 +52,12 @@ public class TestContextGcp implements TestContext {
     private final Path terraformDir = Path.of(System.getProperty("user.dir"), "target", "deployment", "gcp-terraform");
     private final Set<String> usedFunctions = new HashSet<>();
 
+    /**
+     * The name prefix the TCK deploys with (var.cloudhopper_name_prefix), so that the generated
+     * Terraform is tested with one; the functions, topics and buckets it creates carry it.
+     */
+    private static final String NAME_PREFIX = System.getenv().getOrDefault("TF_VAR_cloudhopper_name_prefix", "tck-");
+
     @Override
     public void deployTestFunctions() {
         try {
@@ -283,7 +289,7 @@ public class TestContextGcp implements TestContext {
         try (Logging logging = LoggingOptions.getDefaultInstance().getService()) {
             String filter = String.format(
                     "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"%s\"",
-                    functionName
+                    NAME_PREFIX + functionName
             ) + (since == null ? "" : " AND timestamp>=\"" + since + "\"");
 
             Page<LogEntry> entries = logging.listLogEntries(Logging.EntryListOption.filter(filter));
@@ -329,12 +335,13 @@ public class TestContextGcp implements TestContext {
     public void sendQueueMessage(String queueName, String message) {
         try {
             String project = ServiceOptions.getDefaultProjectId();
+            String topic = deployedName(queueName, TerraformDataSources.names(terraformDir, "google_pubsub_topic", "name"));
             ObjectMapper mapper = new ObjectMapper();
             ObjectNode body = mapper.createObjectNode();
             body.putArray("messages").addObject()
                     .put("data", Base64.getEncoder().encodeToString(message.getBytes(StandardCharsets.UTF_8)));
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://pubsub.googleapis.com/v1/projects/" + project + "/topics/" + queueName + ":publish"))
+                    .uri(URI.create("https://pubsub.googleapis.com/v1/projects/" + project + "/topics/" + topic + ":publish"))
                     .header("Authorization", "Bearer " + getAccessToken())
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
@@ -343,7 +350,7 @@ public class TestContextGcp implements TestContext {
             if (response.statusCode() >= 300) {
                 throw new IllegalStateException("Publish returned " + response.statusCode() + ": " + response.body());
             }
-            System.out.println("📨 Published to Pub/Sub topic " + queueName + ": " + response.body());
+            System.out.println("📨 Published to Pub/Sub topic " + topic + ": " + response.body());
         } catch (Exception e) {
             throw new RuntimeException("Failed to publish a message to topic " + queueName, e);
         }
@@ -353,7 +360,8 @@ public class TestContextGcp implements TestContext {
      * Uploads an object with the Cloud Storage JSON API (simple upload).
      */
     @Override
-    public void uploadObject(String bucket, String key, String content) {
+    public void uploadObject(String name, String key, String content) {
+        String bucket = deployedBucket(name);
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://storage.googleapis.com/upload/storage/v1/b/" + bucket
@@ -373,7 +381,8 @@ public class TestContextGcp implements TestContext {
     }
 
     @Override
-    public void deleteObject(String bucket, String key) {
+    public void deleteObject(String name, String key) {
+        String bucket = deployedBucket(name);
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://storage.googleapis.com/storage/v1/b/" + bucket
@@ -390,6 +399,19 @@ public class TestContextGcp implements TestContext {
         }
     }
 
+    /** Existing resources have no prefix: the generated data sources look them up by their plain name. */
+    private static String deployedName(String name, List<String> existing) {
+        return existing.contains(name) ? name : NAME_PREFIX + name;
+    }
+
+    private String deployedBucket(String name) {
+        try {
+            return deployedName(name, TerraformDataSources.names(terraformDir, "google_storage_bucket", "name"));
+        } catch (IOException e) {
+            throw new RuntimeException("Could not read the existing buckets", e);
+        }
+    }
+
     private String functionNameToOutputKey(String functionName) {
         return functionName.toLowerCase().replace("function", "") + "_url";
     }
@@ -403,6 +425,7 @@ public class TestContextGcp implements TestContext {
                 eu.cloudhopper.mc.test.tck.api.TckConfiguration.terraformEnvironment());
         environment.put("TF_CLI_ARGS_apply", "-parallelism=4");
         environment.put("TF_CLI_ARGS_destroy", "-parallelism=4");
+        environment.put("TF_VAR_cloudhopper_name_prefix", NAME_PREFIX);
         // the secret that the function "secret" reads, stored in Secret Manager by main.tf
         environment.put("TF_VAR_tck_secret", eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET);
         environment.put("TF_VAR_cloudhopper_secrets", "{\"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY
