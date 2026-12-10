@@ -14,6 +14,8 @@ locals {
     CLOUDHOPPER_STATS        = var.cloudhopper_stats ? "on" : "off"
     CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
     CLOUDHOPPER_REGION       = var.gcp_region
+    # the runtime removes it from the bucket names of storage events
+    CLOUDHOPPER_NAME_PREFIX  = var.cloudhopper_name_prefix
     FUNCTION_TIMEOUT_SECONDS = ${handlerInfo.timeout}
 <#list handlerInfo.publishedQueues?filter(q -> !q.existing) as q>
     # @Queue(name = "${q.name}"): the topic, defined in publishers.tf
