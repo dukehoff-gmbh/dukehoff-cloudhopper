@@ -14,6 +14,7 @@ const sidebars = {
                 'guides/quickstart',
                 'guides/writing-functions',
                 'guides/customizing-targets',
+                'guides/multiple-environments',
                 'guides/platform-specific-services',
                 'guides/smoke-tests',
                 'guides/exit-test',

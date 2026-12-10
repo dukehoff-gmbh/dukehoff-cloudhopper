@@ -2,9 +2,9 @@
 set -e  # Exit immediately on any error
 
 # Configuration
-RESOURCE_GROUP_NAME="my-cloudhopper-project-test-rg"
-FUNCTION_APP_NAME="my-shared-function-app"
-STORAGE_ACCOUNT_NAME="mycloudhopperprojecttest"
+RESOURCE_GROUP_NAME="tck-my-cloudhopper-project-test-rg"
+FUNCTION_APP_NAME="tck-my-cloudhopper-project-test"
+STORAGE_ACCOUNT_NAME="tckmycloudhopperprojtest"
 BLOB_CONTAINER_NAME="function-container"
 ZIP_FILE_NAME="system-tests-generator-azure-terraform-1.0-SNAPSHOT-azure.zip"
 

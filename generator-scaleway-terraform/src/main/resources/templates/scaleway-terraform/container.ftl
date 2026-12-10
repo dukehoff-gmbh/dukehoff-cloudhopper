@@ -27,7 +27,7 @@ variable "container_name" {
 }
 <#noparse>
 variable "cloudhopper_name_prefix" {
-  description = "Prefix for the names of the queues, e.g. to keep several deployments in one project apart"
+  description = "Prefix of the names of the generated resources (container namespace, queues, buckets, database, credentials), e.g. to keep several deployments in one project apart"
   type        = string
   default     = ""
 }
@@ -190,7 +190,7 @@ variable "queue_visibility_timeout_seconds" {
 }
 
 resource "scaleway_container_namespace" "app" {
-  name = var.container_name
+  name = "${var.cloudhopper_name_prefix}${var.container_name}"
 }
 
 # One container per identity (@Function(identity)), all from the same image: a container

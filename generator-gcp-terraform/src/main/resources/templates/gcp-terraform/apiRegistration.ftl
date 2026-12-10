@@ -1,6 +1,6 @@
 # Function for API Gateway HTTP trigger (path parameter extraction)
 resource "google_cloudfunctions2_function" "${handlerInfo.functionId}_api" {
-  name        = "${handlerInfo.functionId}-api"
+  name        = "${"$"}{var.cloudhopper_name_prefix}${handlerInfo.functionId}-api"
   location    = var.gcp_region
   description = "API Cloud function for ${handlerInfo.functionId}"
 

@@ -6,7 +6,7 @@ resource "scaleway_mnq_sqs" "cloudhopper" {}
 
 resource "scaleway_mnq_sqs_credentials" "cloudhopper" {
   project_id = scaleway_mnq_sqs.cloudhopper.project_id
-  name       = "${var.container_name}-queues"
+  name       = "${var.cloudhopper_name_prefix}${var.container_name}-queues"
 
   permissions {
     can_manage  = true

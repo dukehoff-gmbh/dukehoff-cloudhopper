@@ -11,6 +11,23 @@ terraform {
 # that checked out the build's target directory).
 # The statistics line of each instance (CLOUDHOPPER-STATS) and its warnings (CLOUDHOPPER-WARN) in
 # the logs; see "Statistics and warnings" in the docs.
+# Prefix of the names of the generated resources (resource group, storage accounts, plan,
+# function apps, Application Insights), e.g. "dev-": keeps several deployments in one
+# subscription apart, together with project_name and environment. Changing it replaces the
+# resources.
+variable "cloudhopper_name_prefix" {
+  description = "Prefix of the names of the generated resources, e.g. to keep several deployments in one subscription apart"
+  type        = string
+  default     = ""
+}
+
+locals {
+  # the function apps: <prefix><project_name>-<environment>[-<identity>] (api_apps.tf)
+  cloudhopper_app_base = "${r'${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}'}"
+  # storage account names: 3 to 24 lowercase letters and digits, global
+  cloudhopper_storage_base = lower(replace("${r'${var.cloudhopper_name_prefix}${var.project_name}'}", "/[^a-zA-Z0-9]/", ""))
+}
+
 variable "cloudhopper_stats" {
   description = "Write the CLOUDHOPPER-STATS line and the CLOUDHOPPER-WARN warnings of the functions to their logs"
   type        = bool
@@ -121,7 +138,7 @@ locals {
 
 
 resource "azurerm_resource_group" "function_rg" {
-  name     = "${r"${var.project_name}-${var.environment}"}-rg"
+  name     = "${r"${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}"}-rg"
   location = var.azure_region
 }
 
@@ -130,7 +147,7 @@ resource "azurerm_resource_group" "function_rg" {
 # exactly the containers, tables and queues of their functions (storage_permissions.tf), not
 # with the account key.
 resource "azurerm_storage_account" "function_storage" {
-  name                     = "${r'${lower(replace(var.project_name, "-", ""))}${var.environment}'}"
+  name                     = "${r'${substr(local.cloudhopper_storage_base, 0, 24 - length(var.environment))}${var.environment}'}"
   resource_group_name      = azurerm_resource_group.function_rg.name
   location                 = azurerm_resource_group.function_rg.location
   account_tier             = "Standard"
@@ -140,7 +157,7 @@ resource "azurerm_storage_account" "function_storage" {
 # The Functions host's own storage (AzureWebJobsStorage: keys, timer leases, queue trigger
 # bookkeeping). The apps have its account key, so it holds nothing of the functions' data.
 resource "azurerm_storage_account" "host_storage" {
-  name                     = "${r'${substr(lower(replace(var.project_name, "-", "")), 0, 20 - length(var.environment))}${var.environment}host'}"
+  name                     = "${r'${substr(local.cloudhopper_storage_base, 0, 20 - length(var.environment))}${var.environment}host'}"
   resource_group_name      = azurerm_resource_group.function_rg.name
   location                 = azurerm_resource_group.function_rg.location
   account_tier             = "Standard"
@@ -148,7 +165,7 @@ resource "azurerm_storage_account" "host_storage" {
 }
 
 resource "azurerm_service_plan" "function_plan" {
-  name                = "${r"${var.project_name}-${var.environment}"}-plan"
+  name                = "${r"${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}"}-plan"
   resource_group_name = azurerm_resource_group.function_rg.name
   location            = azurerm_resource_group.function_rg.location
   os_type             = "Linux"
@@ -191,7 +208,7 @@ data "azurerm_storage_account_blob_container_sas" "function_zip_sas" {
 # The function apps, one per identity (@Function(identity)), are in api_apps.tf.
 
 resource "azurerm_application_insights" "function_app_insights" {
-  name                = "${"$"}{var.project_name}-${"$"}{var.environment}-ai"
+  name                = "${"$"}{var.cloudhopper_name_prefix}${"$"}{var.project_name}-${"$"}{var.environment}-ai"
   location            = azurerm_resource_group.function_rg.location
   resource_group_name = azurerm_resource_group.function_rg.name
   application_type    = "web"

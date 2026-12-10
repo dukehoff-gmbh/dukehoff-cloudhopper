@@ -26,7 +26,7 @@ locals {
 # still contains objects.
 resource "google_storage_bucket" "bucket_${id}" {
   count                       = contains(keys(local.cloudhopper_bucket_names), "${b.name}") ? 0 : 1
-  name                        = "${b.name}"
+  name                        = "${"$"}{var.cloudhopper_name_prefix}${b.name}"
   location                    = var.gcp_region
   uniform_bucket_level_access = true
 }

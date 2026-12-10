@@ -53,6 +53,8 @@ jobs:
         ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
         ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        # the resource group of the Azure TCK, which deploys with the name prefix "tck-"
+        AZURE_TCK_RESOURCE_GROUP: tck-my-cloudhopper-project-test-rg
         GCP_KEY_FILE: ${{ runner.temp }}/gcp-key.json
         GCP_PROJECT_ID: cloudhopper-tck
         GCP_REGION: us-central1

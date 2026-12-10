@@ -223,6 +223,17 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      * "size": "123", "contentType": ...}}. An exception makes the framework answer with an error
      * status, so that the event is delivered again.
      */
+    /**
+     * The name of a resource without the name prefix of the deployment
+     * ({@code cloudhopper_name_prefix}); names without it, such as existing buckets, stay as
+     * they are.
+     */
+    static String withoutNamePrefix(String name, String prefix) {
+        return name != null && prefix != null && !prefix.isEmpty() && name.startsWith(prefix)
+                ? name.substring(prefix.length())
+                : name;
+    }
+
     @SuppressWarnings("unchecked")
     private void handleStorageEvent(HttpRequest request, HttpResponse response) throws IOException {
         String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
@@ -238,7 +249,9 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
                 // leave the size unknown
             }
         }
-        StorageEvent storageEvent = new StorageEvent(bucket, name, size, StorageEvent.Kind.CREATED);
+        // the function sees the bucket under its name in @EventTrigger, without the deployment's prefix
+        StorageEvent storageEvent = new StorageEvent(withoutNamePrefix(bucket, System.getenv("CLOUDHOPPER_NAME_PREFIX")),
+                name, size, StorageEvent.Kind.CREATED);
 
         Instant time = null;
         String eventTime = request.getFirstHeader("ce-time").orElse(null);

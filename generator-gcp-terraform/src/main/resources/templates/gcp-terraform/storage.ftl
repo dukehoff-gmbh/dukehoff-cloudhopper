@@ -4,7 +4,7 @@
 # Cloud Storage bucket names are global across all projects. Terraform does not delete a bucket
 # that still contains objects. The Eventarc trigger must be in the bucket's location.
 resource "google_storage_bucket" "${fid}_bucket" {
-  name                        = "${eventName}"
+  name                        = "${"$"}{var.cloudhopper_name_prefix}${eventName}"
   location                    = var.gcp_region
   uniform_bucket_level_access = true
 }
@@ -21,7 +21,7 @@ data "google_storage_bucket" "${fid}_bucket" {
 # Cloud Run service. Requires the Cloud Storage service agent to have roles/pubsub.publisher and
 # the trigger's service account roles/eventarc.eventReceiver (see the GCP prerequisites).
 resource "google_eventarc_trigger" "${fid}_storage" {
-  name     = "${fid?lower_case}-storage"
+  name     = "${"$"}{var.cloudhopper_name_prefix}${fid?lower_case}-storage"
   location = var.gcp_region
 
   matching_criteria {
