@@ -3,7 +3,7 @@
 <#if publishedQueues?has_content>
 resource "scaleway_mnq_sqs_credentials" "cloudhopper_publisher" {
   project_id = scaleway_mnq_sqs.cloudhopper.project_id
-  name       = "${"$"}{var.container_name}-publisher"
+  name       = "${"$"}{var.cloudhopper_name_prefix}${"$"}{var.container_name}-publisher"
 
   permissions {
     can_manage  = false
