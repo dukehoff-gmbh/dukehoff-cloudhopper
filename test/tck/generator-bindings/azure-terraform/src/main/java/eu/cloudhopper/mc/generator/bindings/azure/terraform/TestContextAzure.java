@@ -53,7 +53,7 @@ public class TestContextAzure implements TestContext {
     private final String azureFunctionBaseUrl;
 
     public TestContextAzure(String azureFunctionBaseUrl) {
-        this.azureFunctionBaseUrl = azureFunctionBaseUrl;  // e.g., "https://my-shared-function-app.azurewebsites.net/api/"
+        this.azureFunctionBaseUrl = azureFunctionBaseUrl;  // e.g., "https://tck-my-cloudhopper-project-test.azurewebsites.net/api/"
     }
 
     /** The TCK's Key Vault, unique per run: vault names are global and stay reserved while soft-deleted. */
@@ -67,6 +67,8 @@ public class TestContextAzure implements TestContext {
         java.util.Map<String, String> env = new java.util.HashMap<>(
                 eu.cloudhopper.mc.test.tck.api.TckConfiguration.terraformEnvironment());
         env.put("TF_VAR_tck_vault_name", vaultName);
+        // deploy with a name prefix, so that the generated Terraform is tested with one
+        env.put("TF_VAR_cloudhopper_name_prefix", System.getenv().getOrDefault("TF_VAR_cloudhopper_name_prefix", "tck-"));
         env.put("TF_VAR_tck_secret", eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET);
         String secretId = "/subscriptions/" + System.getenv("ARM_SUBSCRIPTION_ID") + "/resourceGroups/" + vaultName
                 + "-rg/providers/Microsoft.KeyVault/vaults/" + vaultName + "/secrets/tck-secret";

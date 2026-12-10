@@ -146,8 +146,11 @@ until the next refresh.
 ## Identities
 
 Every identity (`@Function(identity = "...")`) gets a function app of its own,
-`my-shared-function-app-<identity>`, with a system-assigned managed identity; the functions
-without an identity run in `my-shared-function-app`. All apps run the same package, and each
+`<cloudhopper_name_prefix><project_name>-<environment>-<identity>`, with a system-assigned
+managed identity; the functions without an identity run in
+`<cloudhopper_name_prefix><project_name>-<environment>`. App names are global
+(`<name>.azurewebsites.net`) and have at most 60 characters; `terraform plan` fails on a
+longer one. All apps run the same package, and each
 runs only the functions of its identity (the host's `functions` list,
 `AzureFunctionsJobHost__functions__<n>`), so a function is not reachable through another
 app. The outputs `function_app_principal_ids` (the object ID of each app's managed identity,

@@ -34,6 +34,6 @@ import eu.cloudhopper.mc.test.tck.core.CompatibilityTestRunner;
  */
 public class TckLauncher {
     public static void main(String[] args) throws Exception {
-        CompatibilityTestRunner.runWith("azure-terraform", new TestContextAzure("https://my-shared-function-app.azurewebsites.net/api/"));
+        CompatibilityTestRunner.runWith("azure-terraform", new TestContextAzure("https://tck-my-cloudhopper-project-test.azurewebsites.net/api/"));
     }
 }
