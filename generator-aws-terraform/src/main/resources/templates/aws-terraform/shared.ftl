@@ -189,6 +189,8 @@ resource "aws_s3_object" "lambda_jar" {
   # the bucket is per project and environment already
   key    = "${artifact}"
   source = "${"$"}{local.cloudhopper_artifact_dir}/${artifact}"
-  etag   = filemd5("${"$"}{local.cloudhopper_artifact_dir}/${artifact}")
+  # source_hash, not etag: S3 uploads larger files in parts, and the ETag of such an object is
+  # not the MD5 of the file, so etag would show a change in every plan
+  source_hash = filemd5("${"$"}{local.cloudhopper_artifact_dir}/${artifact}")
 }
 
