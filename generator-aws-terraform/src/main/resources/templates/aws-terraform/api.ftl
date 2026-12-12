@@ -68,7 +68,12 @@ resource "aws_apigatewayv2_deployment" "main_deployment" {
       jsonencode(aws_apigatewayv2_route.${lambdaMap[key]}_route.authorization_scopes),
       jsonencode(aws_apigatewayv2_integration.${lambdaMap[key]}_integration.integration_uri)<#if key_has_next>,</#if>
 </#list>
-    ]), [jsonencode(aws_apigatewayv2_authorizer.jwt[*].jwt_configuration)])))
+    ]), [
+      jsonencode(aws_apigatewayv2_authorizer.jwt[*].jwt_configuration),
+      # the CORS policy belongs to the API, but the stage serves it only with a new deployment;
+      # the variable rather than the API's attribute keeps the hash known at plan time
+      jsonencode(var.cloudhopper_cors)
+    ])))
   }
 
   depends_on = [
