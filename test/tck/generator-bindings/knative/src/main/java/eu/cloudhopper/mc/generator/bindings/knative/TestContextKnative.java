@@ -101,7 +101,8 @@ public class TestContextKnative implements TestContext {
 
     @Override
     public java.util.Set<String> supportedCapabilities() {
-        return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
+        return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.LONG_HTTP_REQUESTS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
     }
 
