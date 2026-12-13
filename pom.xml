@@ -326,6 +326,7 @@
                                 <excludeArtifact>test-functions</excludeArtifact>
                                 <excludeArtifact>test-domain</excludeArtifact>
                                 <excludeArtifact>test-support</excludeArtifact>
+                                <excludeArtifact>test-tck-api</excludeArtifact>
                                 <excludeArtifact>test-tck-core</excludeArtifact>
                                 <excludeArtifact>system-tests-generator-aws-terraform</excludeArtifact>
                                 <excludeArtifact>system-tests-generator-azure-terraform</excludeArtifact>
