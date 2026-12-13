@@ -621,13 +621,13 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <executable>${terraform.executable}</executable>
-                                    <workingDirectory>${project.build.directory}/deployment/${generator.id}</workingDirectory>
+                                    <executable>\${terraform.executable}</executable>
+                                    <workingDirectory>\${project.build.directory}/deployment/\${generator.id}</workingDirectory>
                                     <arguments>
                                         <argument>init</argument>
                                     </arguments>
                                     <environmentVariables>
-                                        <PATH>${path.extras}:${env.PATH}</PATH>
+                                        <PATH>\${path.extras}:\${env.PATH}</PATH>
                                     </environmentVariables>
                                 </configuration>
                             </execution>
@@ -638,13 +638,13 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <executable>${terraform.executable}</executable>
-                                    <workingDirectory>${project.build.directory}/deployment/${generator.id}</workingDirectory>
+                                    <executable>\${terraform.executable}</executable>
+                                    <workingDirectory>\${project.build.directory}/deployment/\${generator.id}</workingDirectory>
                                     <arguments>
                                         <argument>\${terraform.command}</argument>
                                     </arguments>
                                     <environmentVariables>
-                                        <PATH>${path.extras}:${env.PATH}</PATH>
+                                        <PATH>\${path.extras}:\${env.PATH}</PATH>
                                     </environmentVariables>
                                 </configuration>
                             </execution>
