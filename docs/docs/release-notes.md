@@ -63,6 +63,12 @@ New:
 
 Fixed:
 
+- Archetype: in projects generated with the profile `deploy-with-terraform`
+  (1.13.0), Terraform ran in a directory of the machine that built the archetype
+  and with its `PATH`. Projects generated with 1.13.0 can replace the
+  `<workingDirectory>` of the executions `terraform-init` and `terraform-command`
+  with `${project.build.directory}/deployment/${generator.id}` and their `<PATH>`
+  with `${path.extras}:${env.PATH}`
 - AWS: setting, changing or removing `cloudhopper_cors` takes effect with the
   next apply; before, the stage kept serving the previous deployment
 - AWS: the artifact no longer shows a change in every plan and is no longer
