@@ -19,12 +19,20 @@ the project and the tools with the
 | `apiIntegrationClass.ftl` | Java | Subclass that knows the route pattern of an `@HttpTrigger`, for path parameters |
 | `shared.ftl` | Terraform | Source bucket and archive |
 | `function.ftl` | Terraform | Cloud Function and invoker permission |
-| `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function |
+| `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function; the backend `deadline` is the function's `@Function(timeout)`, at most 600 seconds |
 | `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway |
 | `api.ftl` | Terraform | API Gateway API, config and gateway built from the operations |
 | `schedule.ftl` | Terraform | Cloud Scheduler job |
 | `queue.ftl` | Terraform | Pub/Sub topic and Eventarc trigger |
 | `storage.ftl` | Terraform | Cloud Storage bucket and Eventarc trigger |
+
+## Long HTTP requests
+
+API Gateway waits for the function as long as its `@Function(timeout)` (the
+`deadline` of the operation's `x-google-backend`; without it, API Gateway gives up
+after 15 seconds). A gateway without streaming accepts at most 600 seconds, so an
+HTTP function waits at most that long through the gateway, even with a longer
+timeout.
 
 ## Logs
 
