@@ -25,7 +25,7 @@ package eu.cloudhopper.mc.provider.gcp.publisher;
  * #L%
  */
 
-import com.google.gson.Gson;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import eu.cloudhopper.mc.runtime.PublishException;
@@ -99,7 +99,7 @@ public class PubSubPublisherTest {
     }
 
     private <T> PubSubPublisher<T> publisher() {
-        return new PubSubPublisher<>(new Gson(), HttpClient.newHttpClient(), URI.create(base() + "/v1/" + TOPIC + ":publish"),
+        return new PubSubPublisher<>(new ObjectMapper(), HttpClient.newHttpClient(), URI.create(base() + "/v1/" + TOPIC + ":publish"),
                 TOPIC, () -> "token-1", Duration.ofMillis(1));
     }
 
@@ -119,6 +119,13 @@ public class PubSubPublisherTest {
         assertEquals("Bearer token-1", received.get(0).headers().get("Authorization").get(0));
         assertEquals(List.of("{\"id\":1,\"item\":\"book\"}"), data(received.get(0)));
         assertEquals(List.of("plain text"), data(received.get(1)));
+    }
+
+    @Test
+    public void writesNullComponentsAsTheOtherTargets() {
+        this.<Order>publisher().send(new Order(2, null));
+
+        assertEquals(List.of("{\"id\":2,\"item\":null}"), data(received.get(0)));
     }
 
     @Test

@@ -31,7 +31,9 @@ import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import eu.cloudhopper.mc.runtime.HandlerContext;
-import com.google.gson.Gson;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.reflect.TypeToken;
 
 import com.google.gson.JsonObject;
@@ -79,7 +81,13 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
 
     private final CloudRequestHandler<I, O> handler;
     private final Type inputType;
-    private final Gson gson = new Gson();
+
+    /**
+     * Bodies, replies and queue messages, as on the other targets (Jackson). Unknown properties
+     * in a body are ignored, as on springboot-http and as on GCP before.
+     */
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     /**
      * Constructs a new request handler for GCP Cloud Functions.
@@ -166,7 +174,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         try {
             O output = handler.handleRequest(input, pathParams, queryParams,
                     headers(request, routePattern != null && !routePattern.isBlank()), new GcpContextAdapter(request));
-            reply = HttpReply.of(output, gson::toJson);
+            reply = HttpReply.of(output, GcpCloudFunctionRequestHandler::json);
         } catch (RuntimeException e) {
             reply = HttpReply.of(e);
             if (reply.isUnexpected()) {
@@ -281,7 +289,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         if (inputType == String.class) {
             return (I) data;
         }
-        return gson.fromJson(data, inputType);
+        return parse(data, inputType);
     }
 
     /**
@@ -293,7 +301,32 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      */
     private I parseInput(HttpRequest request) throws IOException {
         String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
-        return gson.fromJson(body, inputType);
+        return parse(body, inputType);
+    }
+
+    /**
+     * A body or queue message as the given type; an empty or blank one is {@code null}.
+     *
+     * @throws IllegalArgumentException if it is not JSON of the type
+     */
+    static <T> T parse(String body, Type type) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return MAPPER.readValue(body, MAPPER.getTypeFactory().constructType(type));
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Not JSON of " + type.getTypeName(), e);
+        }
+    }
+
+    /** A result as JSON. */
+    static String json(Object value) {
+        try {
+            return MAPPER.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot serialize the result as JSON", e);
+        }
     }
 
     /**

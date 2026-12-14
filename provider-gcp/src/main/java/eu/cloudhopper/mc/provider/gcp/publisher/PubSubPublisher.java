@@ -25,6 +25,8 @@ package eu.cloudhopper.mc.provider.gcp.publisher;
  * #L%
  */
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -62,7 +64,8 @@ class PubSubPublisher<T> implements Publisher<T> {
         String token() throws IOException;
     }
 
-    private final Gson gson;
+    private final Gson gson = new Gson();
+    private final ObjectMapper mapper;
     private final HttpClient http;
     private final URI publish;
     private final String topic;
@@ -73,8 +76,8 @@ class PubSubPublisher<T> implements Publisher<T> {
      * @param publish the publish URI, e.g. {@code https://pubsub.googleapis.com/v1/projects/p/topics/t:publish}
      * @param topic   the topic's resource name, for messages
      */
-    PubSubPublisher(Gson gson, HttpClient http, URI publish, String topic, TokenSource tokens, Duration backoff) {
-        this.gson = gson;
+    PubSubPublisher(ObjectMapper mapper, HttpClient http, URI publish, String topic, TokenSource tokens, Duration backoff) {
+        this.mapper = mapper;
         this.http = http;
         this.publish = publish;
         this.topic = topic;
@@ -108,7 +111,12 @@ class PubSubPublisher<T> implements Publisher<T> {
 
     /** The message as the queue triggers read it (a String as it is, anything else as JSON), Base64-encoded. */
     private String encode(T message) {
-        String body = message instanceof String text ? text : gson.toJson(message);
+        String body;
+        try {
+            body = message instanceof String text ? text : mapper.writeValueAsString(message);
+        } catch (JsonProcessingException e) {
+            throw new PublishException("Cannot serialize the message for " + topic + " as JSON", e);
+        }
         String data = Base64.getEncoder().encodeToString(body.getBytes(StandardCharsets.UTF_8));
         if (data.length() > MAX_BATCH_BYTES) {
             throw new PublishException("Message for " + topic + " exceeds Pub/Sub's limit of 10 MB");
