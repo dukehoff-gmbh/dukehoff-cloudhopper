@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Writing Functions | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/guides/writing-functions"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Writing Functions | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="With Cloudhopper you write plain Java methods and describe them with a few"><meta data-rh="true" property="og:description" content="With Cloudhopper you write plain Java methods and describe them with a few"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/guides/writing-functions"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Writing Functions","item":"https://cloudhopper.eu/docs/guides/writing-functions"}]}</script><link rel="stylesheet" href="/assets/css/styles.c0ca609f.css">
-<script src="/assets/js/runtime~main.91863843.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.272da16e.js" defer="defer"></script>
 <script src="/assets/js/main.1524adc8.js" defer="defer"></script>
 </head>
 <body>
@@ -106,6 +106,10 @@ parameter is treated as the request body.</p>
 Body and return value can be parameterized types such as
 <code>Map&lt;String, List&lt;String&gt;&gt;</code>. Other statuses and response headers are described in
 <a href="#responses" class="">Responses</a>.</p>
+<p>Every target maps bodies, return values and queue messages with Jackson, so the
+JSON is the same everywhere: <code>null</code> values are written as <code>null</code>, records by their
+components, other classes by their getters and public fields, and numbers by their
+Java type (a <code>double</code> 2 as <code>2.0</code>, an <code>int</code> 2 as <code>2</code>).</p>
 <p>A method may declare checked exceptions (<code>throws IOException</code>). Any exception the
 method throws fails the invocation: an HTTP call answers with a server error (see
 <a href="#responses" class="">Responses</a>), an event is redelivered. Checked exceptions reach the
