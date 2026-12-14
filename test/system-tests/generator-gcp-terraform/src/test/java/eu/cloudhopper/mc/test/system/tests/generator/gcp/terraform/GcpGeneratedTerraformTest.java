@@ -1,0 +1,53 @@
+package eu.cloudhopper.mc.test.system.tests.generator.gcp.terraform;
+
+/*-
+ * #%L
+ * system-tests-generator-gcp-terraform - a library from the "Cloudhopper" project.
+ * 
+ * Dukehoff GmbH designates this particular file as subject to the "Classpath"
+ * exception as provided in the LICENSE-EXCEPTIONS file that accompanies this code.
+ * %%
+ * Copyright (C) 2024 - 2026 Dukehoff GmbH
+ * %%
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ * 
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public
+ * License along with this program.  If not, see
+ * <http://www.gnu.org/licenses/gpl-3.0.html>.
+ * #L%
+ */
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+class GcpGeneratedTerraformTest {
+
+    private static final Path ROUTES = Path.of("target", "deployment", "gcp-terraform", "api-routes");
+
+    private static String read(String file) throws IOException {
+        Path path = ROUTES.resolve(file);
+        assertTrue(Files.isRegularFile(path), "missing " + path);
+        return Files.readString(path);
+    }
+
+    @Test
+    void theGatewayWaitsAsLongAsTheFunctionsTimeout() throws IOException {
+        String slow = read("slowhttp_api_apiIntegration.json");
+        assertTrue(slow.contains("\"deadline\": 60"), slow);
+        // the default timeout of a function without one
+        String ping = read("ping_api_apiIntegration.json");
+        assertTrue(ping.contains("\"deadline\": 30"), ping);
+    }
+}
