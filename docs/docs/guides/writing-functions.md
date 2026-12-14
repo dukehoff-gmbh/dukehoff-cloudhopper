@@ -234,6 +234,11 @@ Body and return value can be parameterized types such as
 `Map<String, List<String>>`. Other statuses and response headers are described in
 [Responses](#responses).
 
+Every target maps bodies, return values and queue messages with Jackson, so the
+JSON is the same everywhere: `null` values are written as `null`, records by their
+components, other classes by their getters and public fields, and numbers by their
+Java type (a `double` 2 as `2.0`, an `int` 2 as `2`).
+
 A method may declare checked exceptions (`throws IOException`). Any exception the
 method throws fails the invocation: an HTTP call answers with a server error (see
 [Responses](#responses)), an event is redelivered. Checked exceptions reach the

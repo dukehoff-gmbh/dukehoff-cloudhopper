@@ -59,6 +59,10 @@ public class HttpGenericBodyCompatibilityTest implements FeatureAwareTest {
         Assert.assertEquals(2, result.get("fields").asInt());
         Assert.assertEquals("a", result.get("tags").get(0).asText());
         Assert.assertEquals("b", result.get("tags").get(1).asText());
+        // the same JSON on every target: null values are written, an integral double stays a double
+        Assert.assertTrue("null value missing", result.has("note") && result.get("note").isNull());
+        Assert.assertTrue("weight not written as a double: " + result.get("weight"),
+                result.get("weight").isDouble() && result.get("weight").asDouble() == 2.0);
 
         HttpClientHelper.HttpResponse failed = HttpClientHelper.post(url, "{\"fail\":[]}");
         System.out.println("📩 Response to a rejected form: " + failed.getStatusCode() + " " + failed.getBody());
