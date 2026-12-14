@@ -219,6 +219,9 @@ public class HandlerGenerator {
     }
 
     private static TypeName toTypeName(String fqn) {
+        if (fqn.endsWith("[]")) {   // e.g. byte[], a body received unchanged
+            return com.palantir.javapoet.ArrayTypeName.of(toTypeName(fqn.substring(0, fqn.length() - 2).trim()));
+        }
         switch (fqn) {
             case "byte":
                 return TypeName.BYTE;

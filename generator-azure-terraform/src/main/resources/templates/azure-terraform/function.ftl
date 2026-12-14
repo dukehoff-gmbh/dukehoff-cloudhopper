@@ -19,8 +19,9 @@ public class Azure${handlerInfo.handlerClassName}Function extends AzureBaseFunct
             @HttpTrigger(name = "req", 
                          methods = {HttpMethod.POST, HttpMethod.GET}, 
                          authLevel = AuthorizationLevel.ANONYMOUS,
-                         route = "${handlerInfo.functionId}_http_function_trigger")
-            HttpRequestMessage<String> request,
+                         route = "${handlerInfo.functionId}_http_function_trigger"<#if handlerInfo.rawInput>,
+                         dataType = "binary"</#if>)
+            <#if handlerInfo.rawInput>HttpRequestMessage<java.util.Optional<byte[]>><#else>HttpRequestMessage<String></#if> request,
             final ExecutionContext context) {
         return handleRequest(request, context, "/${handlerInfo.functionId}_http_function_trigger");
     }

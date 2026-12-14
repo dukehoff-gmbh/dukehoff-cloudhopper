@@ -390,14 +390,33 @@ public class HandlerInfo {
      * @return the raw input type without generic arguments (for imports)
      */
     public String getInputTypeImport() {
-        return stripGenericArguments(inputType);
+        return importable(stripGenericArguments(inputType));
     }
 
     /**
      * @return the raw output type without generic arguments (for imports)
      */
     public String getOutputTypeImport() {
-        return stripGenericArguments(outputType);
+        return importable(stripGenericArguments(outputType));
+    }
+
+    /**
+     * Whether the function receives the request body unchanged instead of as JSON: a body of type
+     * {@code byte[]} or {@code String} ({@code eu.cloudhopper.mc.runtime.RequestBodies}).
+     *
+     * @return whether the body type is {@code byte[]} or {@code String}
+     */
+    public boolean isRawInput() {
+        return "byte[]".equals(inputType) || "java.lang.String".equals(inputType) || "String".equals(inputType);
+    }
+
+    /**
+     * A type for an import statement: the element type of an array, and for a primitive or an
+     * array of primitives {@code java.lang.Object}, which needs no import but does no harm.
+     */
+    private static String importable(String type) {
+        String element = type.replace("[]", "").trim();
+        return element.contains(".") ? element : "java.lang.Object";
     }
 
     /**

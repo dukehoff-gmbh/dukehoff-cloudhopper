@@ -20,9 +20,10 @@ public class Azure${handlerInfo.handlerClassName}ApiFunction extends AzureBaseFu
             @HttpTrigger(name = "req", 
                         methods = {HttpMethod.${httpMethod}},
                         authLevel = AuthorizationLevel.ANONYMOUS,
-                        route = "${path?remove_beginning("/")}"
+                        route = "${path?remove_beginning("/")}"<#if handlerInfo.rawInput>,
+                        dataType = "binary"</#if>
                         ) 
-            HttpRequestMessage<String> request,
+            <#if handlerInfo.rawInput>HttpRequestMessage<java.util.Optional<byte[]>><#else>HttpRequestMessage<String></#if> request,
             final ExecutionContext context) {
         return handleRequest(request, context, "${path}");
     }
