@@ -200,7 +200,7 @@ before calling your method.
 
 | Annotation | Binds to | Notes |
 |------------|----------|-------|
-| `@RequestBody` | The deserialized request body | At most one per method |
+| `@RequestBody` | The deserialized request body; as sent for `byte[]` and `String`, see [The body as it was sent](#the-body-as-it-was-sent) | At most one per method |
 | `@PathParam("id")` | A path template variable | Blank value → the parameter name is used |
 | `@QueryParam("q")` | A query string parameter | Blank value → the parameter name is used |
 | `@HeaderParam("X-Token")` | An HTTP request header | The header name is **required** and matched case-insensitively |
@@ -238,6 +238,31 @@ Every target maps bodies, return values and queue messages with Jackson, so the
 JSON is the same everywhere: `null` values are written as `null`, records by their
 components, other classes by their getters and public fields, and numbers by their
 Java type (a `double` 2 as `2.0`, an `int` 2 as `2`).
+
+### The body as it was sent
+
+A body of type `byte[]` gets the request body byte for byte, one of type `String`
+the body decoded as UTF-8. Neither is parsed as JSON, whatever the
+`Content-Type`; an empty body is `null`. This is what a webhook's signature check
+needs, since the provider signs the bytes it sent and parsing and re-serializing
+the JSON does not reproduce them. On `azure-terraform` this holds for text, JSON and
+form bodies; binary content such as `application/octet-stream` arrives decoded as
+UTF-8, because the Azure Functions Java worker binds the body either as a string or
+as bytes:
+
+```java
+@Function(name = "paymentWebhook")
+@HttpTrigger(method = "POST", path = "/webhooks/payment")
+public HttpResponse<Void> webhook(@RequestBody byte[] payload,
+                                  @HeaderParam("Signature") String signature) throws IOException {
+    if (!signatures.valid(payload, signature)) {
+        throw new HttpStatusException(400, "invalid signature");
+    }
+    Event event = mapper.readValue(payload, Event.class);   // parse after the check
+    // ...
+    return HttpResponse.noContent();
+}
+```
 
 A method may declare checked exceptions (`throws IOException`). Any exception the
 method throws fails the invocation: an HTTP call answers with a server error (see

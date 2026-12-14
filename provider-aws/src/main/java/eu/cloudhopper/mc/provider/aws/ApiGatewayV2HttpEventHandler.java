@@ -27,6 +27,8 @@ package eu.cloudhopper.mc.provider.aws;
 
 import eu.cloudhopper.mc.runtime.Headers;
 import eu.cloudhopper.mc.runtime.HttpReply;
+import eu.cloudhopper.mc.runtime.RequestBodies;
+import java.io.IOException;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2HTTPEvent;
@@ -63,11 +65,7 @@ public abstract class ApiGatewayV2HttpEventHandler<I, O> implements RequestHandl
         HttpReply reply;
         I input;
         try {
-            String body = event.getBody();
-            if (event.getIsBase64Encoded() && body != null) {
-                body = new String(Base64.getDecoder().decode(body), StandardCharsets.UTF_8);
-            }
-            input = (body != null && !body.isBlank()) ? objectMapper.readValue(body, inputClass) : null;
+            input = input(event.getBody(), event.getIsBase64Encoded(), inputClass, objectMapper);
         } catch (LinkageError e) {
             return toResponse(failure(e, awsContext));
         } catch (Exception e) {
@@ -105,6 +103,24 @@ public abstract class ApiGatewayV2HttpEventHandler<I, O> implements RequestHandl
         toResponse(HttpReply.of(body != null ? body : Map.of("primed", true), this::json));
         toResponse(HttpReply.of(new IllegalStateException("priming")));
         toResponse(HttpReply.invalidBody());
+    }
+
+    /**
+     * The function's input from the body of an API Gateway event: unchanged for a {@code byte[]}
+     * or {@code String} parameter ({@link RequestBodies}), otherwise parsed as JSON.
+     */
+    @SuppressWarnings("unchecked")
+    static <I> I input(String body, boolean base64Encoded, Class<I> type, ObjectMapper mapper) throws IOException {
+        byte[] bytes = body == null ? null
+                : base64Encoded ? Base64.getDecoder().decode(body) : body.getBytes(StandardCharsets.UTF_8);
+        if (RequestBodies.isRaw(type)) {
+            return (I) RequestBodies.raw(bytes, type);
+        }
+        if (bytes == null) {
+            return null;
+        }
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        return text.isBlank() ? null : mapper.readValue(text, type);
     }
 
     private static HttpReply failure(Throwable e, Context context) {

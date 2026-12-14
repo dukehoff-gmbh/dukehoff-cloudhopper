@@ -83,6 +83,31 @@ public class HttpClientHelper {
         return new HttpResponse(response.statusCode(), response.body(), responseHeaders);
     }
 
+    /**
+     * A POST with a body sent byte for byte, e.g. with line breaks, non-ASCII or binary content.
+     *
+     * @param uri     the URL
+     * @param body    the body
+     * @param headers the request headers, with {@code Content-Type}
+     * @return the response
+     */
+    public static HttpResponse postBytes(URI uri, byte[] body, Map<String, String> headers) throws Exception {
+        java.net.http.HttpRequest.Builder request = java.net.http.HttpRequest.newBuilder(uri)
+                .timeout(java.time.Duration.ofSeconds(30))
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(body));
+        headers.forEach(request::header);
+        java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(30)).build()
+                .send(request.build(), java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        Map<String, String> responseHeaders = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        response.headers().map().forEach((name, values) -> {
+            if (!values.isEmpty()) {
+                responseHeaders.put(name, values.get(0));
+            }
+        });
+        return new HttpResponse(response.statusCode(), response.body(), responseHeaders);
+    }
+
     private static HttpResponse request(String method, URI uri, String body, Map<String, String> headers) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
         conn.setRequestMethod(method);

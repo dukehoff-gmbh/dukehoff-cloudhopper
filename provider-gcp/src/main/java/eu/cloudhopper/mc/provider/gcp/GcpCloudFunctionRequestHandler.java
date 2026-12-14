@@ -26,6 +26,7 @@ package eu.cloudhopper.mc.provider.gcp;
  */
 import eu.cloudhopper.mc.runtime.Headers;
 import eu.cloudhopper.mc.runtime.HttpReply;
+import eu.cloudhopper.mc.runtime.RequestBodies;
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
@@ -191,7 +192,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      * error status, so that Pub/Sub delivers the message again.
      */
     private void handlePubSubEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
+        String body = new String(body(request), StandardCharsets.UTF_8);
         JsonObject envelope = JsonParser.parseString(body).getAsJsonObject();
         JsonObject message = envelope.has("message") ? envelope.getAsJsonObject("message") : new JsonObject();
 
@@ -244,7 +245,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
 
     @SuppressWarnings("unchecked")
     private void handleStorageEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
+        String body = new String(body(request), StandardCharsets.UTF_8);
         JsonObject object = JsonParser.parseString(body).getAsJsonObject();
 
         String bucket = object.has("bucket") ? object.get("bucket").getAsString() : null;
@@ -293,15 +294,27 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
     }
 
     /**
-     * Parses the incoming request body as JSON into the expected input type.
+     * The request body as the input type: unchanged for a {@code byte[]} or {@code String}
+     * parameter ({@link RequestBodies}), otherwise parsed as JSON.
      *
      * @param request the incoming HTTP request
      * @return the deserialized input
      * @throws IOException if the request body is invalid
      */
+    @SuppressWarnings("unchecked")
     private I parseInput(HttpRequest request) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
-        return parse(body, inputType);
+        byte[] body = body(request);
+        if (RequestBodies.isRaw(inputType)) {
+            return (I) RequestBodies.raw(body, inputType);
+        }
+        return parse(new String(body, StandardCharsets.UTF_8), inputType);
+    }
+
+    /** The request body as it was sent. */
+    private static byte[] body(HttpRequest request) throws IOException {
+        try (java.io.InputStream in = request.getInputStream()) {
+            return in.readAllBytes();
+        }
     }
 
     /**
