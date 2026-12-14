@@ -63,6 +63,15 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String CORS = "cors";
 
     /**
+     * An HTTP function with a {@code @Function(timeout)} above 15 seconds may take longer than
+     * 15 seconds to answer through the binding's HTTP entry point (API gateway, load balancer,
+     * ingress). The test function answers after 17 seconds: above the 15 seconds of Google API
+     * Gateway's default backend deadline, and with room for a cold start below both the
+     * 30-second integration limit of API Gateway HTTP APIs on AWS and the TCK's HTTP client.
+     */
+    String LONG_HTTP_REQUESTS = "long-http-requests";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();
