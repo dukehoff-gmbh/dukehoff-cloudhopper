@@ -67,7 +67,7 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
       CLOUDHOPPER_STATS       = var.cloudhopper_stats ? "on" : "off"
       CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window)
     }, {
-      # CloudWatch metrics while the function is in var.cloudhopper_metrics (provider-aws-metrics)
+      # CloudWatch metrics while the function is in var.cloudhopper_metrics (provider-aws)
       for name, value in {
         CLOUDHOPPER_METRICS       = "cloudwatch"
         CLOUDHOPPER_METRICS_UNTIL = lookup(var.cloudhopper_metrics, "${handlerInfo.functionId}", "")

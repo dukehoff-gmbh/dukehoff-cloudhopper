@@ -91,7 +91,7 @@ public @interface GeneratorFeature {
 
     /**
      * The runtime module the function project needs for this feature on this target, as
-     * {@code groupId:artifactId}, e.g. {@code eu.cloudhopper.mc:provider-aws-publisher} for
+     * {@code groupId:artifactId}, e.g. {@code eu.cloudhopper.mc:provider-aws} for
      * {@code @Queue}. The processor checks that the module is on the classpath when a function
      * uses the feature, and names it if not. Empty if the feature needs no module of its own.
      *

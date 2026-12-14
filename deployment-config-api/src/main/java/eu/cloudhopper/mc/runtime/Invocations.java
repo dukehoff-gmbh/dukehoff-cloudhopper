@@ -145,7 +145,7 @@ public final class Invocations {
                     String metrics = RuntimeEnvironment.get("CLOUDHOPPER_METRICS");
                     if (loaded.isEmpty() && metrics != null && !metrics.isBlank() && !metrics.trim().equalsIgnoreCase("off")) {
                         System.err.println("Cloudhopper: CLOUDHOPPER_METRICS=" + metrics.trim()
-                                + " is ignored: no metrics module (e.g. provider-aws-metrics) is on the classpath");
+                                + " is ignored: no metrics module (e.g. provider-aws) is on the classpath");
                     }
                     result = new ArrayList<>();
                     // the statistics first: they end a window before the others see the end of the invocation

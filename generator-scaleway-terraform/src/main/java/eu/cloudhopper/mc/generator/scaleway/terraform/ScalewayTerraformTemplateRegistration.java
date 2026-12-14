@@ -59,9 +59,9 @@ import eu.cloudhopper.mc.generator.generic.annotations.TemplateRegistration;
             supportedAttributes = {
                 eu.cloudhopper.mc.annotations.Queue.QueueAttribute.NAME
             },
-            // the SQS client of provider-aws-publisher; Scaleway Queues speak the SQS API
+            // the SQS client of provider-s3-sqs; Scaleway Queues speak the SQS API
             runtimeClass = "eu.cloudhopper.mc.provider.aws.publisher.SqsPublisherFactory",
-            runtimeModule = "eu.cloudhopper.mc:provider-aws-publisher"
+            runtimeModule = "eu.cloudhopper.mc:provider-s3-sqs"
         ),
         @GeneratorFeature(
             supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
@@ -70,9 +70,9 @@ import eu.cloudhopper.mc.generator.generic.annotations.TemplateRegistration;
                 eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.ACCESS,
                 eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.EXISTING
             },
-            // the S3 client of provider-aws-blobstore; Scaleway Object Storage speaks the S3 API
+            // the S3 client of provider-s3-sqs; Scaleway Object Storage speaks the S3 API
             runtimeClass = "eu.cloudhopper.mc.provider.aws.blobstore.S3BlobStoreFactory",
-            runtimeModule = "eu.cloudhopper.mc:provider-aws-blobstore"
+            runtimeModule = "eu.cloudhopper.mc:provider-s3-sqs"
         ),
         @GeneratorFeature(
             supportedAnnotation = eu.cloudhopper.mc.annotations.Table.class,

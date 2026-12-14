@@ -62,22 +62,10 @@
             <scope>test</scope>
             <type>jar</type>
         </dependency>
-        <!-- @Queue publishers -->
+        <!-- the runtime of the functions on Azure, with @Queue, @Bucket and @Table -->
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-azure-publisher</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- @Bucket BlobStores on Azure -->
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-azure-blobstore</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- @Table KeyValueStores on Azure -->
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-azure-keyvalue</artifactId>
+            <artifactId>provider-azure</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

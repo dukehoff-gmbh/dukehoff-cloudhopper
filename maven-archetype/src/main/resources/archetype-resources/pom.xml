@@ -190,37 +190,13 @@
                     <scope>provided</scope>
                 </dependency>
 #if($generator == "aws-terraform" || $generator == "gcp-terraform" || $generator == "azure-terraform")
+                <!-- the runtime of the functions, with @Queue publishers, @Bucket and @Table stores
+                     and (AWS) the CloudWatch metrics of the functions listed in the tfvar cloudhopper_metrics -->
                 <dependency>
                     <groupId>eu.cloudhopper.mc</groupId>
                     <artifactId>provider-${generator.replace("-terraform", "")}</artifactId>
                     <version>${cloudhopper.version}</version>
                 </dependency>
-                <!-- sends messages to queues from function code (@Queue Publisher) -->
-                <dependency>
-                    <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-${generator.replace("-terraform", "")}-publisher</artifactId>
-                    <version>${cloudhopper.version}</version>
-                </dependency>
-                <!-- reads and writes buckets from function code (@Bucket BlobStore) -->
-                <dependency>
-                    <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-${generator.replace("-terraform", "")}-blobstore</artifactId>
-                    <version>${cloudhopper.version}</version>
-                </dependency>
-                <!-- reads and writes tables from function code (@Table KeyValueStore) -->
-                <dependency>
-                    <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-${generator.replace("-terraform", "")}-keyvalue</artifactId>
-                    <version>${cloudhopper.version}</version>
-                </dependency>
-#if($generator == "aws-terraform")
-                <!-- CloudWatch metrics of the functions listed in the tfvar cloudhopper_metrics -->
-                <dependency>
-                    <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-aws-metrics</artifactId>
-                    <version>${cloudhopper.version}</version>
-                </dependency>
-#end
 #end
 ## knative and scaleway-terraform run the springboot-http application: same dependencies, same executable jar
 #if($generator == "springboot-http" || $generator == "knative" || $generator == "scaleway-terraform")
@@ -256,42 +232,17 @@
                     <version>${spring-boot.version}</version>
                 </dependency>
 #end
-#if($generator == "scaleway-terraform")
-                <!-- @Queue publishers send to Scaleway Queues through its SQS API -->
-                <dependency>
-                    <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-aws-publisher</artifactId>
-                    <version>${cloudhopper.version}</version>
-                    <exclusions>
-                        <!-- only Lambda functions need these -->
-                        <exclusion>
-                            <groupId>com.amazonaws</groupId>
-                            <artifactId>aws-lambda-java-core</artifactId>
-                        </exclusion>
-                        <exclusion>
-                            <groupId>com.amazonaws</groupId>
-                            <artifactId>aws-lambda-java-events</artifactId>
-                        </exclusion>
-                    </exclusions>
-                </dependency>
-#end
 #if($generator == "knative" || $generator == "scaleway-terraform")
+#if($generator == "scaleway-terraform")
+                <!-- @Queue publishers send to Scaleway Queues through its SQS API; @Bucket stores use
+                     Object Storage through the S3 API -->
+#else
                 <!-- reads and writes buckets from function code (@Bucket BlobStore) through the S3 API -->
+#end
                 <dependency>
                     <groupId>eu.cloudhopper.mc</groupId>
-                    <artifactId>provider-aws-blobstore</artifactId>
+                    <artifactId>provider-s3-sqs</artifactId>
                     <version>${cloudhopper.version}</version>
-                    <exclusions>
-                        <!-- only Lambda functions need these -->
-                        <exclusion>
-                            <groupId>com.amazonaws</groupId>
-                            <artifactId>aws-lambda-java-core</artifactId>
-                        </exclusion>
-                        <exclusion>
-                            <groupId>com.amazonaws</groupId>
-                            <artifactId>aws-lambda-java-events</artifactId>
-                        </exclusion>
-                    </exclusions>
                 </dependency>
 #end
 #if($generator == "azure-terraform")

@@ -76,19 +76,10 @@
         <module>generator-springboot</module>
         <module>generator-knative</module>
         <module>generator-scaleway-terraform</module>
+        <module>provider-s3-sqs</module>
         <module>provider-aws</module>
-        <module>provider-aws-publisher</module>
-        <module>provider-aws-metrics</module>
-        <module>provider-aws-blobstore</module>
-        <module>provider-aws-keyvalue</module>
         <module>provider-azure</module>
-        <module>provider-azure-publisher</module>
-        <module>provider-azure-blobstore</module>
-        <module>provider-azure-keyvalue</module>
         <module>provider-gcp</module>
-        <module>provider-gcp-publisher</module>
-        <module>provider-gcp-blobstore</module>
-        <module>provider-gcp-keyvalue</module>
         <module>provider-jdbc-keyvalue</module>
         <module>provider-http</module>
         <module>provider-springboot</module>

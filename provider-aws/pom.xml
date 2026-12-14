@@ -14,17 +14,6 @@
         <license.header.path>${project.parent.basedir}/src/license/header.txt</license.header.path> 
         <aws.lambda.java.core.version>1.4.1</aws.lambda.java.core.version>
     </properties>
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>software.amazon.awssdk</groupId>
-                <artifactId>bom</artifactId>
-                <version>2.31.21</version>
-                <type>pom</type>
-                <scope>runtime</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
@@ -47,6 +36,12 @@
             <artifactId>aws-lambda-java-events</artifactId>
             <version>3.16.1</version>
         </dependency>
+        <!-- S3, SQS and Signature Version 4, shared with the targets that speak these APIs -->
+        <dependency>
+            <groupId>eu.cloudhopper.mc</groupId>
+            <artifactId>provider-s3-sqs</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
             <artifactId>deployment-config-api</artifactId>
@@ -57,13 +52,6 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <version>5.12.2</version>
-            <scope>test</scope>
-        </dependency>
-        <!-- only to check SigV4Signer against the SDK's signer -->
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>auth</artifactId>
-            <version>2.31.33</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -57,6 +57,8 @@ class KnativeGeneratedChartTest {
         assertTrue(service.contains("kind: Service"), service);
         assertTrue(service.contains("--cloudhopper.schedules.in-process=false"), service);
         assertTrue(service.contains("--cloudhopper.publisher=kafka"), service);
+        // without Kafka the SQS publisher of provider-s3-sqs (there for the S3 API) must not be chosen
+        assertTrue(service.contains("- --cloudhopper.publisher=in-process"), service);
         // the labels of #173: project, target and the functions of the service
         assertTrue(service.contains("cloudhopper.eu/project: \"system-tests-generator-knative\""), service);
         assertTrue(service.contains("cloudhopper.eu/target: \"knative\""), service);

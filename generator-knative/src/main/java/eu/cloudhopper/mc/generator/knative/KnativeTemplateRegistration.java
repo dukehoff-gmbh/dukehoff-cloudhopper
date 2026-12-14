@@ -58,9 +58,9 @@ import eu.cloudhopper.mc.generator.generic.annotations.TemplateRegistration;
                 eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.ACCESS,
                 eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.EXISTING
             },
-            // the S3 client of provider-aws-blobstore, for S3 and S3-compatible storage such as MinIO
+            // the S3 client of provider-s3-sqs, for S3 and S3-compatible storage such as MinIO
             runtimeClass = "eu.cloudhopper.mc.provider.aws.blobstore.S3BlobStoreFactory",
-            runtimeModule = "eu.cloudhopper.mc:provider-aws-blobstore"
+            runtimeModule = "eu.cloudhopper.mc:provider-s3-sqs"
         ),
         @GeneratorFeature(
             supportedAnnotation = eu.cloudhopper.mc.annotations.Table.class,

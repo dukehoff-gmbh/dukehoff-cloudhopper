@@ -26,17 +26,11 @@ TARGETS=(aws azure gcp springboot knative scaleway)
 # generator and run its application, so a Spring Boot change also affects them
 target_of() {
   case "$1" in
-    # scaleway-terraform sends to its queues with the SQS client of provider-aws-publisher;
-    # knative and scaleway-terraform use buckets with the S3 client of provider-aws-blobstore
+    # the S3 and SQS clients: aws-terraform through provider-aws, knative for its buckets,
+    # scaleway-terraform for its buckets and queues
+    provider-s3-sqs/*)
+      echo "aws awsnative knative scaleway" ;;
     provider-aws/*)
-      echo "aws awsnative knative scaleway" ;;
-    provider-aws-publisher/*)
-      echo "aws awsnative scaleway" ;;
-    provider-aws-blobstore/*)
-      echo "aws awsnative knative scaleway" ;;
-    provider-aws-keyvalue/*)
-      echo "aws awsnative" ;;
-    provider-aws-metrics/*)
       echo "aws awsnative" ;;
     # knative and scaleway-terraform keep tables in PostgreSQL
     provider-jdbc-keyvalue/*)
@@ -49,9 +43,9 @@ target_of() {
     # the smoke tests run in the exit test of the archetype
     cloudhopper-smoke/*)
       echo exittest ;;
-    generator-azure-terraform/*|provider-azure/*|provider-azure-publisher/*|provider-azure-blobstore/*|provider-azure-keyvalue/*|test/system-tests/generator-azure-terraform/*|test/tck/generator-bindings/azure-terraform/*)
+    generator-azure-terraform/*|provider-azure/*|test/system-tests/generator-azure-terraform/*|test/tck/generator-bindings/azure-terraform/*)
       echo azure ;;
-    generator-gcp-terraform/*|provider-gcp/*|provider-gcp-publisher/*|provider-gcp-blobstore/*|provider-gcp-keyvalue/*|test/system-tests/generator-gcp-terraform/*|test/tck/generator-bindings/gcp-terraform/*)
+    generator-gcp-terraform/*|provider-gcp/*|test/system-tests/generator-gcp-terraform/*|test/tck/generator-bindings/gcp-terraform/*)
       echo gcp ;;
     generator-springboot/*|provider-springboot/*|test/system-tests/generator-springboot/*|test/tck/generator-bindings/springboot-http/*)
       echo "springboot springnative knative scaleway" ;;

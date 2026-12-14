@@ -45,19 +45,10 @@ Which ones a target needs is listed on its page, under *Runtime modules*.
 
 | Module | Used by | Contains |
 |---|---|---|
-| `provider-aws` | AWS | `ApiGatewayEventRouter`, the Lambda entry point that routes API Gateway, SQS, S3, schedule and direct calls; `SqsEventHandler`, `S3EventHandler`; `SigV4Signer` and `AwsCredentials` for the AWS APIs the runtime calls; `SecretsManagerClient` and the `ConfigSource` for secrets |
-| `provider-aws-publisher` | AWS, Scaleway | `@Queue` publishers for the SQS API |
-| `provider-aws-blobstore` | AWS | `@Bucket` stores for S3 and S3-compatible storage |
-| `provider-aws-keyvalue` | AWS | `@Table` stores for DynamoDB |
-| `provider-aws-metrics` | AWS | the statistics of selected functions as CloudWatch metrics |
-| `provider-azure` | Azure | `AzureBaseFunctionWrapper`, the base class of the generated function classes; `StorageAccount` for SharedKey requests to the function app's storage account; `KeyVaultClient` and the `ConfigSource` for secrets |
-| `provider-azure-publisher` | Azure | `@Queue` publishers for Storage queues |
-| `provider-azure-blobstore` | Azure | `@Bucket` stores for blob containers of the function app's storage account |
-| `provider-azure-keyvalue` | Azure | `@Table` stores for Table Storage of the function app's storage account |
-| `provider-gcp` | GCP | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s; `GcpMetadata` for the project and access tokens |
-| `provider-gcp-publisher` | GCP | `@Queue` publishers for Pub/Sub |
-| `provider-gcp-blobstore` | GCP | `@Bucket` stores for Cloud Storage |
-| `provider-gcp-keyvalue` | GCP | `@Table` stores for Firestore |
+| `provider-aws` | AWS | `ApiGatewayEventRouter`, the Lambda entry point that routes API Gateway, SQS, S3, schedule and direct calls; `SqsEventHandler`, `S3EventHandler`; `@Table` stores for DynamoDB; the statistics of selected functions as CloudWatch metrics; `SecretsManagerClient` and the `ConfigSource` for secrets. Brings `provider-s3-sqs` along |
+| `provider-s3-sqs` | AWS, Knative, Scaleway | `@Bucket` stores for the S3 API and `@Queue` publishers for the SQS API, for AWS and compatible services; `SigV4Signer` and `AwsCredentials` |
+| `provider-azure` | Azure | `AzureBaseFunctionWrapper`, the base class of the generated function classes; `@Queue` publishers for Storage queues; `@Bucket` stores for blob containers and `@Table` stores for Table Storage of the function app's storage account; `StorageAccount` for SharedKey requests; `KeyVaultClient` and the `ConfigSource` for secrets |
+| `provider-gcp` | GCP | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s; `@Queue` publishers for Pub/Sub; `@Bucket` stores for Cloud Storage; `@Table` stores for Firestore; `GcpMetadata` for the project and access tokens |
 | `provider-jdbc-keyvalue` | Knative, Scaleway | `@Table` stores for PostgreSQL through JDBC |
 | `provider-springboot` | Spring Boot, Knative, Scaleway | `SpringBootRequestHandler`, `SpringBootEventHandler`, the in-process and Kafka publishers and the Kafka delivery |
 | `provider-http` | Spring Boot, Knative, Scaleway | `LocalHandlerContext`, the `HandlerContext` of HTTP services |

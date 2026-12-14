@@ -48,7 +48,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Queue.QueueAttribute.NAME
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.azure.publisher.StorageQueuePublisherFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-azure-publisher"
+                    runtimeModule = "eu.cloudhopper.mc:provider-azure"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
@@ -57,7 +57,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.ACCESS
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.azure.blobstore.AzureBlobStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-azure-blobstore"
+                    runtimeModule = "eu.cloudhopper.mc:provider-azure"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Table.class,
@@ -66,7 +66,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Table.TableAttribute.ACCESS
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.azure.keyvalue.AzureTableKeyValueStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-azure-keyvalue"
+                    runtimeModule = "eu.cloudhopper.mc:provider-azure"
             ),
             @GeneratorFeature(
                     supportedAnnotation = Function.class,

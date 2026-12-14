@@ -49,7 +49,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Queue.QueueAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.gcp.publisher.PubSubPublisherFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-gcp-publisher"
+                    runtimeModule = "eu.cloudhopper.mc:provider-gcp"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
@@ -59,7 +59,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.gcp.blobstore.GcsBlobStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-gcp-blobstore"
+                    runtimeModule = "eu.cloudhopper.mc:provider-gcp"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Table.class,
@@ -69,7 +69,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Table.TableAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.gcp.keyvalue.FirestoreKeyValueStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-gcp-keyvalue"
+                    runtimeModule = "eu.cloudhopper.mc:provider-gcp"
             ),
             @GeneratorFeature(
                     supportedAnnotation = Function.class,

@@ -34,7 +34,7 @@ Function logs go to Cloud Logging. The project's `_Default` log bucket keeps the
 ## Sending messages
 
 A function with a [`@Queue`](../guides/writing-functions.md#sending-messages)
-parameter needs the dependency `eu.cloudhopper.mc:provider-gcp-publisher`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-gcp`; the
 archetype adds it. It publishes to the queue's Pub/Sub topic through the Pub/Sub REST
 API, with a token of the function's service account from the metadata server, without
 the Google client libraries. The generated Terraform passes the topic
@@ -53,7 +53,7 @@ topics it sends to (`publishers.tf`).
 ## Buckets
 
 A function with a [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets)
-parameter needs the dependency `eu.cloudhopper.mc:provider-gcp-blobstore`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-gcp`; the
 archetype adds it. It calls the Cloud Storage JSON API with a token of the
 function's service account from the metadata server, without the Google client
 libraries. The generated Terraform (`buckets.tf`)
@@ -73,7 +73,7 @@ As for sending messages, give such a function at least 256 MB.
 ## Tables
 
 A function with a [`@Table`](../guides/writing-functions.md#reading-and-writing-tables)
-parameter needs the dependency `eu.cloudhopper.mc:provider-gcp-keyvalue`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-gcp`; the
 archetype adds it. Each table is a Firestore database in Native mode. The runtime
 calls the Firestore REST API with a token of the function's service account,
 without the Google client libraries; an item is the document
@@ -169,7 +169,4 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-gcp-terraform` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-gcp` | compile | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s (HTTP calls, Pub/Sub and Cloud Storage events), and `GcpMetadata` for the project and access tokens from the metadata server |
-| `eu.cloudhopper.mc:provider-gcp-publisher` | compile | `@Queue` publishers for Pub/Sub, without the Google client libraries |
-| `eu.cloudhopper.mc:provider-gcp-blobstore` | compile | `@Bucket` stores for Cloud Storage, without the Google client libraries |
-| `eu.cloudhopper.mc:provider-gcp-keyvalue` | compile | `@Table` stores for Firestore, without the Google client libraries |
+| `eu.cloudhopper.mc:provider-gcp` | compile | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s (HTTP calls, Pub/Sub and Cloud Storage events), `GcpMetadata` for the project and access tokens from the metadata server, `@Queue` publishers for Pub/Sub, `@Bucket` stores for Cloud Storage and `@Table` stores for Firestore; all without the Google client libraries |

@@ -31,6 +31,7 @@ import eu.cloudhopper.mc.runtime.spi.PublisherFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -40,26 +41,43 @@ import org.springframework.core.env.Environment;
 /**
  * Makes {@code @Queue} publishers work in the Spring Boot runtime. With Kafka
  * ({@code cloudhopper.events.broker=kafka}, or {@code cloudhopper.publisher=kafka} to only send)
- * they send to the topic of the queue. Otherwise a {@link PublisherFactory} of another runtime
- * module found through {@link ServiceLoader} is used, e.g. the SQS client of
- * {@code provider-aws-publisher}; without one they deliver to the consuming functions of the
- * same service.
+ * they send to the topic of the queue. With {@code cloudhopper.publisher=in-process} they deliver
+ * to the consuming functions of the same service, whatever is on the classpath. Otherwise a
+ * {@link PublisherFactory} of another runtime module found through {@link ServiceLoader} is used,
+ * e.g. the SQS client of {@code provider-s3-sqs}; without one they deliver in-process as well.
  */
 @AutoConfiguration(afterName = {
         "eu.cloudhopper.mc.provider.springboot.kafka.KafkaEventDeliveryAutoConfiguration",
         "eu.cloudhopper.mc.provider.springboot.kafka.KafkaPublisherAutoConfiguration"})
 public class PublisherAutoConfiguration {
 
+    /** The property that chooses how publishers send: {@code kafka}, {@code in-process} or unset. */
+    static final String PUBLISHER = "cloudhopper.publisher";
+
+    /** {@value}: deliver to the consuming functions of the same service. */
+    static final String IN_PROCESS = "in-process";
+
     @Bean
     @ConditionalOnMissingBean(PublisherFactory.class)
     PublisherFactory cloudhopperDefaultPublisherFactory(List<EventEndpoint> endpoints, Environment environment) {
-        PublisherFactory discovered = discovered();
-        if (discovered != null) {
-            return discovered;
+        PublisherFactory chosen = choose(environment.getProperty(PUBLISHER), PublisherAutoConfiguration::discovered);
+        if (chosen != null) {
+            return chosen;
         }
         return new InProcessPublisherFactory(endpoints,
                 environment.getProperty("cloudhopper.events.in-process.max-attempts", Integer.class, 3),
                 environment.getProperty("cloudhopper.events.in-process.backoff", Duration.class, Duration.ofSeconds(1)));
+    }
+
+    /**
+     * @param publisher  the value of {@code cloudhopper.publisher}, or {@code null}
+     * @param discovered the factory of another runtime module, or {@code null}
+     * @return the factory of another runtime module to use, or {@code null} to deliver in-process
+     */
+    static PublisherFactory choose(String publisher, Supplier<PublisherFactory> discovered) {
+        // in-process: the deployment chose it, e.g. knative without Kafka, where provider-s3-sqs is on
+        // the classpath for the S3 API only and its SQS publisher must not be used
+        return IN_PROCESS.equals(publisher == null ? null : publisher.trim()) ? null : discovered.get();
     }
 
     /** The factory of another runtime module on the classpath, or {@code null}. */
