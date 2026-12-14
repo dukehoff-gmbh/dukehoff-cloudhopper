@@ -10,6 +10,73 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## 1.14
+
+**Before upgrading**, check these changes to existing deployments:
+
+- Azure, **breaking**: the function apps are named
+  `<cloudhopper_name_prefix><project_name>-<environment>[-<identity>]` instead of
+  `my-shared-function-app[-<identity>]`, since app names are global and two
+  deployments collided. The next apply creates new function apps with new
+  hostnames; update clients and DNS that use the old ones
+- AWS: the HTTP API no longer sends `Access-Control-Allow-Origin: *`. Without
+  `cloudhopper_cors` there are no CORS headers; set it to allow browser pages on
+  other origins (see [CORS](platforms/generator-overview.md#cors))
+- Azure: the functions reach their storage with the managed identity of their
+  function app, so the deployer needs the right to assign roles (e.g. Role Based
+  Access Control Administrator, limited to the storage data roles); new or changed
+  role assignments can take a few minutes to apply. Poison queues that the
+  Functions host already created must be imported with `terraform import` before
+  the next apply. The Functions host moves to a new storage account; the data
+  stays where it is (see [Storage and permissions](platforms/azure.md#storage-and-permissions))
+- AWS: the first apply creates a new deployment of the HTTP API (without
+  downtime) and uploads the artifact one last time (see the fixes below)
+
+New:
+
+- `cloudhopper_cors` (Helm: `cors`) sets a CORS policy on all HTTP targets; see
+  [CORS](platforms/generator-overview.md#cors)
+- `cloudhopper_name_prefix` on Azure, GCP and Scaleway, as on AWS, so several
+  environments can share one account, subscription or project; see the guide
+  [Multiple environments](guides/multiple-environments.md)
+- AWS: `@Function(minInstances)` is applied as provisioned concurrency on a
+  published version (alias `live`); together with SnapStart it is a build error;
+  see [Minimum instances](platforms/aws.md#minimum-instances)
+- Azure: one managed identity per function app, with roles on exactly the
+  containers, tables and queues its functions use
+- Smoke tests: the build generates a typed client with one method per function,
+  the new module `cloudhopper-smoke` runs JUnit tests with
+  `@CloudhopperSmokeTest` against a deployment, and `cloudhopper:smoke-report`
+  lists every function as passed, failed or not tested; the archetype has the
+  profile `smoke`; see [Smoke tests](guides/smoke-tests.md)
+- Exit test template: the archetype option `exitTest=true` adds a GitHub workflow
+  that deploys the project to Knative on kind and runs its smoke tests; see
+  [Exit test in CI](guides/exit-test.md)
+- `cloudhopper:manifest-upload` sends the application manifest to a URL, with a
+  token from `settings.xml` or the environment; see
+  [Upload the manifest](platforms/generator-overview.md#upload-the-manifest)
+- AWS: the new module `provider-aws-metrics` sends the statistics of the
+  functions listed in `cloudhopper_metrics` to CloudWatch, optionally until a
+  given time; see [CloudWatch metrics (AWS)](platforms/generator-overview.md#cloudwatch-metrics-aws)
+- The statistics line has the new field `idle`: the CPU time between
+  invocations, which `cpu` no longer includes
+
+Fixed:
+
+- Archetype: in projects generated with the profile `deploy-with-terraform`
+  (1.13.0), Terraform ran in a directory of the machine that built the archetype
+  and with its `PATH`. Projects generated with 1.13.0 can replace the
+  `<workingDirectory>` of the executions `terraform-init` and `terraform-command`
+  with `${project.build.directory}/deployment/${generator.id}` and their `<PATH>`
+  with `${path.extras}:${env.PATH}`
+- AWS: setting, changing or removing `cloudhopper_cors` takes effect with the
+  next apply; before, the stage kept serving the previous deployment
+- AWS: the artifact no longer shows a change in every plan and is no longer
+  uploaded on every apply when S3 stored it in parts
+- When only some classes of a module were compiled (an IDE's compile-on-save,
+  non-incremental builds), the manifest, the shared Terraform and the smoke client
+  contained only their functions
+
 ## 1.13
 
 - Every target writes `cloudhopper-manifest.json` next to the generated
