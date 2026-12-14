@@ -119,7 +119,16 @@ class KafkaPublisherOnlyTest {
         // the listeners exist in every build (native images evaluate conditions at build time) and consume nothing
         assertEquals(0, context.getBean(KafkaEventListeners.class).consumers(), "no Kafka listeners");
 
-        Publishers.queue("players", false).send(new Player("Ada"));
+        // as in a request thread of a native image: the context class loader (Tomcat's) knows no Kafka classes
+        Thread thread = Thread.currentThread();
+        ClassLoader original = thread.getContextClassLoader();
+        thread.setContextClassLoader(new ClassLoader(null) {
+        });
+        try {
+            Publishers.queue("players", false).send(new Player("Ada"));
+        } finally {
+            thread.setContextClassLoader(original);
+        }
 
         Map<String, Object> config = KafkaTestUtils.consumerProps("kafka-publisher-only-test", "false", broker);
         try (Consumer<String, String> consumer = new DefaultKafkaConsumerFactory<>(config,

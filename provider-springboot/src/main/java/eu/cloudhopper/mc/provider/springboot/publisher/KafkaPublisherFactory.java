@@ -35,6 +35,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
+import org.apache.kafka.clients.producer.Producer;
 import org.springframework.kafka.core.KafkaOperations;
 
 /**
@@ -59,16 +61,36 @@ public class KafkaPublisherFactory implements PublisherFactory {
         return new Publisher<>() {
             @Override
             public void send(T message) {
-                await(name, List.of(kafka.send(name, MessageBodies.of(message, name))));
+                await(name, withKafkaClassLoader(() -> List.of(kafka.send(name, MessageBodies.of(message, name)))));
             }
 
             @Override
             public void sendAll(Collection<? extends T> messages) {
-                List<CompletableFuture<?>> sent = new ArrayList<>();
-                messages.forEach(message -> sent.add(kafka.send(name, MessageBodies.of(message, name))));
+                List<CompletableFuture<?>> sent = withKafkaClassLoader(() -> {
+                    List<CompletableFuture<?>> futures = new ArrayList<>();
+                    messages.forEach(message -> futures.add(kafka.send(name, MessageBodies.of(message, name))));
+                    return futures;
+                });
                 await(name, sent);
             }
         };
+    }
+
+    /**
+     * Runs a send with the class loader of the Kafka client as context class loader. The first
+     * send creates the producer, and Kafka loads its configured classes (e.g. the metrics
+     * reporter) through the context class loader: in a request thread that is the web server's,
+     * which in a native image does not find them.
+     */
+    private static <R> R withKafkaClassLoader(Supplier<R> send) {
+        Thread thread = Thread.currentThread();
+        ClassLoader original = thread.getContextClassLoader();
+        thread.setContextClassLoader(Producer.class.getClassLoader());
+        try {
+            return send.get();
+        } finally {
+            thread.setContextClassLoader(original);
+        }
     }
 
     private static void await(String topic, List<? extends CompletableFuture<?>> sent) {
