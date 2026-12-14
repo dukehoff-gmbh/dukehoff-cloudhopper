@@ -69,6 +69,13 @@
             <scope>test</scope>
             <type>jar</type>
         </dependency>
+        <!-- tests of the generated Terraform files -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>5.12.2</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <sourceDirectory>../test-functions/src/main/java</sourceDirectory> <!-- HERE -->
