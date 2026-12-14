@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.ServiceLoader;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -55,30 +56,71 @@ public class PublisherAutoConfiguration {
     /** The property that chooses how publishers send: {@code kafka}, {@code in-process} or unset. */
     static final String PUBLISHER = "cloudhopper.publisher";
 
+    /** With {@code kafka}, the functions consume their topics and publishers send to Kafka. */
+    static final String BROKER = "cloudhopper.events.broker";
+
+    static final String IN_PROCESS = "in-process";
+
+    private static final java.util.logging.Logger LOG =
+            java.util.logging.Logger.getLogger(PublisherAutoConfiguration.class.getName());
+
     @Bean
     @ConditionalOnMissingBean(PublisherFactory.class)
-    PublisherFactory cloudhopperDefaultPublisherFactory(List<EventEndpoint> endpoints, Environment environment) {
-        PublisherFactory chosen = choose(environment.getProperty(PUBLISHER), PublisherAutoConfiguration::discovered);
+    PublisherFactory cloudhopperDefaultPublisherFactory(List<EventEndpoint> endpoints,
+            ObjectProvider<NamedPublisherFactory> named, Environment environment) {
+        // the properties are read here, at runtime, not in conditions: a native image evaluates
+        // conditions at build time, without the deployment's properties
+        PublisherFactory chosen = choose(publisher(environment), named.orderedStream().toList(),
+                PublisherAutoConfiguration::discovered);
         if (chosen != null) {
+            LOG.info("@Queue publishers: " + chosen.getClass().getSimpleName());
             return chosen;
         }
+        LOG.info("@Queue publishers: in-process");
         return new InProcessPublisherFactory(endpoints,
                 environment.getProperty("cloudhopper.events.in-process.max-attempts", Integer.class, 3),
                 environment.getProperty("cloudhopper.events.in-process.backoff", Duration.class, Duration.ofSeconds(1)));
     }
 
     /**
-     * A discovered factory is used only when the deployment chose no publisher: knative sets
-     * {@code in-process} or {@code kafka}, and has {@code provider-s3-sqs} on the classpath for the S3
-     * API only. {@code kafka} gets here when the Kafka publisher was not configured, e.g. in a native
-     * image, whose conditions were evaluated at build time.
-     *
-     * @param publisher  the value of {@code cloudhopper.publisher}, or {@code null}
-     * @param discovered the factory of another runtime module, or {@code null}
-     * @return the factory of another runtime module to use, or {@code null} to deliver in-process
+     * The chosen publisher: {@code kafka} when the functions consume Kafka
+     * ({@code cloudhopper.events.broker=kafka}), otherwise {@code cloudhopper.publisher}.
      */
-    static PublisherFactory choose(String publisher, Supplier<PublisherFactory> discovered) {
-        return publisher == null || publisher.isBlank() ? discovered.get() : null;
+    static String publisher(Environment environment) {
+        if ("kafka".equals(environment.getProperty(BROKER))) {
+            return "kafka";
+        }
+        return environment.getProperty(PUBLISHER);
+    }
+
+    /**
+     * Without a chosen publisher, the factory of another runtime module found on the classpath,
+     * e.g. SQS on Scaleway. A chosen one is a {@link NamedPublisherFactory} of that name, or
+     * in-process: knative chooses {@code in-process} or {@code kafka}, and has
+     * {@code provider-s3-sqs} on the classpath for the S3 API only.
+     *
+     * @param publisher  {@code kafka}, {@code in-process}, or {@code null} for none chosen
+     * @param named      the factories offered under a name
+     * @param discovered the factory of another runtime module, or {@code null}
+     * @return the factory to use, or {@code null} to deliver in-process
+     */
+    static PublisherFactory choose(String publisher, List<NamedPublisherFactory> named,
+            Supplier<PublisherFactory> discovered) {
+        if (publisher == null || publisher.isBlank()) {
+            return discovered.get();
+        }
+        String name = publisher.trim();
+        if (IN_PROCESS.equals(name)) {
+            return null;
+        }
+        for (NamedPublisherFactory candidate : named) {
+            if (candidate.name().equals(name)) {
+                return candidate.factory().get();
+            }
+        }
+        LOG.warning(PUBLISHER + "=" + name + " is not available (for kafka: spring-kafka on the classpath); "
+                + "publishers deliver in-process");
+        return null;
     }
 
     /** The factory of another runtime module on the classpath, or {@code null}. */

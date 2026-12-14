@@ -116,7 +116,8 @@ class KafkaPublisherOnlyTest {
     @Test
     void sendsToTheTopicWithoutConsumingIt() throws Exception {
         assertInstanceOf(KafkaPublisherFactory.class, context.getBean(PublisherFactory.class));
-        assertTrue(context.getBeansOfType(KafkaEventListeners.class).isEmpty(), "no Kafka listeners");
+        // the listeners exist in every build (native images evaluate conditions at build time) and consume nothing
+        assertEquals(0, context.getBean(KafkaEventListeners.class).consumers(), "no Kafka listeners");
 
         Publishers.queue("players", false).send(new Player("Ada"));
 

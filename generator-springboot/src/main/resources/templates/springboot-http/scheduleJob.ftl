@@ -7,7 +7,7 @@ import ${handlerInfo.inputTypeImport};
 import ${handlerInfo.outputTypeImport};
 
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -28,16 +28,24 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-@ConditionalOnProperty(name = "cloudhopper.schedules.in-process", havingValue = "true", matchIfMissing = true)
 public class ${handlerInfo.handlerClassName}ScheduledJob extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
-    public ${handlerInfo.handlerClassName}ScheduledJob() {
+    private final boolean enabled;
+
+    // read at runtime, not with a condition: a native image evaluates conditions at build time
+    public ${handlerInfo.handlerClassName}ScheduledJob(@Value("${r"${cloudhopper.schedules.in-process:true}"}") boolean enabled) {
         super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
-        LoggerFactory.getLogger(getClass()).info("Cloudhopper schedule ${handlerInfo.functionId}: cron ${springCron} in time zone ${scheduleTimezone}");
+        this.enabled = enabled;
+        if (enabled) {
+            LoggerFactory.getLogger(getClass()).info("Cloudhopper schedule ${handlerInfo.functionId}: cron ${springCron} in time zone ${scheduleTimezone}");
+        }
     }
 
     @Scheduled(cron = "${springCron}", zone = "${scheduleTimezone}")
     public void run() {
+        if (!enabled) {
+            return; // cloudhopper.schedules.in-process=false: an external scheduler calls the function
+        }
         if (!eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
             return; // another unit runs this function's schedule
         }
