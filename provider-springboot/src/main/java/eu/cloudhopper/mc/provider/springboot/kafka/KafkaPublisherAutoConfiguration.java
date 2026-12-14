@@ -32,6 +32,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.kafka.core.KafkaOperations;
 
 /**
@@ -47,6 +48,7 @@ import org.springframework.kafka.core.KafkaOperations;
         "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
         "eu.cloudhopper.mc.provider.springboot.kafka.KafkaEventDeliveryAutoConfiguration"})
 @ConditionalOnClass(name = "org.springframework.kafka.core.KafkaOperations")
+@ImportRuntimeHints(KafkaRuntimeHints.class)
 public class KafkaPublisherAutoConfiguration {
 
     /** Chosen at runtime by {@code PublisherAutoConfiguration}, also in a native image. */
