@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Spring Boot | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/platforms/springboot"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Spring Boot | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="The profile springboot-http turns the functions into one Spring Boot application"><meta data-rh="true" property="og:description" content="The profile springboot-http turns the functions into one Spring Boot application"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/platforms/springboot"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/platforms/springboot" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/platforms/springboot" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Spring Boot","item":"https://cloudhopper.eu/docs/platforms/springboot"}]}</script><link rel="stylesheet" href="/assets/css/styles.c0ca609f.css">
-<script src="/assets/js/runtime~main.0e383660.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.91863843.js" defer="defer"></script>
 <script src="/assets/js/main.1524adc8.js" defer="defer"></script>
 </head>
 <body>
@@ -39,7 +39,8 @@ sends to the topic of the queue instead and waits for Kafka&#x27;s acknowledgeme
 <code>cloudhopper.publisher=kafka</code> sends to Kafka without consuming the topics in the
 application, for platforms that deliver them to <code>POST /events/&lt;function name&gt;</code>
 themselves. A <code>PublisherFactory</code> of another runtime module on the classpath, such
-as <code>provider-aws-publisher</code>, takes precedence over in-process delivery.</p>
+as the SQS publisher of <code>provider-s3-sqs</code>, takes precedence over in-process delivery;
+<code>cloudhopper.publisher=in-process</code> keeps in-process delivery anyway.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="buckets">Buckets<a href="#buckets" class="hash-link" aria-label="Direct link to Buckets" title="Direct link to Buckets" translate="no">​</a></h2>
 <p>A <a class="" href="/docs/guides/writing-functions#reading-and-writing-buckets"><code>@Bucket</code></a> store
 keeps each bucket in a directory below <code>cloudhopper.blobstore.dir</code> (default
@@ -47,8 +48,10 @@ keeps each bucket in a directory below <code>cloudhopper.blobstore.dir</code> (d
 <code>cloudhopper.bucket.&lt;name&gt;.name</code> if that is set. This suits local runs and tests;
 the declared <code>access</code> is checked as on the clouds.</p>
 <p>For S3 or S3-compatible storage (for example MinIO), add
-<code>eu.cloudhopper.mc:provider-aws-blobstore</code>; its store takes precedence over the
-directories. It signs with <code>cloudhopper.blobstore.s3.access-key-id</code> and
+<code>eu.cloudhopper.mc:provider-s3-sqs</code>; its store takes precedence over the
+directories. The module also contains an SQS publisher, which then takes over
+<code>@Queue</code> publishers: set <code>cloudhopper.publisher=in-process</code> to keep delivering them
+in-process. It signs with <code>cloudhopper.blobstore.s3.access-key-id</code> and
 <code>cloudhopper.blobstore.s3.secret-access-key</code>, or else with <code>AWS_ACCESS_KEY_ID</code> and
 <code>AWS_SECRET_ACCESS_KEY</code> (and <code>AWS_SESSION_TOKEN</code>), in the region <code>cloudhopper.blobstore.s3.region</code> or
 <code>AWS_REGION</code>; <code>cloudhopper.blobstore.s3.endpoint</code> sets the endpoint of an
