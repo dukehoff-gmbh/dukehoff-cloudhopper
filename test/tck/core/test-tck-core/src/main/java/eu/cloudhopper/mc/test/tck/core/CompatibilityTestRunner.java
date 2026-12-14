@@ -71,6 +71,7 @@ public class CompatibilityTestRunner {
                 new HttpAuthenticationCompatibilityTest(),
                 new HttpGenericBodyCompatibilityTest(),
                 new HttpRawBodyCompatibilityTest(),
+                new HttpBinaryBodyCompatibilityTest(),
                 new HttpApiDescriptionCompatibilityTest(),
                 new ScheduleTimezoneCompatibilityTest(),
                 new EventQueueCompatibilityTest(),

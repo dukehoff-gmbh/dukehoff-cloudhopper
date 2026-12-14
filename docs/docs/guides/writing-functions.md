@@ -245,7 +245,10 @@ A body of type `byte[]` gets the request body byte for byte, one of type `String
 the body decoded as UTF-8. Neither is parsed as JSON, whatever the
 `Content-Type`; an empty body is `null`. This is what a webhook's signature check
 needs, since the provider signs the bytes it sent and parsing and re-serializing
-the JSON does not reproduce them:
+the JSON does not reproduce them. On `azure-terraform` this holds for text, JSON and
+form bodies; binary content such as `application/octet-stream` arrives decoded as
+UTF-8, because the Azure Functions Java worker binds the body either as a string or
+as bytes:
 
 ```java
 @Function(name = "paymentWebhook")

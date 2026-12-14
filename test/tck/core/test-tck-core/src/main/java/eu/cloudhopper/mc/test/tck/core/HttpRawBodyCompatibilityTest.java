@@ -43,8 +43,9 @@ import org.junit.Assert;
 
 /**
  * A {@code byte[]} body arrives byte for byte, a {@code String} body as sent decoded as UTF-8;
- * neither is parsed as JSON. Bodies with line breaks, non-ASCII characters, JSON with unusual
- * whitespace and binary content, as a webhook's signature check needs them.
+ * neither is parsed as JSON. Bodies with line breaks, non-ASCII characters and JSON with unusual
+ * whitespace, as a webhook's signature check needs them. Binary content:
+ * {@link HttpBinaryBodyCompatibilityTest}.
  */
 public class HttpRawBodyCompatibilityTest implements FeatureAwareTest {
 
@@ -66,17 +67,6 @@ public class HttpRawBodyCompatibilityTest implements FeatureAwareTest {
         Assert.assertEquals("JSON body not received byte for byte", sha256(json), result.get("sha256").asText());
         Assert.assertEquals(json.length, result.get("length").asInt());
         Assert.assertEquals("t=1,v1=abc", result.get("signature").asText());
-
-        byte[] binary = new byte[256];
-        for (int i = 0; i < binary.length; i++) {
-            binary[i] = (byte) i;
-        }
-        response = HttpClientHelper.postBytes(bytesUrl, binary, Map.of("Content-Type", "application/octet-stream"));
-        System.out.println("📩 Response to a binary body: " + response.getStatusCode() + " " + response.getBody());
-        Assert.assertEquals(200, response.getStatusCode());
-        result = mapper.readTree(response.getBody());
-        Assert.assertEquals("binary body not received byte for byte", sha256(binary), result.get("sha256").asText());
-        Assert.assertEquals(binary.length, result.get("length").asInt());
 
         URI textUrl = new URI(context.getHttpUrl("echoText"));
         String text = "Grüße\r\nZeile 2 €\n";

@@ -331,9 +331,10 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
     }
 
     /**
-     * The bytes of a request body: functions with a {@code byte[]} or {@code String} body get it
-     * from the binding as {@code Optional<byte[]>} ({@code dataType = "binary"}), the others as a
-     * string.
+     * The bytes of a request body. The HTTP binding passes it as a string: the Functions host
+     * sends text and JSON bodies unchanged, but decodes other content (e.g.
+     * {@code application/octet-stream}) as UTF-8, and the Java worker cannot bind one parameter to
+     * both. So {@code byte[]} bodies are exact for text, JSON and form data only.
      */
     static byte[] bodyBytes(Object body) {
         if (body instanceof java.util.Optional<?> optional) {

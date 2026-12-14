@@ -401,16 +401,6 @@ public class HandlerInfo {
     }
 
     /**
-     * Whether the function receives the request body unchanged instead of as JSON: a body of type
-     * {@code byte[]} or {@code String} ({@code eu.cloudhopper.mc.runtime.RequestBodies}).
-     *
-     * @return whether the body type is {@code byte[]} or {@code String}
-     */
-    public boolean isRawInput() {
-        return "byte[]".equals(inputType) || "java.lang.String".equals(inputType) || "String".equals(inputType);
-    }
-
-    /**
      * A type for an import statement: the element type of an array, and for a primitive or an
      * array of primitives {@code java.lang.Object}, which needs no import but does no harm.
      */
