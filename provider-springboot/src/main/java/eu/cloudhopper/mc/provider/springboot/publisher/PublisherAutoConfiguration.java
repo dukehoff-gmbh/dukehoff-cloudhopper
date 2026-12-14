@@ -41,10 +41,11 @@ import org.springframework.core.env.Environment;
 /**
  * Makes {@code @Queue} publishers work in the Spring Boot runtime. With Kafka
  * ({@code cloudhopper.events.broker=kafka}, or {@code cloudhopper.publisher=kafka} to only send)
- * they send to the topic of the queue. With {@code cloudhopper.publisher=in-process} they deliver
- * to the consuming functions of the same service, whatever is on the classpath. Otherwise a
+ * they send to the topic of the queue. Without {@code cloudhopper.publisher}, a
  * {@link PublisherFactory} of another runtime module found through {@link ServiceLoader} is used,
- * e.g. the SQS client of {@code provider-s3-sqs}; without one they deliver in-process as well.
+ * e.g. the SQS client of {@code provider-s3-sqs}. Otherwise, and without such a factory, they
+ * deliver to the consuming functions of the same service; {@code cloudhopper.publisher=in-process}
+ * chooses that explicitly.
  */
 @AutoConfiguration(afterName = {
         "eu.cloudhopper.mc.provider.springboot.kafka.KafkaEventDeliveryAutoConfiguration",
@@ -53,9 +54,6 @@ public class PublisherAutoConfiguration {
 
     /** The property that chooses how publishers send: {@code kafka}, {@code in-process} or unset. */
     static final String PUBLISHER = "cloudhopper.publisher";
-
-    /** {@value}: deliver to the consuming functions of the same service. */
-    static final String IN_PROCESS = "in-process";
 
     @Bean
     @ConditionalOnMissingBean(PublisherFactory.class)
@@ -70,14 +68,17 @@ public class PublisherAutoConfiguration {
     }
 
     /**
+     * A discovered factory is used only when the deployment chose no publisher: knative sets
+     * {@code in-process} or {@code kafka}, and has {@code provider-s3-sqs} on the classpath for the S3
+     * API only. {@code kafka} gets here when the Kafka publisher was not configured, e.g. in a native
+     * image, whose conditions were evaluated at build time.
+     *
      * @param publisher  the value of {@code cloudhopper.publisher}, or {@code null}
      * @param discovered the factory of another runtime module, or {@code null}
      * @return the factory of another runtime module to use, or {@code null} to deliver in-process
      */
     static PublisherFactory choose(String publisher, Supplier<PublisherFactory> discovered) {
-        // in-process: the deployment chose it, e.g. knative without Kafka, where provider-s3-sqs is on
-        // the classpath for the S3 API only and its SQS publisher must not be used
-        return IN_PROCESS.equals(publisher == null ? null : publisher.trim()) ? null : discovered.get();
+        return publisher == null || publisher.isBlank() ? discovered.get() : null;
     }
 
     /** The factory of another runtime module on the classpath, or {@code null}. */

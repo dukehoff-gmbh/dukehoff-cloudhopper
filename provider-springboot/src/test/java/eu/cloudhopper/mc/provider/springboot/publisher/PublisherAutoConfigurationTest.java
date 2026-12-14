@@ -54,6 +54,17 @@ class PublisherAutoConfigurationTest {
     }
 
     @Test
+    void ignoresTheDiscoveredFactoryWhenKafkaWasChosen() {
+        // a native image evaluated the Kafka condition at build time, so this bean is created anyway
+        assertNull(PublisherAutoConfiguration.choose("kafka", () -> sqs));
+    }
+
+    @Test
+    void usesTheDiscoveredFactoryForABlankChoice() {
+        assertSame(sqs, PublisherAutoConfiguration.choose(" ", () -> sqs));
+    }
+
+    @Test
     void deliversInProcessWithoutADiscoveredFactory() {
         assertNull(PublisherAutoConfiguration.choose(null, () -> null));
     }
