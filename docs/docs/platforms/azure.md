@@ -74,7 +74,7 @@ keeps telemetry and logs. Application Insights accepts 30, 60, 90, 120, 180, 270
 ## Sending messages
 
 A function with a [`@Queue`](../guides/writing-functions.md#sending-messages)
-parameter needs the dependency `eu.cloudhopper.mc:provider-azure-publisher`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-azure`; the
 archetype adds it. It sends to the Storage queue of that name in the function app's
 storage account, with a token of the app's managed identity, without the Azure SDK. A message can be at most 64 KiB after Base64
 encoding, and the Queue service has no batches, so `sendAll` sends one request per
@@ -83,7 +83,7 @@ message. Queues of other storage accounts (`existing = true`) are not supported 
 ## Buckets
 
 A function with a [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets)
-parameter needs the dependency `eu.cloudhopper.mc:provider-azure-blobstore`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-azure`; the
 archetype adds it. A bucket is the blob container of that name in the
 functions' storage account, which the generated Terraform creates (`buckets.tf`) unless
 a storage trigger of the project already does. The runtime calls the Blob service
@@ -96,7 +96,7 @@ supported yet.
 ## Tables
 
 A function with a [`@Table`](../guides/writing-functions.md#reading-and-writing-tables)
-parameter needs the dependency `eu.cloudhopper.mc:provider-azure-keyvalue`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-azure`; the
 archetype adds it. A table is the table of that name in Table Storage of the
 functions' storage account, which the generated Terraform creates
 (`tables.tf`). The runtime calls the Table service REST API with a token of the
@@ -166,8 +166,5 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-azure-terraform` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-azure` | compile | `AzureBaseFunctionWrapper`, the base class of the generated function classes (HTTP, timer and queue triggers), `StorageAccount`, which authorizes Storage requests with the managed identity (or an account key when testing locally), and the `ConfigSource` that reads secrets from Key Vault |
-| `eu.cloudhopper.mc:provider-azure-publisher` | compile | `@Queue` publishers for Storage queues, without the Azure SDK |
-| `eu.cloudhopper.mc:provider-azure-blobstore` | compile | `@Bucket` stores for blob containers, without the Azure SDK |
-| `eu.cloudhopper.mc:provider-azure-keyvalue` | compile | `@Table` stores for Table Storage, without the Azure SDK |
+| `eu.cloudhopper.mc:provider-azure` | compile | `AzureBaseFunctionWrapper`, the base class of the generated function classes (HTTP, timer and queue triggers), `StorageAccount`, which authorizes Storage requests with the managed identity (or an account key when testing locally), the `ConfigSource` that reads secrets from Key Vault, `@Queue` publishers for Storage queues, `@Bucket` stores for blob containers and `@Table` stores for Table Storage; all without the Azure SDK |
 | `com.microsoft.azure.functions:azure-functions-java-library` | compile | The trigger annotations of the generated classes |

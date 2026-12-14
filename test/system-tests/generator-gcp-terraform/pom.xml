@@ -44,22 +44,10 @@
             <artifactId>test-domain</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- @Queue publishers -->
+        <!-- the runtime of the functions on GCP, with @Queue, @Bucket and @Table -->
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-gcp-publisher</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- @Bucket BlobStores on GCP -->
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-gcp-blobstore</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- @Table KeyValueStores on GCP -->
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-gcp-keyvalue</artifactId>
+            <artifactId>provider-gcp</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

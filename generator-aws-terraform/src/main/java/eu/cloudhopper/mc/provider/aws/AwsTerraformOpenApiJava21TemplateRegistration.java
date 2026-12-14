@@ -75,7 +75,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Queue.QueueAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.aws.publisher.SqsPublisherFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-aws-publisher"
+                    runtimeModule = "eu.cloudhopper.mc:provider-aws"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
@@ -85,7 +85,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.aws.blobstore.S3BlobStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-aws-blobstore"
+                    runtimeModule = "eu.cloudhopper.mc:provider-aws"
             ),
             @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Table.class,
@@ -95,7 +95,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Table.TableAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.aws.keyvalue.DynamoKeyValueStoreFactory",
-                    runtimeModule = "eu.cloudhopper.mc:provider-aws-keyvalue"
+                    runtimeModule = "eu.cloudhopper.mc:provider-aws"
             ),
             @GeneratorFeature(
                     supportedAnnotation = HttpTrigger.class,

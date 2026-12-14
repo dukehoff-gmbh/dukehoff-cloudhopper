@@ -36,26 +36,10 @@
             <artifactId>generator-aws-terraform</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- @Queue publishers on AWS -->
+        <!-- the runtime of the functions on AWS, with @Queue, @Bucket and @Table -->
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-aws-publisher</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- @Bucket BlobStores on AWS -->
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-aws-blobstore</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-aws-keyvalue</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>provider-aws-metrics</artifactId>
+            <artifactId>provider-aws</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

@@ -39,7 +39,7 @@ import org.springframework.core.env.Environment;
 /**
  * Makes {@code @Bucket} stores work in the Spring Boot runtime. A {@link BlobStoreFactory} of
  * another runtime module found through {@link ServiceLoader} is used, e.g. the S3 client of
- * {@code provider-aws-blobstore} for S3 or an S3-compatible storage. Without one, every bucket
+ * {@code provider-s3-sqs} for S3 or an S3-compatible storage. Without one, every bucket
  * is a directory below {@code cloudhopper.blobstore.dir} (default {@code buckets}), named like
  * the bucket's deployed name ({@code cloudhopper.bucket.<name>.name}).
  */

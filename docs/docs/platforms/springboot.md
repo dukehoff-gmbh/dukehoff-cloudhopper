@@ -47,7 +47,8 @@ sends to the topic of the queue instead and waits for Kafka's acknowledgement;
 `cloudhopper.publisher=kafka` sends to Kafka without consuming the topics in the
 application, for platforms that deliver them to `POST /events/<function name>`
 themselves. A `PublisherFactory` of another runtime module on the classpath, such
-as `provider-aws-publisher`, takes precedence over in-process delivery.
+as the SQS publisher of `provider-s3-sqs`, takes precedence over in-process delivery;
+`cloudhopper.publisher=in-process` keeps in-process delivery anyway.
 
 ## Buckets
 
@@ -58,8 +59,10 @@ keeps each bucket in a directory below `cloudhopper.blobstore.dir` (default
 the declared `access` is checked as on the clouds.
 
 For S3 or S3-compatible storage (for example MinIO), add
-`eu.cloudhopper.mc:provider-aws-blobstore`; its store takes precedence over the
-directories. It signs with `cloudhopper.blobstore.s3.access-key-id` and
+`eu.cloudhopper.mc:provider-s3-sqs`; its store takes precedence over the
+directories. The module also contains an SQS publisher, which then takes over
+`@Queue` publishers: set `cloudhopper.publisher=in-process` to keep delivering them
+in-process. It signs with `cloudhopper.blobstore.s3.access-key-id` and
 `cloudhopper.blobstore.s3.secret-access-key`, or else with `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN`), in the region `cloudhopper.blobstore.s3.region` or
 `AWS_REGION`; `cloudhopper.blobstore.s3.endpoint` sets the endpoint of an

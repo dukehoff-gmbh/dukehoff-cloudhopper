@@ -53,6 +53,10 @@ spec:
         # @Queue publishers send to the Kafka topics; the KafkaSources deliver them
         - --cloudhopper.publisher=kafka
         - --spring.kafka.bootstrap-servers={{ join "," . }}
+        {{- else }}
+        # without Kafka, @Queue publishers deliver to the functions of this service; provider-s3-sqs is
+        # on the classpath for the S3 API of the buckets, its SQS publisher must not be used
+        - --cloudhopper.publisher=in-process
         {{- end }}
         ports:
         - containerPort: 8080

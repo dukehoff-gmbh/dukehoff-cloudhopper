@@ -418,9 +418,8 @@ cloudhopper_metrics = {
 This sets `CLOUDHOPPER_METRICS=cloudwatch` and `CLOUDHOPPER_METRICS_UNTIL` in
 the environment of these functions only, and allows the role of their identity
 `cloudwatch:PutMetricData` in the namespace `Cloudhopper` (other functions with the
-same identity get the permission too, but send nothing). Sending needs the
-dependency `eu.cloudhopper.mc:provider-aws-metrics`, which the archetype adds to the
-`aws-terraform` profiles; without it, the runtime ignores the setting with a warning.
+same identity get the permission too, but send nothing). Sending is part of
+`eu.cloudhopper.mc:provider-aws`, the runtime of every `aws-terraform` project.
 
 The metrics are in the namespace `Cloudhopper`, with one dimension
 `Function=<project>/<function ID>`, one value per window:

@@ -48,11 +48,6 @@
         </dependency>
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
-            <artifactId>generator-azure-terraform</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.cloudhopper.mc</groupId>
             <artifactId>generator-springboot</artifactId>
             <version>${project.version}</version>
         </dependency>

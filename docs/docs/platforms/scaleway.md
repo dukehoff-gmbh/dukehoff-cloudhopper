@@ -46,8 +46,8 @@ while the container is scaled to zero:
 
 A [`@Queue`](../guides/writing-functions.md#sending-messages) publisher sends to
 the Scaleway Queue of the consuming function through the SQS API of Scaleway
-Queues, with the SQS client of `eu.cloudhopper.mc:provider-aws-publisher`; the
-archetype adds it without the AWS Lambda libraries. The generated `publisher.tf`
+Queues, with the SQS client of `eu.cloudhopper.mc:provider-s3-sqs`; the
+archetype adds it. The generated `publisher.tf`
 creates credentials that may only publish and passes them, the region and the
 queue URLs to the container. The SQS limits apply: at most 256 KiB per message
 and 10 messages per batch. Queues outside the project (`existing = true`) are not
@@ -57,8 +57,7 @@ supported yet.
 
 A [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets) store
 reads and writes Scaleway Object Storage through its S3 API, with the S3 client of
-`eu.cloudhopper.mc:provider-aws-blobstore`; the archetype adds it without the AWS
-Lambda libraries. The generated `buckets.tf` creates a bucket
+`eu.cloudhopper.mc:provider-s3-sqs`. The generated `buckets.tf` creates a bucket
 `<cloudhopper_name_prefix><name>` in the region of the container, unless the name
 is `existing` or mapped in `cloudhopper_bucket_names`, and passes the endpoint
 `https://s3.<region>.scw.cloud` and the bucket names to the container.
@@ -167,6 +166,5 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | `eu.cloudhopper.mc:provider-springboot` | compile | The Spring Boot runtime, see [Spring Boot](springboot.md#runtime-modules) |
 | `eu.cloudhopper.mc:provider-http` | compile | `HandlerContext` for HTTP services |
 | `org.springframework.boot:spring-boot-starter-webmvc` | compile | Spring MVC |
-| `eu.cloudhopper.mc:provider-aws-publisher` | compile, without `aws-lambda-java-core` and `aws-lambda-java-events` | `@Queue` publishers for the SQS API of Scaleway Queues |
-| `eu.cloudhopper.mc:provider-aws-blobstore` | compile, without `aws-lambda-java-core` and `aws-lambda-java-events` | `@Bucket` stores for the S3 API of Scaleway Object Storage |
+| `eu.cloudhopper.mc:provider-s3-sqs` | compile | `@Queue` publishers for the SQS API of Scaleway Queues, `@Bucket` stores for the S3 API of Scaleway Object Storage |
 | `eu.cloudhopper.mc:provider-jdbc-keyvalue` | compile | `@Table` stores for PostgreSQL, with the PostgreSQL JDBC driver and HikariCP |

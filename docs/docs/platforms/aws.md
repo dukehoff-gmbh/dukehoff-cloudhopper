@@ -227,7 +227,7 @@ mvn package -Paws-terraform,aws-native
 ## Sending messages
 
 A function with a [`@Queue`](../guides/writing-functions.md#sending-messages)
-parameter needs the dependency `eu.cloudhopper.mc:provider-aws-publisher`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-aws`; the
 archetype adds it. It sends through the SQS API, signed with the credentials of
 the function's execution role, without the AWS SDK. The generated Terraform passes
 the queue URL as the environment variable `CLOUDHOPPER_QUEUE_<NAME>_URL` and grants
@@ -236,7 +236,7 @@ the function's identity `sqs:SendMessage` on exactly that queue.
 ## Buckets
 
 A function with a [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets)
-parameter needs the dependency `eu.cloudhopper.mc:provider-aws-blobstore`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-aws`; the
 archetype adds it. It calls the S3 REST API, signed with the credentials of the
 function's execution role, without the AWS SDK. The generated Terraform
 
@@ -251,7 +251,7 @@ function's execution role, without the AWS SDK. The generated Terraform
 ## Tables
 
 A function with a [`@Table`](../guides/writing-functions.md#reading-and-writing-tables)
-parameter needs the dependency `eu.cloudhopper.mc:provider-aws-keyvalue`; the
+parameter needs the dependency `eu.cloudhopper.mc:provider-aws`; the
 archetype adds it. It calls the DynamoDB API, signed with the credentials of the
 function's execution role, without the AWS SDK, and reads with
 `ConsistentRead`. The generated `api_tables.tf`
@@ -377,9 +377,6 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-aws-terraform` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-aws` | compile | `NativeRuntime`, the entry point of a [native image](#native-image); base classes of the generated handlers: `ApiGatewayEventRouter` (the Lambda entry point `<Handler>$Auto::handleRequest`, which routes API Gateway, SQS, S3, schedule and direct calls), `SqsEventHandler` (reports failed messages as batch item failures), `S3EventHandler`, `SigV4Signer`/`AwsCredentials` for the AWS APIs the runtime calls itself, and the `ConfigSource` that reads secrets from Secrets Manager |
-| `eu.cloudhopper.mc:provider-aws-publisher` | compile | `@Queue` publishers for SQS, without the AWS SDK |
-| `eu.cloudhopper.mc:provider-aws-blobstore` | compile | `@Bucket` stores for S3 and S3-compatible storage, without the AWS SDK |
-| `eu.cloudhopper.mc:provider-aws-keyvalue` | compile | `@Table` stores for DynamoDB, without the AWS SDK |
-| `eu.cloudhopper.mc:provider-aws-metrics` | compile | the [statistics as CloudWatch metrics](generator-overview.md#cloudwatch-metrics-aws) for the functions in `cloudhopper_metrics`, without the AWS SDK |
+| `eu.cloudhopper.mc:provider-aws` | compile | `NativeRuntime`, the entry point of a [native image](#native-image); base classes of the generated handlers: `ApiGatewayEventRouter` (the Lambda entry point `<Handler>$Auto::handleRequest`, which routes API Gateway, SQS, S3, schedule and direct calls), `SqsEventHandler` (reports failed messages as batch item failures), `S3EventHandler`, the `ConfigSource` that reads secrets from Secrets Manager, `@Table` stores for DynamoDB and the [statistics as CloudWatch metrics](generator-overview.md#cloudwatch-metrics-aws) for the functions in `cloudhopper_metrics`; all without the AWS SDK |
+| `eu.cloudhopper.mc:provider-s3-sqs` | compile, through `provider-aws` | `@Queue` publishers for SQS, `@Bucket` stores for S3, `SigV4Signer`/`AwsCredentials` for the AWS APIs the runtime calls itself; without the AWS SDK |
 | `eu.cloudhopper.mc:cloudhopper-maven-plugin` | build plugin | the goals `native-image` and `native-smoke` (profile `aws-native`); `smoke-report` for the [smoke tests](../guides/smoke-tests.md) |

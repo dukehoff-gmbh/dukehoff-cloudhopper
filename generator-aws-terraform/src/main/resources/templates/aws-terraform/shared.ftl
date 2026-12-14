@@ -49,7 +49,7 @@ variable "cloudhopper_cors" {
   }
 }
 
-# CloudWatch metrics of selected functions (module provider-aws-metrics): the function ID and the
+# CloudWatch metrics of selected functions (provider-aws): the function ID and the
 # time until which they are sent, e.g. { pricelist = "2026-12-07T00:00Z" }; "" sends without an end.
 # Metrics cost per metric and month, so watch a function for a while rather than for ever; see
 # "Statistics and warnings" in the docs.

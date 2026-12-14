@@ -225,7 +225,7 @@ to find gaps before a deployment.
 
 If several projects share the implementations, move them into modules of their
 own (`mail-aws`, `mail-smtp`) and add the module in the profile instead of the
-source folder. Cloudhopper's own runtime modules, such as `provider-aws-publisher`,
+source folder. Cloudhopper's own runtime modules, such as `provider-s3-sqs`,
 work the same way.
 
 ## 4. Grant the permissions in the deployment

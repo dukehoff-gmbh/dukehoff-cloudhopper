@@ -59,8 +59,7 @@ application only sends and leaves consuming to the `KafkaSource`s.
 
 A [`@Bucket`](../guides/writing-functions.md#reading-and-writing-buckets) store
 reads and writes an object storage through the S3 API, with the S3 client of
-`eu.cloudhopper.mc:provider-aws-blobstore`; the archetype adds it without the AWS
-Lambda libraries. Any S3-compatible storage works, for example SeaweedFS, Ceph or
+`eu.cloudhopper.mc:provider-s3-sqs`; the archetype adds it. Any S3-compatible storage works, for example SeaweedFS, Ceph or
 the object storage of a cloud, as does S3 itself. The chart creates no buckets:
 they must exist, under the name of the `@Bucket` parameter unless
 `blobstore.buckets` maps it to another one.
@@ -158,5 +157,5 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | `eu.cloudhopper.mc:provider-http` | compile | `HandlerContext` for HTTP services |
 | `org.springframework.boot:spring-boot-starter-webmvc` | compile | Spring MVC |
 | `org.springframework.boot:spring-boot-starter-kafka` | compile | `@Queue` publishers send to the Kafka topics |
-| `eu.cloudhopper.mc:provider-aws-blobstore` | compile, without `aws-lambda-java-core` and `aws-lambda-java-events` | `@Bucket` stores for S3 and S3-compatible storage |
+| `eu.cloudhopper.mc:provider-s3-sqs` | compile | `@Bucket` stores for S3 and S3-compatible storage; its SQS publisher stays unused, because the chart sets `cloudhopper.publisher` to `kafka` or `in-process` |
 | `eu.cloudhopper.mc:provider-jdbc-keyvalue` | compile | `@Table` stores for PostgreSQL, with the PostgreSQL JDBC driver and HikariCP |
