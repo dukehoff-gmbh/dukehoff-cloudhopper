@@ -36,11 +36,13 @@ import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 class KafkaRuntimeHintsTest {
 
     @Test
-    void registersTheDefaultMetricsReporter() throws Exception {
+    void registersTheClassesKafkaCreatesByName() throws Exception {
         RuntimeHints hints = new RuntimeHints();
         new KafkaRuntimeHints().registerHints(hints, getClass().getClassLoader());
-        assertTrue(RuntimeHintsPredicates.reflection().onType(TypeReference.of(KafkaRuntimeHints.JMX_REPORTER)).test(hints));
-        // the class exists in the Kafka client in use
-        Class.forName(KafkaRuntimeHints.JMX_REPORTER).getConstructor();
+        for (String type : KafkaRuntimeHints.CLASSES) {
+            assertTrue(RuntimeHintsPredicates.reflection().onType(TypeReference.of(type)).test(hints), type);
+            // the class exists in the Kafka client in use, with the constructor Kafka calls
+            Class.forName(type).getConstructor();
+        }
     }
 }
