@@ -390,14 +390,23 @@ public class HandlerInfo {
      * @return the raw input type without generic arguments (for imports)
      */
     public String getInputTypeImport() {
-        return stripGenericArguments(inputType);
+        return importable(stripGenericArguments(inputType));
     }
 
     /**
      * @return the raw output type without generic arguments (for imports)
      */
     public String getOutputTypeImport() {
-        return stripGenericArguments(outputType);
+        return importable(stripGenericArguments(outputType));
+    }
+
+    /**
+     * A type for an import statement: the element type of an array, and for a primitive or an
+     * array of primitives {@code java.lang.Object}, which needs no import but does no harm.
+     */
+    private static String importable(String type) {
+        String element = type.replace("[]", "").trim();
+        return element.contains(".") ? element : "java.lang.Object";
     }
 
     /**

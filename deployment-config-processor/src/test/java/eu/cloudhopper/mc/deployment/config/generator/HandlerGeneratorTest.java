@@ -82,6 +82,22 @@ public class HandlerGeneratorTest {
     }
 
     @Test
+    public void testGenerateHandlerFile_WithByteArrayBody() throws Exception {
+        HandlerGenerator.ParamInfo bodyParam = new HandlerGenerator.ParamInfo(
+                HandlerGenerator.ParamInfo.ParamType.BODY, null, "byte[]", "_body");
+        HandlerGenerator.MethodHandlerInfo info = new HandlerGenerator.MethodHandlerInfo(
+                "com.example", "ExampleService_hash_Handler", "com.example.ExampleService", "hash",
+                "byte[]", "java.lang.String", Collections.singletonList(bodyParam));
+
+        String source = HandlerGenerator.generateHandlerFile(info).toString();
+
+        assertTrue(source.contains("implements CloudRequestHandler<byte[], String>"),
+                "Generated implements missing, source:\n" + source);
+        assertTrue(source.contains("byte[] _body"), "Generated body param missing, source:\n" + source);
+        assertTrue(source.contains("return delegate.hash(_body)"), "Generated invocation missing, source:\n" + source);
+    }
+
+    @Test
     public void testGenerateHandlerFile_WithPathAndBody() throws Exception {
         // Arrange: service method: String getItem(String id, Integer count)
         HandlerGenerator.ParamInfo pathParam = new HandlerGenerator.ParamInfo(
