@@ -35,6 +35,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayV2HTTPEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2HTTPResponse;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -53,7 +54,9 @@ public abstract class ApiGatewayV2HttpEventHandler<I, O> implements RequestHandl
 
     private final CloudRequestHandler<I, O> handler;
     private final Class<I> inputClass;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     protected ApiGatewayV2HttpEventHandler(CloudRequestHandler<I, O> handler, Class<I> inputClass) {
         this.handler = handler;
