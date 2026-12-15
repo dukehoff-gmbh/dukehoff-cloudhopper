@@ -150,6 +150,10 @@ docker build -t my-app -f target/deployment/springboot-http/shared-resources_doc
   `--build-arg NATIVE_IMAGE_OPTIONS=-J-Xmx3g` (slower).
 - The image is built for the platform of the build; `docker build --platform` selects another
   one, which runs emulated and is much slower.
+- Spring AOT fixes the application's conditions at build time. Cloudhopper's own switches
+  (`cloudhopper.publisher`, `cloudhopper.events.broker`, `cloudhopper.schedules.in-process`,
+  `cloudhopper.schedules.endpoint`, `cloudhopper.functions.direct-endpoint`) are read at runtime,
+  so one image serves every deployment; conditions in your own code are fixed by the build.
 - Jackson binds the functions' body, result and queue message types reflectively, and Spring AOT
   does not see them behind the generated controllers. The annotation processor generates the
   reflection configuration for these types and the types they contain

@@ -31,7 +31,6 @@ import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -42,7 +41,8 @@ import org.springframework.kafka.core.KafkaOperations;
  *
  * <p>Active when {@code spring-kafka} is on the classpath (with Spring Boot 4:
  * {@code spring-boot-starter-kafka}, which brings the Kafka auto-configuration) and the property
- * {@code cloudhopper.events.broker=kafka} is set. Every function with
+ * {@code cloudhopper.events.broker=kafka} is set; the property is read at runtime, so that it also
+ * works in a native image. Every function with
  * {@code @EventTrigger(source = QUEUE, name = "<queue>")} consumes the topic {@code <queue>}; the
  * connection comes from the usual {@code spring.kafka.*} properties.</p>
  *
@@ -61,21 +61,25 @@ import org.springframework.kafka.core.KafkaOperations;
         "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
         "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration"})
 @ConditionalOnClass(name = "org.springframework.kafka.listener.ConcurrentMessageListenerContainer")
-@ConditionalOnProperty(name = "cloudhopper.events.broker", havingValue = "kafka")
 public class KafkaEventDeliveryAutoConfiguration {
 
-    /** {@code @Queue} publishers send to the queue's topic. */
-    @Bean
-    eu.cloudhopper.mc.runtime.spi.PublisherFactory cloudhopperKafkaPublisherFactory(KafkaOperations<?, ?> kafka) {
-        return new eu.cloudhopper.mc.provider.springboot.publisher.KafkaPublisherFactory(kafka);
-    }
+    /** The property that makes the functions consume their queues' topics: {@code kafka}. */
+    public static final String BROKER = "cloudhopper.events.broker";
+
+    /** The value of {@link #BROKER} for Kafka. */
+    public static final String BROKER_KAFKA = "kafka";
 
     @Bean
     KafkaEventListeners cloudhopperKafkaEventListeners(List<EventEndpoint> endpoints,
-            ConsumerFactory<?, ?> consumerFactory,
+            ObjectProvider<ConsumerFactory<?, ?>> consumerFactory,
             ObjectProvider<KafkaOperations<?, ?>> kafkaOperations,
             Environment environment) {
-        return new KafkaEventListeners(endpoints, consumerFactory, kafkaOperations.getIfAvailable(),
+        // decided at runtime, not with a condition: a native image evaluates conditions at build time
+        boolean enabled = BROKER_KAFKA.equals(environment.getProperty(BROKER));
+        if (!enabled) {
+            return KafkaEventListeners.none();
+        }
+        return new KafkaEventListeners(endpoints, consumerFactory.getObject(), kafkaOperations.getIfAvailable(),
                 environment.getProperty("cloudhopper.events.kafka.group-id-prefix", "cloudhopper-"),
                 environment.getProperty("cloudhopper.events.kafka.max-attempts", Integer.class, 5),
                 environment.getProperty("cloudhopper.events.kafka.backoff", Duration.class, Duration.ofSeconds(1)));

@@ -6,7 +6,7 @@ import ${handlerInfo.handlerFullyQualifiedName};
 import ${handlerInfo.inputTypeImport};
 import ${handlerInfo.outputTypeImport};
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,16 +18,19 @@ import org.springframework.web.bind.annotation.*;
  * cloudhopper.schedules.endpoint=false.
  */
 @RestController
-@ConditionalOnProperty(name = "cloudhopper.schedules.endpoint", havingValue = "true", matchIfMissing = true)
 public class ${handlerInfo.handlerClassName}ScheduleController extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
-    public ${handlerInfo.handlerClassName}ScheduleController() {
+    private final boolean enabled;
+
+    // read at runtime, not with a condition: a native image evaluates conditions at build time
+    public ${handlerInfo.handlerClassName}ScheduleController(@Value("${r"${cloudhopper.schedules.endpoint:true}"}") boolean enabled) {
         super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
+        this.enabled = enabled;
     }
 
     @PostMapping("/schedules/${handlerInfo.functionId}")
     public ResponseEntity<Void> trigger() {
-        if (!eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
+        if (!enabled || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
             return eu.cloudhopper.mc.provider.springboot.Identities.notServed();
         }
         handle(null);

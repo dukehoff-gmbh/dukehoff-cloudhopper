@@ -30,42 +30,63 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import eu.cloudhopper.mc.runtime.Publisher;
 import eu.cloudhopper.mc.runtime.spi.PublisherFactory;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
-/** How the Spring Boot runtime chooses between a discovered publisher and in-process delivery. */
+/** How the Spring Boot runtime chooses the publisher, at runtime (also in a native image). */
 class PublisherAutoConfigurationTest {
 
-    private final PublisherFactory sqs = new PublisherFactory() {
-        @Override
-        public <T> Publisher<T> queue(String name, boolean existing) {
-            throw new UnsupportedOperationException();
-        }
-    };
+    private final PublisherFactory sqs = factory();
+    private final PublisherFactory kafka = factory();
+    private final List<NamedPublisherFactory> named = List.of(new NamedPublisherFactory("kafka", () -> kafka));
+
+    private static PublisherFactory factory() {
+        return new PublisherFactory() {
+            @Override
+            public <T> Publisher<T> queue(String name, boolean existing) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
 
     @Test
     void usesTheDiscoveredFactoryByDefault() {
-        assertSame(sqs, PublisherAutoConfiguration.choose(null, () -> sqs));
+        assertSame(sqs, PublisherAutoConfiguration.choose(null, named, () -> sqs));
     }
 
     @Test
     void deliversInProcessWhenChosenEvenWithAFactoryOnTheClasspath() {
-        assertNull(PublisherAutoConfiguration.choose("in-process", () -> sqs));
-        assertNull(PublisherAutoConfiguration.choose(" in-process ", () -> sqs));
+        assertNull(PublisherAutoConfiguration.choose("in-process", named, () -> sqs));
+        assertNull(PublisherAutoConfiguration.choose(" in-process ", named, () -> sqs));
     }
 
     @Test
-    void ignoresTheDiscoveredFactoryWhenKafkaWasChosen() {
-        // a native image evaluated the Kafka condition at build time, so this bean is created anyway
-        assertNull(PublisherAutoConfiguration.choose("kafka", () -> sqs));
+    void usesTheNamedFactoryThatWasChosen() {
+        assertSame(kafka, PublisherAutoConfiguration.choose("kafka", named, () -> sqs));
+    }
+
+    @Test
+    void deliversInProcessWhenTheChosenFactoryIsMissing() {
+        assertNull(PublisherAutoConfiguration.choose("kafka", List.of(), () -> sqs));
     }
 
     @Test
     void usesTheDiscoveredFactoryForABlankChoice() {
-        assertSame(sqs, PublisherAutoConfiguration.choose(" ", () -> sqs));
+        assertSame(sqs, PublisherAutoConfiguration.choose(" ", named, () -> sqs));
     }
 
     @Test
     void deliversInProcessWithoutADiscoveredFactory() {
-        assertNull(PublisherAutoConfiguration.choose(null, () -> null));
+        assertNull(PublisherAutoConfiguration.choose(null, named, () -> null));
+    }
+
+    @Test
+    void consumingKafkaMeansSendingToKafka() {
+        assertSame("kafka", PublisherAutoConfiguration.publisher(new MockEnvironment()
+                .withProperty("cloudhopper.events.broker", "kafka").withProperty("cloudhopper.publisher", "in-process")));
+        assertSame("in-process", PublisherAutoConfiguration.publisher(new MockEnvironment()
+                .withProperty("cloudhopper.publisher", "in-process")));
+        assertNull(PublisherAutoConfiguration.publisher(new MockEnvironment()));
     }
 }
