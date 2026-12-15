@@ -395,6 +395,21 @@ ID tokens carry no scopes; custom claims set with the Admin SDK are read with
   `List<String>`; a claim the token does not have is `null`. `Claims` reads any
   claim, e.g. `getSubject()`, `getString("email")`, `getStringList("groups")`.
 - The reason a token was refused goes to the log, not to the client.
+- For local runs and tests against the Firebase Auth emulator, which issues
+  unsigned tokens, `cloudhopper.auth.emulator=true` accepts them: on the Spring
+  Boot runtime only, and only when the environment variable
+  `FIREBASE_AUTH_EMULATOR_HOST` is set, as for the Firebase SDKs. Issuer,
+  audience and expiry are still checked, and every accepted unsigned token is
+  logged as a warning. The cloud runtimes (AWS, Azure, GCP) ignore the property.
+  `knative` and `scaleway-terraform` run the Spring Boot runtime as well: never
+  set both values in a deployment, since anyone could then forge a token.
+
+  ```bash
+  FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 CLOUDHOPPER_AUTH_EMULATOR=true \
+  CLOUDHOPPER_AUTH_ISSUER=https://securetoken.google.com/demo-project \
+  CLOUDHOPPER_AUTH_AUDIENCE=demo-project \
+  java -jar target/my-function-1.0-SNAPSHOT-springboot-http.jar
+  ```
 - The check runs in the function, on every target. A deployment with an
   authenticated route needs `cloudhopper.auth.issuer` and
   `cloudhopper.auth.audience`; on AWS and GCP, Terraform refuses to plan without
