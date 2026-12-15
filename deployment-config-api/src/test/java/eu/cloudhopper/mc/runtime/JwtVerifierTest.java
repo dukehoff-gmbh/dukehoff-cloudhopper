@@ -81,6 +81,7 @@ class JwtVerifierTest {
         System.clearProperty(Authenticator.ISSUER);
         System.clearProperty(Authenticator.AUDIENCE);
         System.clearProperty(Authenticator.JWKS);
+        System.clearProperty(Authenticator.EMULATOR);
     }
 
     static String b64(byte[] bytes) {
@@ -348,5 +349,63 @@ class JwtVerifierTest {
     void missingConfigurationFailsWith500() {
         assertThrows(IllegalStateException.class,
                 () -> Authenticator.authenticate(Map.of("Authorization", "Bearer a.b.c")));
+    }
+
+    private static JwtVerifier emulatorVerifier() {
+        return new JwtVerifier(ISSUER, AUDIENCE, JwtVerifier.fixed(jwks), CLOCK, true);
+    }
+
+    /** As the Firebase Auth emulator issues them: alg none, empty signature. */
+    static String unsignedToken(String payload) {
+        return b64("{\"alg\":\"none\",\"typ\":\"JWT\"}") + "." + b64(payload) + ".";
+    }
+
+    @Test
+    void emulatorModeAcceptsUnsignedTokensButChecksTheirClaims() throws Exception {
+        long exp = NOW.plusSeconds(300).getEpochSecond();
+        assertEquals("user-1", emulatorVerifier().verify(unsignedToken(claims(""))).getSubject());
+        // signed tokens are still verified
+        assertEquals("user-1", emulatorVerifier().verify(rs256(claims(""))).getSubject());
+        for (String token : List.of(
+                unsignedToken("{\"iss\":\"https://other\",\"aud\":\"app\",\"exp\":" + exp + "}"),
+                unsignedToken("{\"iss\":\"" + ISSUER + "\",\"aud\":\"other\",\"exp\":" + exp + "}"),
+                unsignedToken("{\"iss\":\"" + ISSUER + "\",\"aud\":\"app\"}"),
+                unsignedToken("{\"iss\":\"" + ISSUER + "\",\"aud\":\"app\",\"exp\":" + NOW.minusSeconds(61).getEpochSecond() + "}"),
+                // alg none with a signature, or an empty signature with another algorithm
+                unsignedToken(claims("")) + "c2ln",
+                b64("{\"alg\":\"RS256\",\"kid\":\"r1\"}") + "." + b64(claims("")) + ".")) {
+            assertThrows(JwtVerifier.InvalidTokenException.class, () -> emulatorVerifier().verify(token), token);
+        }
+    }
+
+    @Test
+    void authenticatorAcceptsEmulatorTokensOnlyWithAllThreeConditions() throws Exception {
+        System.setProperty(Authenticator.ISSUER, ISSUER);
+        System.setProperty(Authenticator.AUDIENCE, AUDIENCE);
+        System.setProperty(Authenticator.JWKS, jwks);
+        long exp = Instant.now().plusSeconds(300).getEpochSecond();
+        Map<String, String> headers = Headers.of(Map.of("Authorization", "Bearer "
+                + unsignedToken("{\"iss\":\"" + ISSUER + "\",\"aud\":\"app\",\"sub\":\"u\",\"exp\":" + exp + "}")));
+        java.util.function.Function<String, String> emulatorHost =
+                name -> Authenticator.EMULATOR_HOST.equals(name) ? "127.0.0.1:9099" : null;
+
+        // nothing set, then each condition alone and in pairs: refused
+        assertEquals(401, assertThrows(HttpStatusException.class, () -> Authenticator.authenticate(headers)).getStatus());
+        System.setProperty(Authenticator.EMULATOR, "true");
+        Authenticator.environment = emulatorHost;
+        assertEquals(401, assertThrows(HttpStatusException.class, () -> Authenticator.authenticate(headers)).getStatus(),
+                "the runtime did not allow it");
+        Authenticator.allowEmulatorTokens();
+        Authenticator.environment = name -> null;
+        assertEquals(401, assertThrows(HttpStatusException.class, () -> Authenticator.authenticate(headers)).getStatus(),
+                "no " + Authenticator.EMULATOR_HOST);
+        Authenticator.environment = emulatorHost;
+        System.setProperty(Authenticator.EMULATOR, "false");
+        assertEquals(401, assertThrows(HttpStatusException.class, () -> Authenticator.authenticate(headers)).getStatus(),
+                "property false");
+
+        System.setProperty(Authenticator.EMULATOR, "true");
+        assertTrue(Authenticator.emulatorTokensAccepted());
+        assertEquals("u", Authenticator.authenticate(headers).getSubject());
     }
 }
