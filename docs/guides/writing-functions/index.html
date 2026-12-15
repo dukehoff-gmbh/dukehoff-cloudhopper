@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Writing Functions | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/guides/writing-functions"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Writing Functions | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="With Cloudhopper you write plain Java methods and describe them with a few"><meta data-rh="true" property="og:description" content="With Cloudhopper you write plain Java methods and describe them with a few"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/guides/writing-functions"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Writing Functions","item":"https://cloudhopper.eu/docs/guides/writing-functions"}]}</script><link rel="stylesheet" href="/assets/css/styles.c0ca609f.css">
-<script src="/assets/js/runtime~main.07e19f0b.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.ffc0e5b5.js" defer="defer"></script>
 <script src="/assets/js/main.1524adc8.js" defer="defer"></script>
 </head>
 <body>
@@ -161,25 +161,49 @@ variable <code>cloudhopper_config</code>):</p>
 <table><thead><tr><th>Property</th><th></th></tr></thead><tbody><tr><td><code>cloudhopper.auth.issuer</code></td><td>required: the issuer, exactly as in the tokens&#x27; <code>iss</code> claim, e.g. <code>https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_AbC123</code></td></tr><tr><td><code>cloudhopper.auth.audience</code></td><td>required: the expected <code>aud</code> claim; for access tokens of Amazon Cognito, which have none, the app client ID in <code>client_id</code></td></tr><tr><td><code>cloudhopper.auth.jwks-uri</code></td><td>the address of the provider&#x27;s key set; by default the <code>jwks_uri</code> of <code>&lt;issuer&gt;/.well-known/openid-configuration</code></td></tr><tr><td><code>cloudhopper.auth.jwks</code></td><td>the key set itself as JSON, or Base64-encoded JSON, for providers the functions cannot reach; then nothing is fetched</td></tr><tr><td><code>cloudhopper.auth.required-claims</code></td><td>claims every token must have, as <code>name=value</code> pairs separated by commas; a list claim must contain the value. For Amazon Cognito, <code>token_use=access</code> refuses the ID tokens of the same app client, which carry the client ID as <code>aud</code></td></tr></tbody></table>
 <div class="language-hcl codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-hcl codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token property" style="color:#36acaa">cloudhopper_config</span><span class="token plain"> </span><span class="token punctuation" style="color:#393A34">=</span><span class="token plain"> </span><span class="token punctuation" style="color:#393A34">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token property" style="color:#36acaa">&quot;cloudhopper.auth.issuer&quot;</span><span class="token plain">   </span><span class="token punctuation" style="color:#393A34">=</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">&quot;https://cognito-idp.eu-central-1.amazonaws.com/eu-central-1_AbC123&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token property" style="color:#36acaa">&quot;cloudhopper.auth.audience&quot;</span><span class="token plain"> </span><span class="token punctuation" style="color:#393A34">=</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">&quot;4m2fv0example&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token punctuation" style="color:#393A34">}</span><br></div></code></pre></div></div>
 <ul>
-<li class="">Tokens are signed JWTs with RS256, RS384, RS512, ES256, ES384 or ES512.
+<li class="">
+<p>Tokens are signed JWTs with RS256, RS384, RS512, ES256, ES384 or ES512.
 Unsigned tokens, tokens signed with a shared secret (HS256) and RSA keys
 shorter than 2048 bits are refused. <code>exp</code> is required; <code>exp</code> and <code>nbf</code> allow
-a minute of clock skew.</li>
-<li class="">The key set is fetched on the first authenticated request of an instance and
+a minute of clock skew.</p>
+</li>
+<li class="">
+<p>The key set is fetched on the first authenticated request of an instance and
 kept for an hour; a token with an unknown key ID fetches it again, at most
 every 30 seconds. The discovery document and the key set are fetched over
-HTTPS, unless <code>cloudhopper.auth.jwks-uri</code> names another address.</li>
-<li class="">Scopes are read from the <code>scope</code> claim (separated by spaces) and the <code>scp</code>
-claim (Microsoft Entra ID).</li>
-<li class=""><code>@ClaimParam</code> binds <code>String</code>, <code>Long</code>, <code>Integer</code>, <code>Double</code>, <code>Boolean</code> or
+HTTPS, unless <code>cloudhopper.auth.jwks-uri</code> names another address.</p>
+</li>
+<li class="">
+<p>Scopes are read from the <code>scope</code> claim (separated by spaces) and the <code>scp</code>
+claim (Microsoft Entra ID).</p>
+</li>
+<li class="">
+<p><code>@ClaimParam</code> binds <code>String</code>, <code>Long</code>, <code>Integer</code>, <code>Double</code>, <code>Boolean</code> or
 <code>List&lt;String&gt;</code>; a claim the token does not have is <code>null</code>. <code>Claims</code> reads any
-claim, e.g. <code>getSubject()</code>, <code>getString(&quot;email&quot;)</code>, <code>getStringList(&quot;groups&quot;)</code>.</li>
-<li class="">The reason a token was refused goes to the log, not to the client.</li>
-<li class="">The check runs in the function, on every target. A deployment with an
+claim, e.g. <code>getSubject()</code>, <code>getString(&quot;email&quot;)</code>, <code>getStringList(&quot;groups&quot;)</code>.</p>
+</li>
+<li class="">
+<p>The reason a token was refused goes to the log, not to the client.</p>
+</li>
+<li class="">
+<p>For local runs and tests against the Firebase Auth emulator, which issues
+unsigned tokens, <code>cloudhopper.auth.emulator=true</code> accepts them: on the Spring
+Boot runtime only, and only when the environment variable
+<code>FIREBASE_AUTH_EMULATOR_HOST</code> is set, as for the Firebase SDKs. Issuer,
+audience and expiry are still checked, and every accepted unsigned token is
+logged as a warning. The cloud runtimes (AWS, Azure, GCP) ignore the property.
+<code>knative</code> and <code>scaleway-terraform</code> run the Spring Boot runtime as well: never
+set both values in a deployment, since anyone could then forge a token.</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token assign-left variable" style="color:#36acaa">FIREBASE_AUTH_EMULATOR_HOST</span><span class="token operator" style="color:#393A34">=</span><span class="token number" style="color:#36acaa">127.0</span><span class="token plain">.0.1:9099 </span><span class="token assign-left variable" style="color:#36acaa">CLOUDHOPPER_AUTH_EMULATOR</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">true </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token assign-left variable" style="color:#36acaa">CLOUDHOPPER_AUTH_ISSUER</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">https://securetoken.google.com/demo-project </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token assign-left variable" style="color:#36acaa">CLOUDHOPPER_AUTH_AUDIENCE</span><span class="token operator" style="color:#393A34">=</span><span class="token plain">demo-project </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token function" style="color:#d73a49">java</span><span class="token plain"> </span><span class="token parameter variable" style="color:#36acaa">-jar</span><span class="token plain"> target/my-function-1.0-SNAPSHOT-springboot-http.jar</span><br></div></code></pre></div></div>
+</li>
+<li class="">
+<p>The check runs in the function, on every target. A deployment with an
 authenticated route needs <code>cloudhopper.auth.issuer</code> and
 <code>cloudhopper.auth.audience</code>; on AWS and GCP, Terraform refuses to plan without
-them.</li>
-<li class="">On AWS, API Gateway checks the token as well, with a JWT authorizer, so
+them.</p>
+</li>
+<li class="">
+<p>On AWS, API Gateway checks the token as well, with a JWT authorizer, so
 refused requests do not invoke the function: they are answered by API Gateway
 with the same status codes and the body <code>{&quot;message&quot;:&quot;Unauthorized&quot;}</code> or
 <code>{&quot;message&quot;:&quot;Forbidden&quot;}</code>. API Gateway reads the key set from
@@ -187,7 +211,8 @@ with the same status codes and the body <code>{&quot;message&quot;:&quot;Unautho
 when <code>cloudhopper.auth.issuer</code> and <code>cloudhopper.auth.audience</code> are set in
 <code>cloudhopper_config</code> (or <code>cloudhopper_extra_config</code>) and neither
 <code>cloudhopper.auth.jwks-uri</code> nor <code>cloudhopper.auth.jwks</code> is set. The Terraform
-variable <code>cloudhopper_api_jwt_authorizer = false</code> turns it off.</li>
+variable <code>cloudhopper_api_jwt_authorizer = false</code> turns it off.</p>
+</li>
 </ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sending-messages">Sending messages<a href="#sending-messages" class="hash-link" aria-label="Direct link to Sending messages" title="Direct link to Sending messages" translate="no">​</a></h2>
