@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Writing Functions | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/guides/writing-functions"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Writing Functions | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="With Cloudhopper you write plain Java methods and describe them with a few"><meta data-rh="true" property="og:description" content="With Cloudhopper you write plain Java methods and describe them with a few"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/guides/writing-functions"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/guides/writing-functions" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Writing Functions","item":"https://cloudhopper.eu/docs/guides/writing-functions"}]}</script><link rel="stylesheet" href="/assets/css/styles.c0ca609f.css">
-<script src="/assets/js/runtime~main.cf13c59c.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.07e19f0b.js" defer="defer"></script>
 <script src="/assets/js/main.1524adc8.js" defer="defer"></script>
 </head>
 <body>
@@ -109,7 +109,9 @@ Body and return value can be parameterized types such as
 <p>Every target maps bodies, return values and queue messages with Jackson, so the
 JSON is the same everywhere: <code>null</code> values are written as <code>null</code>, records by their
 components, other classes by their getters and public fields, and numbers by their
-Java type (a <code>double</code> 2 as <code>2.0</code>, an <code>int</code> 2 as <code>2</code>).</p>
+Java type (a <code>double</code> 2 as <code>2.0</code>, an <code>int</code> 2 as <code>2</code>).
+Properties in a body or queue message that the input type does not have are
+ignored, so an older function accepts what a newer client sends.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-body-as-it-was-sent">The body as it was sent<a href="#the-body-as-it-was-sent" class="hash-link" aria-label="Direct link to The body as it was sent" title="Direct link to The body as it was sent" translate="no">​</a></h3>
 <p>A body of type <code>byte[]</code> gets the request body byte for byte, one of type <code>String</code>
 the body decoded as UTF-8. Neither is parsed as JSON, whatever the
