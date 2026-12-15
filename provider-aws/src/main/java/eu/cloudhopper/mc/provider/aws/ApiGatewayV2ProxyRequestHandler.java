@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2ProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2ProxyResponseEvent;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.HashMap;
@@ -45,7 +46,9 @@ import java.util.Map;
  */
 public abstract class ApiGatewayV2ProxyRequestHandler<I, O> implements RequestHandler<APIGatewayV2ProxyRequestEvent, APIGatewayV2ProxyResponseEvent> {
 
-    private static final ObjectMapper mapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    private static final ObjectMapper mapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final CloudRequestHandler<I, O> handler;
     private final Class<I> inputClass;
 

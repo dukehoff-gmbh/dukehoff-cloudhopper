@@ -238,6 +238,8 @@ Every target maps bodies, return values and queue messages with Jackson, so the
 JSON is the same everywhere: `null` values are written as `null`, records by their
 components, other classes by their getters and public fields, and numbers by their
 Java type (a `double` 2 as `2.0`, an `int` 2 as `2`).
+Properties in a body or queue message that the input type does not have are
+ignored, so an older function accepts what a newer client sends.
 
 ### The body as it was sent
 
