@@ -240,6 +240,8 @@ components, other classes by their getters and public fields, and numbers by the
 Java type (a `double` 2 as `2.0`, an `int` 2 as `2`). JavaScript runtimes write
 both as `2`: if clients compare the text of a response, for example in tests
 ported from a Node.js backend, use an integral type for integral values.
+Properties in a body or queue message that the input type does not have are
+ignored, so an older function accepts what a newer client sends.
 
 ### The body as it was sent
 

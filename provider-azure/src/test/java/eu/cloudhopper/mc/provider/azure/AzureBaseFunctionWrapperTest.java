@@ -91,4 +91,13 @@ class AzureBaseFunctionWrapperTest {
         org.junit.jupiter.api.Assertions.assertNull(AzureBaseFunctionWrapper.bodyBytes(java.util.Optional.empty()));
         org.junit.jupiter.api.Assertions.assertNull(AzureBaseFunctionWrapper.bodyBytes(null));
     }
+
+    public record Order(String item, int quantity) {
+    }
+
+    @Test
+    void ignoresPropertiesTheInputTypeDoesNotHave() throws Exception {
+        assertEquals(new Order("book", 2), wrapper.objectMapper.readValue(
+                "{\"item\":\"book\",\"quantity\":2,\"gift\":true,\"note\":{\"text\":\"x\"}}", Order.class));
+    }
 }

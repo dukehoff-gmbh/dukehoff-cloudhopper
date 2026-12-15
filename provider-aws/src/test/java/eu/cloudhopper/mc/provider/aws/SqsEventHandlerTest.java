@@ -105,4 +105,13 @@ class SqsEventHandlerTest {
         assertEquals(2, meta.getDeliveryAttempt());
         assertEquals(Map.of("tenant", "acme"), meta.getAttributes());
     }
+
+    @Test
+    void ignoresPropertiesTheInputTypeDoesNotHave() {
+        Map<String, Object> response = new SqsEventHandler<>(handler, Order.class).handle(Map.of("Records", List.of(
+                record("m1", "{\"item\":\"book\",\"quantity\":1,\"gift\":true,\"note\":{\"text\":\"x\"}}"))), null);
+
+        assertEquals(List.of("bookx1"), received);
+        assertEquals(List.of(), response.get("batchItemFailures"));
+    }
 }

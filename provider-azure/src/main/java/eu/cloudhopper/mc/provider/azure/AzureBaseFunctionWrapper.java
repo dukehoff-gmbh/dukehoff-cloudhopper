@@ -32,6 +32,7 @@ import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import eu.cloudhopper.mc.runtime.HandlerContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import eu.cloudhopper.mc.runtime.EventHandlerContext;
@@ -76,7 +77,9 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
     /**
      * The Jackson object mapper used for parsing and serializing JSON.
      */
-    protected final ObjectMapper objectMapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    protected final ObjectMapper objectMapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     /**
      * Constructs a new Azure function wrapper.
