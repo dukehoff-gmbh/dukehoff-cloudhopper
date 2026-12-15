@@ -29,6 +29,9 @@ The project contains the `@SpringBootApplication` class (the archetype creates i
 in `src/main/springboot-http`), and the profile builds an executable jar,
 `<artifactId>-<version>-springboot-http.jar`, which the Dockerfile packages.
 Like on the other targets, a `String` result is returned as JSON (`"pong"`).
+It listens on port 8080, like a Spring Boot application by default: set
+`server.port` to change it, as an argument (`--server.port=8081`), in
+`application.properties` or as the environment variable `SERVER_PORT`.
 
 The target requires Spring Boot 4 (the archetype uses 4.1). The web starter is
 `spring-boot-starter-webmvc`, and Spring MVC serializes with Jackson 3

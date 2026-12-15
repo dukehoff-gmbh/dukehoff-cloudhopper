@@ -237,7 +237,9 @@ Body and return value can be parameterized types such as
 Every target maps bodies, return values and queue messages with Jackson, so the
 JSON is the same everywhere: `null` values are written as `null`, records by their
 components, other classes by their getters and public fields, and numbers by their
-Java type (a `double` 2 as `2.0`, an `int` 2 as `2`).
+Java type (a `double` 2 as `2.0`, an `int` 2 as `2`). JavaScript runtimes write
+both as `2`: if clients compare the text of a response, for example in tests
+ported from a Node.js backend, use an integral type for integral values.
 
 ### The body as it was sent
 
@@ -362,6 +364,20 @@ cloudhopper_config = {
   "cloudhopper.auth.audience" = "4m2fv0example"
 }
 ```
+
+For Firebase Authentication, the issuer and audience come from the Firebase
+project ID; the key set is found through the issuer's discovery document:
+
+```hcl
+cloudhopper_config = {
+  "cloudhopper.auth.issuer"   = "https://securetoken.google.com/my-project"
+  "cloudhopper.auth.audience" = "my-project"
+}
+```
+
+The client sends the ID token from `getIdToken()` of the signed-in user. Firebase
+ID tokens carry no scopes; custom claims set with the Admin SDK are read with
+`@ClaimParam` or `Claims`, and the user ID is `sub`.
 
 - Tokens are signed JWTs with RS256, RS384, RS512, ES256, ES384 or ES512.
   Unsigned tokens, tokens signed with a shared secret (HS256) and RSA keys

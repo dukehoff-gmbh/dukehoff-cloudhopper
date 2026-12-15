@@ -94,7 +94,9 @@ Expected response:
 
 The same method now runs as an HTTP endpoint of a Spring Boot application. Every
 function also gets `POST /functions/<function name>` for a direct call; schedules run
-in the application. Stop it with `Ctrl+C`. The [Spring Boot](../platforms/springboot.md)
+in the application. Stop it with `Ctrl+C`. The application listens on port 8080;
+`java -jar … --server.port=8081` (or the environment variable `SERVER_PORT`)
+changes it. The [Spring Boot](../platforms/springboot.md)
 page describes what is generated.
 
 ---
