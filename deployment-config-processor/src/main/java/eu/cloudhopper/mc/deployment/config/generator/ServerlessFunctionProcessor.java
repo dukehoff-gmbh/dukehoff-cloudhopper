@@ -123,6 +123,14 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
     /** The {@code @EventTrigger(source = PUSH)} functions. */
     private final List<PushUse> pushTriggers = new ArrayList<>();
 
+    /**
+     * The least memory of a Java function on GCP: with less, the JVM exceeds the limit when an
+     * instance starts, and Cloud Run ends the instance and answers the request with 503.
+     */
+    static final int GCP_MIN_MEMORY_MB = 256;
+    /** The functions whose memory was raised to {@link #GCP_MIN_MEMORY_MB}. */
+    private final List<String> raisedMemory = new ArrayList<>();
+
     /** The queues functions of the project consume and create ({@code @EventTrigger(QUEUE, create = true)}). */
     private final Set<String> consumedQueues = new HashSet<>();
 
@@ -190,6 +198,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             writeSmokeClient();
             checkQueues();
             checkPushChannels();
+            reportRaisedMemory();
             checkBuckets();
             checkTables();
             fragments.save();
@@ -319,8 +328,13 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             returnType = "java.lang.Void";
         }
 
+        int memory = fn.memory();
+        if (generatorId != null && generatorId.startsWith("gcp") && memory < GCP_MIN_MEMORY_MB) {
+            memory = GCP_MIN_MEMORY_MB;
+            raisedMemory.add(fn.name() + " (" + fn.memory() + " MB)");
+        }
         HandlerInfo hinfo = new HandlerInfo(
-                fn.name(), fn.memory(), fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
+                fn.name(), memory, fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
                 adapterSimpleName,
                 adapterFQN, pkg,
                 m.getSimpleName().toString(),
@@ -494,6 +508,18 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
         checkRuntimeModule(eu.cloudhopper.mc.annotations.Table.class, "use tables (@Table)",
                 tableUses.isEmpty() ? null : tableUses.get(0).method());
+    }
+
+    /** At the end of processing: one note on the functions that get more memory than declared. */
+    private void reportRaisedMemory() {
+        if (raisedMemory.isEmpty()) {
+            return;
+        }
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, "Generator '" + generatorId + "' deploys "
+                + raisedMemory.size() + " function(s) with " + GCP_MIN_MEMORY_MB + " MB instead of less: "
+                + String.join(", ", raisedMemory) + ". A Java function with less memory exceeds the limit when an"
+                + " instance starts on GCP. Declare @Function(memory = " + GCP_MIN_MEMORY_MB + ") or more to"
+                + " make this explicit.");
     }
 
     /**

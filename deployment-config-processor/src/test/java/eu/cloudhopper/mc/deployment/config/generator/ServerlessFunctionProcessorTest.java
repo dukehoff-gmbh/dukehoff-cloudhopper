@@ -419,6 +419,31 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void onGcpFunctionsGetAtLeast256Mb() {
+        String source = ""
+                + "package com.example;\n"
+                + "import eu.cloudhopper.mc.annotations.*;\n"
+                + "public class Sizes {\n"
+                + "  @Function(name=\"small\") public String small() { return null; }\n"
+                + "  @Function(name=\"tiny\", memory=192) public String tiny() { return null; }\n"
+                + "  @Function(name=\"large\", memory=512) public String large() { return null; }\n"
+                + "}\n";
+        Compilation gcp = javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=gcp-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Sizes", source));
+        assertThat(gcp).succeeded();
+        assertThat(gcp).hadNoteContaining("Generator 'gcp-terraform' deploys 2 function(s) with 256 MB instead of less:"
+                + " small (128 MB), tiny (192 MB)");
+
+        Compilation aws = javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=aws-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Sizes", source));
+        assertThat(aws).succeeded();
+        org.junit.jupiter.api.Assertions.assertTrue(aws.notes().stream()
+                .noneMatch(n -> n.getMessage(null).contains("instead of less")));
+    }
+
+    @Test
     public void aNativeImageHasOneArchitectureAndNoSnapStart() {
         String source = ""
                 + "package com.example;\n"

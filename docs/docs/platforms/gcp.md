@@ -26,6 +26,15 @@ the project and the tools with the
 | `queue.ftl` | Terraform | Pub/Sub topic and Eventarc trigger |
 | `storage.ftl` | Terraform | Cloud Storage bucket and Eventarc trigger |
 
+## Memory
+
+A function gets at least 256 MB on GCP, also with the default
+`@Function(memory = 128)`. With 128 MB, the JVM of a Java function exceeds the
+limit when an instance starts: Cloud Run ends the instance, and the request that
+started it fails with `503 Service Unavailable`. The build notes which functions
+get more than declared; declare `@Function(memory = 256)` or more to make it
+explicit.
+
 ## Long HTTP requests
 
 API Gateway waits for the function as long as its `@Function(timeout)` (the
@@ -50,10 +59,6 @@ the Google client libraries. The generated Terraform passes the topic
 `CLOUDHOPPER_QUEUE_<NAME>_URL`; for a queue declared `existing`, the topic of the queue's
 name in the function's project is used. The configuration property
 `cloudhopper.queue.<name>.url` (`projects/<project>/topics/<topic>`) names another topic.
-
-Give a function that sends at least 256 MB (`@Function(memory = 256)`): with the
-default of 128 MB, a Java function that sends over HTTP exceeds the limit on GCP and
-is terminated.
 
 The identity of a sending function gets `roles/pubsub.publisher` on exactly the
 topics it sends to (`publishers.tf`).
