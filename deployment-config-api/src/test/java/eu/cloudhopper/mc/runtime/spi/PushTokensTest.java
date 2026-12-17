@@ -59,8 +59,15 @@ class PushTokensTest {
         byte[] otherKey = "fedcba9876543210fedcba9876543210".getBytes(StandardCharsets.US_ASCII);
 
         assertEquals("invalid signature", refused(otherTopic, "games", NOW));
-        assertEquals("invalid signature", refused(token.substring(0, token.length() - 1)
-                + (token.endsWith("A") ? "B" : "A"), "games", NOW));
+        // every other last character, including those that decode to the same bytes
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        String head = token.substring(0, token.length() - 1);
+        for (char c : alphabet.toCharArray()) {
+            if (c != token.charAt(token.length() - 1)) {
+                assertEquals("invalid signature", refused(head + c, "games", NOW), "last character " + c);
+            }
+        }
+        assertEquals("invalid signature", refused(head + "~", "games", NOW));
         assertEquals("invalid signature", assertThrows(IllegalArgumentException.class,
                 () -> PushTokens.verify(otherKey, token, "games", NOW)).getMessage());
         assertEquals("token for channel games, not chat", refused(token, "chat", NOW));

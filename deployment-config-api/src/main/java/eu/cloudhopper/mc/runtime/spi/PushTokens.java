@@ -114,13 +114,10 @@ public final class PushTokens {
             throw new IllegalArgumentException("not a push token");
         }
         String unsigned = token.substring(0, token.lastIndexOf('.'));
-        byte[] signature;
-        try {
-            signature = DECODER.decode(parts[5]);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("not a push token");
-        }
-        if (!MessageDigest.isEqual(sign(key, unsigned), signature)) {
+        // compare the encoded form: the last Base64 character has unused bits that a decoder
+        // ignores, so comparing decoded bytes would accept more than one spelling of a token
+        byte[] expected = ENCODER.encodeToString(sign(key, unsigned)).getBytes(StandardCharsets.US_ASCII);
+        if (!MessageDigest.isEqual(expected, parts[5].getBytes(StandardCharsets.US_ASCII))) {
             throw new IllegalArgumentException("invalid signature");
         }
         String tokenChannel = decode(parts[1]);
