@@ -63,6 +63,7 @@ public class HandlerInfo {
     private java.util.List<ConfigPropertyInfo> configProperties = java.util.List.of();
     private java.util.List<QueueInfo> publishedQueues = java.util.List.of();
     private java.util.List<BucketInfo> buckets = java.util.List.of();
+    private java.util.List<String> pushChannels = java.util.List.of();
     private java.util.List<TableInfo> tables = java.util.List.of();
     private java.util.List<String> bindingTypes = java.util.List.of();
 
@@ -219,6 +220,23 @@ public class HandlerInfo {
      */
     public void setPublishedQueues(java.util.List<QueueInfo> publishedQueues) {
         this.publishedQueues = publishedQueues == null ? java.util.List.of() : java.util.List.copyOf(publishedQueues);
+    }
+
+    /**
+     * The push channels the function hands out tickets for or sends to through {@code @Push}
+     * parameters.
+     *
+     * @return the channel names, in parameter order, without duplicates
+     */
+    public java.util.List<String> getPushChannels() {
+        return pushChannels;
+    }
+
+    /**
+     * @param pushChannels the push channels the function uses
+     */
+    public void setPushChannels(java.util.List<String> pushChannels) {
+        this.pushChannels = pushChannels == null ? java.util.List.of() : java.util.List.copyOf(pushChannels);
     }
 
     /**

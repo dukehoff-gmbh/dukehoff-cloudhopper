@@ -76,6 +76,7 @@ public class CompatibilityTestRunner {
                 new ScheduleTimezoneCompatibilityTest(),
                 new EventQueueCompatibilityTest(),
                 new PublisherCompatibilityTest(),
+                new PushCompatibilityTest(),
                 new BlobStoreCompatibilityTest(),
                 new BlobStorePermissionCompatibilityTest(),
                 new KeyValueStoreCompatibilityTest(),

@@ -80,6 +80,13 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String BINARY_REQUEST_BODIES = "binary-request-bodies";
 
     /**
+     * Functions push to browsers over WebSocket ({@code @Push}): the binding deploys what the
+     * channel needs (e.g. a gateway service) and the connect and disconnect events reach the
+     * {@code @EventTrigger(source = PUSH)} function.
+     */
+    String PUSH = "push";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();
