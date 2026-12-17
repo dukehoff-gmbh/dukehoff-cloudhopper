@@ -43,6 +43,12 @@
             <version>${spring-boot.version}</version> <!-- or your preferred Spring Boot version -->
             <scope>provided</scope> <!-- assuming it's part of the user's app -->
         </dependency>
+        <!-- the WebSocket endpoint of the push channels (@Push); Tomcat brings the WebSocket container -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-websocket</artifactId>
+            <version>${spring-boot.version}</version>
+        </dependency>
         <!-- optional: the Kafka binding is active when the application has spring-boot-starter-kafka and sets
              cloudhopper.events.broker=kafka -->
         <dependency>

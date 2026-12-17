@@ -483,7 +483,8 @@ public class ServerlessFunctionProcessorTest {
                 + "  public static class Note { public Note[] replies; }\n"
                 + "  public record Receipt(double total, Optional<Order> order) { }\n"
                 + "  public static class Unused { }\n"
-                + "  public Receipt order(Order order, eu.cloudhopper.mc.runtime.Publisher<Stock> stock, eu.cloudhopper.mc.runtime.HandlerContext context) { return null; }\n"
+                + "  public Receipt order(Order order, eu.cloudhopper.mc.runtime.Publisher<Stock> stock, eu.cloudhopper.mc.runtime.HandlerContext context,\n"
+                + "      eu.cloudhopper.mc.runtime.PushChannel<Item> push, eu.cloudhopper.mc.runtime.PushEvent event) { return null; }\n"
                 + "  public static class Stock { public int count; }\n"
                 + "}\n";
         List<String> found = new java.util.ArrayList<>();
@@ -517,7 +518,8 @@ public class ServerlessFunctionProcessorTest {
         assertThat(compilation).succeeded();
         org.junit.jupiter.api.Assertions.assertEquals(java.util.Set.of("com.example.Shop$Receipt", "com.example.Shop$Order",
                 "com.example.Shop$Item", "com.example.Shop$Price", "com.example.Shop$Currency", "com.example.Shop$Note",
-                "com.example.Shop$Stock"), java.util.Set.copyOf(found));
+                "com.example.Shop$Stock", "eu.cloudhopper.mc.runtime.PushEvent", "eu.cloudhopper.mc.runtime.PushEvent$Type"),
+                java.util.Set.copyOf(found));
     }
 
     @Test

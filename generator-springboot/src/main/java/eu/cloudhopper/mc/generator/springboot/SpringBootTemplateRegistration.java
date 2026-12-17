@@ -53,6 +53,14 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger.ScheduleAttribute;
             runtimeModule = "eu.cloudhopper.mc:provider-springboot"
         ),
         @GeneratorFeature(
+            supportedAnnotation = eu.cloudhopper.mc.annotations.Push.class,
+            supportedAttributes = {
+                eu.cloudhopper.mc.annotations.Push.PushAttribute.NAME
+            },
+            runtimeClass = "eu.cloudhopper.mc.provider.springboot.push.SpringPushChannelFactory",
+            runtimeModule = "eu.cloudhopper.mc:provider-springboot"
+        ),
+        @GeneratorFeature(
             supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
             supportedAttributes = {
                 eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.NAME,
@@ -86,7 +94,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger.ScheduleAttribute;
             },
             supportedValues = @SupportedValues(
                 attribute = EventTriggerAttribute.SOURCE,
-                values = {"QUEUE", "STORAGE"}
+                values = {"QUEUE", "STORAGE", "PUSH"}
             )
         ),
         @GeneratorFeature(

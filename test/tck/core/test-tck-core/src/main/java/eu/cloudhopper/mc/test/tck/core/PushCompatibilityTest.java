@@ -154,10 +154,14 @@ public class PushCompatibilityTest implements CapabilityAwareTest {
         Assert.assertEquals("send to " + room + ": " + response.getBody(), 200, response.getStatusCode());
     }
 
-    /** The URL with the last character of its token changed. */
+    /**
+     * The URL with one character in the middle of the token's signature changed. Not the last
+     * character: its unused low bits do not change the decoded bytes.
+     */
     private static String tamper(String url) {
-        char last = url.charAt(url.length() - 1);
-        return url.substring(0, url.length() - 1) + (last == 'A' ? 'B' : 'A');
+        int at = url.length() - 10;
+        char c = url.charAt(at);
+        return url.substring(0, at) + (c == 'A' ? 'B' : 'A') + url.substring(at + 1);
     }
 
     /** A WebSocket client that collects the messages it receives. */

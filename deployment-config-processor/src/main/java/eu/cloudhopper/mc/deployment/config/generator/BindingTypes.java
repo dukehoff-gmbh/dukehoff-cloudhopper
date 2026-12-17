@@ -48,7 +48,8 @@ import javax.lang.model.util.Elements;
  * queues ({@code Publisher<T>}), and the types these contain (fields, record components, getters, type arguments,
  * superclasses). A native image has to register them for reflection, since Jackson binds them
  * reflectively. Types of the JDK and of Cloudhopper itself are not included, but their type
- * arguments are ({@code List<Item>}, {@code Publisher<Order>}).
+ * arguments are ({@code List<Item>}, {@code Publisher<Order>}); the beans of the API a function
+ * returns or receives ({@code PushTicket}, {@code PushEvent}) are.
  */
 final class BindingTypes {
 
@@ -56,6 +57,10 @@ final class BindingTypes {
     // which may live in packages below eu.cloudhopper.mc too
     private static final List<String> EXCLUDED = List.of("java.", "javax.", "jdk.", "sun.",
             "eu.cloudhopper.mc.runtime.", "eu.cloudhopper.mc.annotations.");
+    // the beans of the API that functions return or receive as JSON
+    private static final Set<String> API_BEANS = Set.of(
+            "eu.cloudhopper.mc.runtime.PushTicket", "eu.cloudhopper.mc.runtime.PushEvent",
+            "eu.cloudhopper.mc.runtime.PushEvent.Type");
 
     private final Elements elements;
     private final Set<String> names = new LinkedHashSet<>();
@@ -103,7 +108,7 @@ final class BindingTypes {
         type.getTypeArguments().forEach(this::walk);
         TypeElement element = (TypeElement) type.asElement();
         String name = element.getQualifiedName().toString();
-        if (!visited.add(name) || EXCLUDED.stream().anyMatch(name::startsWith)) {
+        if (!visited.add(name) || (!API_BEANS.contains(name) && EXCLUDED.stream().anyMatch(name::startsWith))) {
             return;
         }
         names.add(elements.getBinaryName(element).toString());
