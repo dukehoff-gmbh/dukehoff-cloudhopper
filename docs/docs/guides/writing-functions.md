@@ -36,7 +36,7 @@ Which target applies which attribute is listed in the
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `name` | `String` | — | Unique function name in the deployment target |
-| `memory` | `int` | `128` | Memory limit in MB |
+| `memory` | `int` | `128` | Memory limit in MB; on GCP at least 256 ([why](../platforms/gcp.md#memory)) |
 | `timeout` | `int` | `30` | Maximum run time in seconds |
 | `minInstances` | `int` | `0` | Instances kept warm to reduce cold starts. GCP sets `min_instance_count`, AWS configures provisioned concurrency (see [AWS](../platforms/aws.md#minimum-instances)); warm instances are billed while idle. Not applied on the other targets |
 | `identity` | `String` | own identity | The identity the function runs as and its permissions are granted to (see [Identities and permissions](#identities-and-permissions)) |
