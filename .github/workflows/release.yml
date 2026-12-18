@@ -24,6 +24,8 @@ on:
 
 permissions:
   contents: write
+  # the image of the push gateway on ghcr.io
+  packages: write
 
 # one group per tag, so a dry run queued later never replaces a pending release
 concurrency:
@@ -157,6 +159,21 @@ jobs:
             sleep 20
           done
           echo "::error::deployment $id not validated after 20 minutes"; exit 1
+
+      # The push gateway of gcp-terraform (push.tf uses ghcr.io/dukehoff-gmbh/cloudhopper-push-gateway:<version>).
+      # Built on every run, pushed only for a release; the package must be public for Cloud Run to pull it.
+      - name: Push gateway image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/dukehoff-gmbh/cloudhopper-push-gateway:$VERSION
+          docker build --platform linux/amd64 -t "$image" push-gateway
+          if [ "$RELEASE" = true ]; then
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker push "$image"
+            echo "::notice::Pushed $image"
+          fi
 
       - name: GitHub release
         if: env.RELEASE == 'true'
