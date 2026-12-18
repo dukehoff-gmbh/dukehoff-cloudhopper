@@ -28,6 +28,7 @@ package eu.cloudhopper.mc.push.gateway;
 import eu.cloudhopper.mc.annotations.EventSource;
 import eu.cloudhopper.mc.provider.springboot.EventEndpoint;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -48,14 +49,26 @@ public class FunctionEndpoint implements EventEndpoint {
     static final String PUSH_EVENT = "eu.cloudhopper.push.v1.event";
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
+    /** Calls per function and event: Cloud Run answers 429 or 503 while it starts an instance. */
+    static final int ATTEMPTS = 5;
+
     private final String channel;
     private final List<String> urls;
     private final IdTokens idTokens;
+    private final Duration backoff;
 
     public FunctionEndpoint(String channel, List<String> urls, IdTokens idTokens) {
+        this(channel, urls, idTokens, Duration.ofSeconds(1));
+    }
+
+    /**
+     * @param backoff the wait before the second call; it doubles for each further call
+     */
+    FunctionEndpoint(String channel, List<String> urls, IdTokens idTokens, Duration backoff) {
         this.channel = channel;
         this.urls = List.copyOf(urls);
         this.idTokens = idTokens;
+        this.backoff = backoff;
     }
 
     @Override
@@ -78,20 +91,7 @@ public class FunctionEndpoint implements EventEndpoint {
         IOException failure = null;
         for (String url : urls) {
             try {
-                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30))
-                        .header("Authorization", "Bearer " + idTokens.token(url))
-                        .header("Content-Type", "application/json")
-                        .header("ce-specversion", "1.0")
-                        .header("ce-type", PUSH_EVENT)
-                        .POST(HttpRequest.BodyPublishers.ofString(body));
-                headers.forEach(request::header);
-                HttpResponse<String> response = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() >= 300) {
-                    throw new IOException("Function " + url + " answered " + response.statusCode());
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Interrupted while calling " + url, e);
+                call(url, body, headers);
             } catch (IOException e) {
                 // the other functions of the channel still get the event
                 failure = failure == null ? e : failure;
@@ -99,6 +99,75 @@ public class FunctionEndpoint implements EventEndpoint {
         }
         if (failure != null) {
             throw failure;
+        }
+    }
+
+    /**
+     * Calls one function, again after a network error, 429 or 5xx (a function that is starting or
+     * scaling), up to {@link #ATTEMPTS} times with the same {@code ce-id}.
+     */
+    private void call(String url, String body, Map<String, String> headers) throws IOException {
+        Duration wait = backoff;
+        for (int attempt = 1; ; attempt++) {
+            IOException failure = attempt(url, body, headers);
+            if (failure == null) {
+                return;
+            }
+            if (attempt >= ATTEMPTS) {
+                throw failure;
+            }
+            pause(url, wait);
+            wait = wait.multipliedBy(2);
+        }
+    }
+
+    /**
+     * Calls the function once.
+     *
+     * @return {@code null} on success, the failure if another call may succeed
+     * @throws IOException if another call would fail the same way (4xx other than 429), or on interrupt
+     */
+    private IOException attempt(String url, String body, Map<String, String> headers) throws IOException {
+        int status;
+        try {
+            status = send(url, body, headers);
+        } catch (InterruptedIOException e) {
+            throw e;
+        } catch (IOException e) {
+            return e;
+        }
+        if (status < 300) {
+            return null;
+        }
+        IOException failure = new IOException("Function " + url + " answered " + status);
+        if (status != 429 && status < 500) {
+            throw failure;
+        }
+        return failure;
+    }
+
+    private int send(String url, String body, Map<String, String> headers) throws IOException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Bearer " + idTokens.token(url))
+                .header("Content-Type", "application/json")
+                .header("ce-specversion", "1.0")
+                .header("ce-type", PUSH_EVENT)
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        headers.forEach(request::header);
+        try {
+            return HTTP.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Interrupted while calling " + url);
+        }
+    }
+
+    private static void pause(String url, Duration wait) throws IOException {
+        try {
+            Thread.sleep(wait);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Interrupted while calling " + url);
         }
     }
 }
