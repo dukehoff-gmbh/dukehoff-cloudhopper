@@ -79,7 +79,9 @@ Cloud Functions cannot hold WebSocket connections, so the generated Terraform
 - **Connect and disconnect** go from the gateway to the
   `@EventTrigger(source = PUSH)` functions as an HTTP call with an ID token of the
   gateway's service account, which gets `roles/run.invoker` on exactly these
-  functions. A failed call is not repeated.
+  functions. A call that fails with a network error, 429 or 5xx, as while a
+  function starts, is repeated up to four times within about 15 seconds, with the
+  same `ce-id`; then the event is dropped.
 - **One instance.** The gateway runs as at most one instance, so every message
   reaches every connection. Cloud Run allows up to 1000 requests per instance,
   so that is the most connections at once. A connection lasts at most an hour, the
