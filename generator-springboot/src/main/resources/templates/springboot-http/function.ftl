@@ -6,7 +6,7 @@ import ${handlerInfo.handlerFullyQualifiedName};
 import ${handlerInfo.inputTypeImport};
 import ${handlerInfo.outputTypeImport};
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,16 +18,19 @@ import org.springframework.web.bind.annotation.*;
  * them off with the property cloudhopper.functions.direct-endpoint=false.
  */
 @RestController
-@ConditionalOnProperty(name = "cloudhopper.functions.direct-endpoint", havingValue = "true", matchIfMissing = true)
 public class ${handlerInfo.handlerClassName}FunctionController extends SpringBootRequestHandler<${handlerInfo.inputType}, ${handlerInfo.outputType}> {
 
-    public ${handlerInfo.handlerClassName}FunctionController() {
+    private final boolean enabled;
+
+    // read at runtime, not with a condition: a native image evaluates conditions at build time
+    public ${handlerInfo.handlerClassName}FunctionController(@Value("${r"${cloudhopper.functions.direct-endpoint:true}"}") boolean enabled) {
         super(new ${handlerInfo.handlerClassName}(), "${handlerInfo.functionId}");
+        this.enabled = enabled;
     }
 
     @RequestMapping(path = "/functions/${handlerInfo.functionId}", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<?> invoke(<#if !noInput>@RequestBody(required = false) ${handlerInfo.inputType} input</#if>) {
-        if (!eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
+        if (!enabled || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
             return eu.cloudhopper.mc.provider.springboot.Identities.notServed();
         }
         return handle(<#if noInput>null<#else>input</#if>);

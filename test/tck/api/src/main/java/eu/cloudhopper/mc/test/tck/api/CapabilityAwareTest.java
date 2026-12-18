@@ -72,6 +72,21 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String LONG_HTTP_REQUESTS = "long-http-requests";
 
     /**
+     * A {@code byte[]} body receives binary content (e.g. {@code application/octet-stream}) byte
+     * for byte. Text, JSON and form bodies arrive unchanged on every target; the Azure Functions
+     * Java worker binds the body either as a string or as bytes, and as a string it decodes
+     * binary content as UTF-8.
+     */
+    String BINARY_REQUEST_BODIES = "binary-request-bodies";
+
+    /**
+     * Functions push to browsers over WebSocket ({@code @Push}): the binding deploys what the
+     * channel needs (e.g. a gateway service) and the connect and disconnect events reach the
+     * {@code @EventTrigger(source = PUSH)} function.
+     */
+    String PUSH = "push";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();

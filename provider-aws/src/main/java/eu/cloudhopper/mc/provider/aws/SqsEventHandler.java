@@ -26,6 +26,7 @@ package eu.cloudhopper.mc.provider.aws;
  */
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import eu.cloudhopper.mc.runtime.EventHandlerContext;
@@ -49,7 +50,9 @@ import java.util.Map;
  */
 public class SqsEventHandler<I, O> {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    private static final ObjectMapper objectMapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     private final CloudRequestHandler<I, O> handler;
     private final Class<I> inputType;

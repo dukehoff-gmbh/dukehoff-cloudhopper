@@ -13,7 +13,12 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * Auto-generated Spring Boot endpoint for the event-triggered function "${handlerInfo.functionId}"
+<#if eventSource == "PUSH">
+ * (push channel "${eventName}"): called when a browser connects to the channel or disconnects. There
+ * is no HTTP route: only the application's WebSocket endpoint reports these events.
+<#else>
  * (${eventSource?lower_case} "${eventName}"): POST the event data to /events/${handlerInfo.functionId}.
+</#if>
 <#if eventSource == "QUEUE">
  * With spring-boot-starter-kafka on the classpath and cloudhopper.events.broker=kafka, the function also
  * consumes the Kafka topic "${eventName}".
@@ -32,6 +37,7 @@ public class ${handlerInfo.handlerClassName}EventController extends SpringBootEv
         return "${unit}";
     }
 
+<#if eventSource != "PUSH">
     @PostMapping("/events/${handlerInfo.functionId}")
     public ResponseEntity<Void> onEvent(
             @RequestBody(required = false) String body,
@@ -41,4 +47,5 @@ public class ${handlerInfo.handlerClassName}EventController extends SpringBootEv
         }
         return handleEvent(body, headers.toSingleValueMap(), "${eventName}");
     }
+</#if>
 }

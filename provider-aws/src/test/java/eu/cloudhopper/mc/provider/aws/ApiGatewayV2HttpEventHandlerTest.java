@@ -129,4 +129,24 @@ class ApiGatewayV2HttpEventHandlerTest {
         assertEquals(400, response.getStatusCode());
         assertEquals("{\"error\":\"Invalid request body\"}", response.getBody());
     }
+
+    @Test
+    void aByteArrayBodyIsPassedUnchanged() throws Exception {
+        String json = "{ \"a\" :  1,\r\n \"n\": \"\u00fc\" }\n";
+        byte[] bytes = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(bytes,
+                ApiGatewayV2HttpEventHandler.input(json, false, byte[].class, new com.fasterxml.jackson.databind.ObjectMapper()));
+        byte[] binary = {0, (byte) 0xff, 10, 13};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(binary, ApiGatewayV2HttpEventHandler.input(
+                java.util.Base64.getEncoder().encodeToString(binary), true, byte[].class,
+                new com.fasterxml.jackson.databind.ObjectMapper()));
+    }
+
+    @Test
+    void aStringBodyIsTheTextNotAJsonString() throws Exception {
+        assertEquals("{\"a\": 1}", ApiGatewayV2HttpEventHandler.input("{\"a\": 1}", false, String.class,
+                new com.fasterxml.jackson.databind.ObjectMapper()));
+        assertEquals(null, ApiGatewayV2HttpEventHandler.input(null, false, String.class,
+                new com.fasterxml.jackson.databind.ObjectMapper()));
+    }
 }

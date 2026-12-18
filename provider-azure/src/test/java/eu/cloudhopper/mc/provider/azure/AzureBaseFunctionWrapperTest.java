@@ -79,4 +79,25 @@ class AzureBaseFunctionWrapperTest {
         assertEquals("hello", AzureBaseFunctionWrapper.functionId("hello_scheduled"));
         assertEquals(null, AzureBaseFunctionWrapper.functionId(null));
     }
+
+    @Test
+    void bodyBytesFromABinaryOrAStringBinding() {
+        byte[] binary = {0, (byte) 0xff, 10};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(binary,
+                AzureBaseFunctionWrapper.bodyBytes(java.util.Optional.of(binary)));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(binary, AzureBaseFunctionWrapper.bodyBytes(binary));
+        org.junit.jupiter.api.Assertions.assertArrayEquals("\u00fc".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                AzureBaseFunctionWrapper.bodyBytes("\u00fc"));
+        org.junit.jupiter.api.Assertions.assertNull(AzureBaseFunctionWrapper.bodyBytes(java.util.Optional.empty()));
+        org.junit.jupiter.api.Assertions.assertNull(AzureBaseFunctionWrapper.bodyBytes(null));
+    }
+
+    public record Order(String item, int quantity) {
+    }
+
+    @Test
+    void ignoresPropertiesTheInputTypeDoesNotHave() throws Exception {
+        assertEquals(new Order("book", 2), wrapper.objectMapper.readValue(
+                "{\"item\":\"book\",\"quantity\":2,\"gift\":true,\"note\":{\"text\":\"x\"}}", Order.class));
+    }
 }

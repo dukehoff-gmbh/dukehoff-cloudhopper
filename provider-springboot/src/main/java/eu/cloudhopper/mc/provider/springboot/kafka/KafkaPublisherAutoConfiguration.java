@@ -27,17 +27,19 @@ package eu.cloudhopper.mc.provider.springboot.kafka;
 
 
 import eu.cloudhopper.mc.provider.springboot.publisher.KafkaPublisherFactory;
-import eu.cloudhopper.mc.runtime.spi.PublisherFactory;
+import eu.cloudhopper.mc.provider.springboot.publisher.NamedPublisherFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.kafka.core.KafkaOperations;
 
 /**
  * {@code cloudhopper.publisher=kafka}: {@code @Queue} publishers send to the Kafka topic of the
- * queue, without the Kafka listeners of {@code cloudhopper.events.broker=kafka}. For platforms
+ * queue, without the Kafka listeners of {@code cloudhopper.events.broker=kafka}. The factory is
+ * offered whenever Kafka is on the classpath; {@code PublisherAutoConfiguration} chooses it at
+ * runtime, so that the property also works in a native image. For platforms
  * that deliver the topics to {@code /events/<function>} themselves, such as Knative with a
  * {@code KafkaSource}.
  */
@@ -46,12 +48,12 @@ import org.springframework.kafka.core.KafkaOperations;
         "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
         "eu.cloudhopper.mc.provider.springboot.kafka.KafkaEventDeliveryAutoConfiguration"})
 @ConditionalOnClass(name = "org.springframework.kafka.core.KafkaOperations")
-@ConditionalOnProperty(name = "cloudhopper.publisher", havingValue = "kafka")
+@ImportRuntimeHints(KafkaRuntimeHints.class)
 public class KafkaPublisherAutoConfiguration {
 
+    /** Chosen at runtime by {@code PublisherAutoConfiguration}, also in a native image. */
     @Bean
-    @ConditionalOnMissingBean(PublisherFactory.class)
-    PublisherFactory cloudhopperKafkaOnlyPublisherFactory(KafkaOperations<?, ?> kafka) {
-        return new KafkaPublisherFactory(kafka);
+    NamedPublisherFactory cloudhopperKafkaPublisherFactory(ObjectProvider<KafkaOperations<?, ?>> kafka) {
+        return new NamedPublisherFactory("kafka", () -> new KafkaPublisherFactory(kafka.getObject()));
     }
 }

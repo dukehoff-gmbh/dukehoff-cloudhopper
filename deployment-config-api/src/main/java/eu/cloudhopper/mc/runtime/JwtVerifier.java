@@ -60,6 +60,8 @@ import java.util.logging.Logger;
  * Unsigned tokens ({@code alg: none}), symmetric algorithms and tokens with critical header
  * parameters are refused. The claims {@code iss}, {@code aud} (or {@code client_id}, as in Amazon
  * Cognito access tokens), {@code exp} and {@code nbf} are checked with a clock skew of a minute.
+ * Only a verifier created with {@code acceptUnsigned} also accepts unsigned tokens, as the
+ * Firebase Auth emulator issues them, and checks their claims the same way.
  */
 final class JwtVerifier {
 
@@ -115,12 +117,22 @@ final class JwtVerifier {
     private final String audience;
     private final KeySource keys;
     private final Clock clock;
+    private final boolean acceptUnsigned;
 
     JwtVerifier(String issuer, String audience, KeySource keys, Clock clock) {
+        this(issuer, audience, keys, clock, false);
+    }
+
+    /**
+     * @param acceptUnsigned whether unsigned tokens ({@code alg: none}, empty signature) are
+     *                       accepted: only for the Firebase Auth emulator, never in production
+     */
+    JwtVerifier(String issuer, String audience, KeySource keys, Clock clock, boolean acceptUnsigned) {
         this.issuer = Objects.requireNonNull(issuer);
         this.audience = Objects.requireNonNull(audience);
         this.keys = Objects.requireNonNull(keys);
         this.clock = Objects.requireNonNull(clock);
+        this.acceptUnsigned = acceptUnsigned;
     }
 
     /**
@@ -130,12 +142,21 @@ final class JwtVerifier {
      */
     Claims verify(String token) throws InvalidTokenException {
         String[] parts = token.split("\\.", -1);
-        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty() || parts[2].isEmpty()) {
+        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty()) {
             throw new InvalidTokenException("not a signed JWT");
         }
         Map<String, Object> header = json(parts[0], "header");
         if (header.containsKey("crit")) {
             throw new InvalidTokenException("critical header parameters are not supported");
+        }
+        if (acceptUnsigned && "none".equals(header.get("alg")) && parts[2].isEmpty()) {
+            Claims claims = checkClaims(json(parts[1], "payload"));
+            LOG.warning("Accepted an UNSIGNED token of " + printable(claims.getSubject())
+                    + " (Firebase Auth emulator mode, cloudhopper.auth.emulator): never use this in production");
+            return claims;
+        }
+        if (parts[2].isEmpty()) {
+            throw new InvalidTokenException("not a signed JWT");
         }
         Algorithm algorithm;
         try {
@@ -165,7 +186,10 @@ final class JwtVerifier {
             throw new InvalidTokenException("signature does not match");
         }
 
-        Map<String, Object> claims = json(parts[1], "payload");
+        return checkClaims(json(parts[1], "payload"));
+    }
+
+    private Claims checkClaims(Map<String, Object> claims) throws InvalidTokenException {
         if (!issuer.equals(claims.get("iss"))) {
             throw new InvalidTokenException("issuer " + printable(claims.get("iss")) + " is not " + issuer);
         }

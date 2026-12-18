@@ -41,5 +41,12 @@ public enum EventSource {
      * object created or overwritten in it and receives a
      * {@link eu.cloudhopper.mc.runtime.StorageEvent} as its body parameter.
      */
-    STORAGE
+    STORAGE,
+
+    /**
+     * A push channel ({@link Push}). The function is invoked when a browser connects to the
+     * channel or disconnects from it and receives a {@link eu.cloudhopper.mc.runtime.PushEvent}
+     * as its body parameter.
+     */
+    PUSH
 }

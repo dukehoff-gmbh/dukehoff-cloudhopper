@@ -61,6 +61,15 @@ public class HttpRegisterPlayerCompatibilityTest implements FeatureAwareTest {
         Assert.assertEquals(123, player.getId());
         Assert.assertEquals("Toni", player.getName());
         Assert.assertEquals(5, player.getRanking());
+
+        // properties the input type does not have are ignored on every target, e.g. from a newer client
+        String withUnknown = "{\"id\":0,\"name\":\"Toni\",\"ranking\":5,\"nickname\":\"T\",\"profile\":{\"since\":2024}}";
+        HttpClientHelper.HttpResponse lenient = HttpClientHelper.post(uri, withUnknown);
+        System.out.println("📩 Response to a body with unknown properties: " + lenient.getStatusCode() + " " + lenient.getBody());
+        Assert.assertEquals("a body with unknown properties was rejected", 200, lenient.getStatusCode());
+        Player same = mapper.readValue(lenient.getBody(), Player.class);
+        Assert.assertEquals("Toni", same.getName());
+        Assert.assertEquals(5, same.getRanking());
     }
 
     @Override

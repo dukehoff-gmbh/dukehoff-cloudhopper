@@ -37,6 +37,7 @@ import eu.cloudhopper.mc.runtime.EventHandlerContext;
 import eu.cloudhopper.mc.runtime.EventMetadata;
 import eu.cloudhopper.mc.runtime.FunctionException;
 import eu.cloudhopper.mc.runtime.HandlerContext;
+import eu.cloudhopper.mc.runtime.PushEvent;
 import eu.cloudhopper.mc.runtime.StorageEvent;
 import java.time.Instant;
 import java.io.IOException;
@@ -418,6 +419,31 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void onGcpFunctionsGetAtLeast256Mb() {
+        String source = ""
+                + "package com.example;\n"
+                + "import eu.cloudhopper.mc.annotations.*;\n"
+                + "public class Sizes {\n"
+                + "  @Function(name=\"small\") public String small() { return null; }\n"
+                + "  @Function(name=\"tiny\", memory=192) public String tiny() { return null; }\n"
+                + "  @Function(name=\"large\", memory=512) public String large() { return null; }\n"
+                + "}\n";
+        Compilation gcp = javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=gcp-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Sizes", source));
+        assertThat(gcp).succeeded();
+        assertThat(gcp).hadNoteContaining("Generator 'gcp-terraform' deploys 2 function(s) with 256 MB instead of less:"
+                + " small (128 MB), tiny (192 MB)");
+
+        Compilation aws = javac().withProcessors(new ServerlessFunctionProcessor())
+                .withOptions("-AgeneratorId=aws-terraform")
+                .compile(JavaFileObjects.forSourceString("com.example.Sizes", source));
+        assertThat(aws).succeeded();
+        org.junit.jupiter.api.Assertions.assertTrue(aws.notes().stream()
+                .noneMatch(n -> n.getMessage(null).contains("instead of less")));
+    }
+
+    @Test
     public void aNativeImageHasOneArchitectureAndNoSnapStart() {
         String source = ""
                 + "package com.example;\n"
@@ -457,7 +483,8 @@ public class ServerlessFunctionProcessorTest {
                 + "  public static class Note { public Note[] replies; }\n"
                 + "  public record Receipt(double total, Optional<Order> order) { }\n"
                 + "  public static class Unused { }\n"
-                + "  public Receipt order(Order order, eu.cloudhopper.mc.runtime.Publisher<Stock> stock, eu.cloudhopper.mc.runtime.HandlerContext context) { return null; }\n"
+                + "  public Receipt order(Order order, eu.cloudhopper.mc.runtime.Publisher<Stock> stock, eu.cloudhopper.mc.runtime.HandlerContext context,\n"
+                + "      eu.cloudhopper.mc.runtime.PushChannel<Item> push, eu.cloudhopper.mc.runtime.PushEvent event) { return null; }\n"
                 + "  public static class Stock { public int count; }\n"
                 + "}\n";
         List<String> found = new java.util.ArrayList<>();
@@ -491,7 +518,8 @@ public class ServerlessFunctionProcessorTest {
         assertThat(compilation).succeeded();
         org.junit.jupiter.api.Assertions.assertEquals(java.util.Set.of("com.example.Shop$Receipt", "com.example.Shop$Order",
                 "com.example.Shop$Item", "com.example.Shop$Price", "com.example.Shop$Currency", "com.example.Shop$Note",
-                "com.example.Shop$Stock"), java.util.Set.copyOf(found));
+                "com.example.Shop$Stock", "eu.cloudhopper.mc.runtime.PushEvent", "eu.cloudhopper.mc.runtime.PushEvent$Type"),
+                java.util.Set.copyOf(found));
     }
 
     @Test
@@ -828,6 +856,124 @@ public class ServerlessFunctionProcessorTest {
                         + "  public void on(String content) { }\n"
                         + "}\n"));
         assertThat(compilation).hadErrorContaining("receives a eu.cloudhopper.mc.runtime.StorageEvent");
+    }
+
+    @Test
+    public void pushParametersUseThePushChannelFactory() throws Exception {
+        CloudRequestHandler<String, String> handler = compileAndLoad("com.example.GameService", ""
+                + "package com.example;\n"
+                + "import eu.cloudhopper.mc.annotations.*;\n"
+                + "import eu.cloudhopper.mc.runtime.*;\n"
+                + "public class GameService {\n"
+                + "  @Function(name=\"move\")\n"
+                + "  public String move(String game, @Push(name=\"games\") PushChannel<String> games) {\n"
+                + "    games.send(\"game-\" + game, 7, \"moved\");\n"
+                + "    return games.ticket(\"user-1\", \"game-\" + game).getUrl();\n"
+                + "  }\n"
+                + "}\n",
+                "com.example.GameService_move_Handler");
+
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        eu.cloudhopper.mc.runtime.PushChannels.setFactory(new eu.cloudhopper.mc.runtime.spi.PushChannelFactory() {
+            @Override
+            public <T> eu.cloudhopper.mc.runtime.PushChannel<T> channel(String name) {
+                return new eu.cloudhopper.mc.runtime.PushChannel<>() {
+                    @Override
+                    public eu.cloudhopper.mc.runtime.PushTicket ticket(String subject, java.util.Collection<String> topics) {
+                        calls.add(name + "|ticket|" + subject + "|" + topics);
+                        return new eu.cloudhopper.mc.runtime.PushTicket("ws://push/" + name, 0);
+                    }
+
+                    @Override
+                    public void send(String topic, long version, T data) {
+                        calls.add(name + "|send|" + topic + "|" + version + "|" + data);
+                    }
+                };
+            }
+        });
+        try {
+            assertEquals("ws://push/games", handler.handleRequest("g1", Map.of(), Map.of(), null));
+            assertEquals(java.util.List.of("games|send|game-g1|7|moved", "games|ticket|user-1|[game-g1]"), calls);
+        } finally {
+            eu.cloudhopper.mc.runtime.PushChannels.setFactory(null);
+        }
+    }
+
+    @Test
+    public void pushFunctionsReceiveAPushEvent() throws Exception {
+        CloudRequestHandler<PushEvent, String> handler = compileAndLoad("com.example.PresenceService", ""
+                + "package com.example;\n"
+                + "import eu.cloudhopper.mc.annotations.*;\n"
+                + "import eu.cloudhopper.mc.runtime.*;\n"
+                + "public class PresenceService {\n"
+                + "  @Function(name=\"presence\")\n"
+                + "  @EventTrigger(source=EventSource.PUSH, name=\"games\")\n"
+                + "  public String presence(PushEvent event) {\n"
+                + "    return event.getType() + \":\" + event.getSubject() + \":\" + event.getTopics();\n"
+                + "  }\n"
+                + "  @Function(name=\"watch\")\n"
+                + "  public PushTicket watch(String id, @Push(name=\"games\") PushChannel<String> games) {\n"
+                + "    return games.ticket(\"user\", id);\n"
+                + "  }\n"
+                + "}\n",
+                "com.example.PresenceService_presence_Handler");
+        assertEquals("CONNECTED:user-1:[game-1]", handler.handleRequest(new PushEvent(PushEvent.Type.CONNECTED,
+                "games", "c1", "user-1", java.util.List.of("game-1")), null));
+    }
+
+    @Test
+    public void pushFunctionsCannotTakeOtherBodies() {
+        Compilation compilation = javac()
+                .withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.BadPresence", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "import eu.cloudhopper.mc.runtime.PushChannel;\n"
+                        + "public class BadPresence {\n"
+                        + "  @Function(name=\"bad\")\n"
+                        + "  @EventTrigger(source=EventSource.PUSH, name=\"games\")\n"
+                        + "  public void on(String content, @Push(name=\"games\") PushChannel<String> games) { }\n"
+                        + "}\n"));
+        assertThat(compilation).hadErrorContaining("receives a eu.cloudhopper.mc.runtime.PushEvent");
+    }
+
+    @Test
+    public void pushParametersNeedThePushChannelTypeAndAValidName() {
+        Compilation wrongType = javac().withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.WrongPush", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "public class WrongPush {\n"
+                        + "  @Function(name=\"wrong\")\n"
+                        + "  public void f(@Push(name=\"games\") String games) { }\n"
+                        + "}\n"));
+        assertThat(wrongType).hadErrorContaining("@Push on parameter 'games' of f needs the type PushChannel<T>");
+
+        Compilation wrongName = javac().withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.WrongPushName", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "import eu.cloudhopper.mc.runtime.PushChannel;\n"
+                        + "public class WrongPushName {\n"
+                        + "  @Function(name=\"wrong\")\n"
+                        + "  public void f(@Push(name=\"Games\") PushChannel<String> games) { }\n"
+                        + "}\n"));
+        assertThat(wrongName).hadErrorContaining("@Push(name = \"Games\") on f: use 3 to 63 lowercase letters");
+    }
+
+    @Test
+    public void pushTriggersNeedAChannelThatHandsOutTickets() {
+        Compilation compilation = javac().withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.LonelyPresence", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "import eu.cloudhopper.mc.runtime.PushEvent;\n"
+                        + "public class LonelyPresence {\n"
+                        + "  @Function(name=\"presence\")\n"
+                        + "  @EventTrigger(source=EventSource.PUSH, name=\"games\")\n"
+                        + "  public void on(PushEvent event) { }\n"
+                        + "}\n"));
+        assertThat(compilation).hadErrorContaining("no function of the project has a parameter @Push(name = \"games\")");
     }
 
     /** A platform context with fixed values. */

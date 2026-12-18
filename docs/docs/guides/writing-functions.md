@@ -36,7 +36,7 @@ Which target applies which attribute is listed in the
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `name` | `String` | — | Unique function name in the deployment target |
-| `memory` | `int` | `128` | Memory limit in MB |
+| `memory` | `int` | `128` | Memory limit in MB; on GCP at least 256 ([why](../platforms/gcp.md#memory)) |
 | `timeout` | `int` | `30` | Maximum run time in seconds |
 | `minInstances` | `int` | `0` | Instances kept warm to reduce cold starts. GCP sets `min_instance_count`, AWS configures provisioned concurrency (see [AWS](../platforms/aws.md#minimum-instances)); warm instances are billed while idle. Not applied on the other targets |
 | `identity` | `String` | own identity | The identity the function runs as and its permissions are granted to (see [Identities and permissions](#identities-and-permissions)) |
@@ -104,12 +104,13 @@ example a Kubernetes `CronJob` or the platform's cron trigger. Set
 
 ### `@EventTrigger`
 
-Invokes the function once for each event from a queue or a storage bucket.
+Invokes the function once for each event from a queue or a storage bucket, or when
+a browser connects to a [push channel](#pushing-to-browsers) or disconnects.
 
 | Attribute | Default | Description |
 |-----------|---------|-------------|
-| `source` | — (required) | `EventSource.QUEUE` or `EventSource.STORAGE` |
-| `name` | — (required) | Name of the queue or bucket: 3 to 63 lowercase letters, digits and single hyphens, starting with a letter |
+| `source` | — (required) | `EventSource.QUEUE`, `EventSource.STORAGE` or `EventSource.PUSH` |
+| `name` | — (required) | Name of the queue, bucket or push channel: 3 to 63 lowercase letters, digits and single hyphens, starting with a letter |
 | `create` | `true` | `true` creates the queue or bucket with the function; `false` connects to an existing one of that name (AWS and GCP; the other targets ignore it) |
 
 Delivery is **at least once**: when the function throws, the platform delivers
@@ -200,7 +201,7 @@ before calling your method.
 
 | Annotation | Binds to | Notes |
 |------------|----------|-------|
-| `@RequestBody` | The deserialized request body | At most one per method |
+| `@RequestBody` | The deserialized request body; as sent for `byte[]` and `String`, see [The body as it was sent](#the-body-as-it-was-sent) | At most one per method |
 | `@PathParam("id")` | A path template variable | Blank value → the parameter name is used |
 | `@QueryParam("q")` | A query string parameter | Blank value → the parameter name is used |
 | `@HeaderParam("X-Token")` | An HTTP request header | The header name is **required** and matched case-insensitively |
@@ -233,6 +234,40 @@ The method's return value becomes the response body, as JSON with status 200.
 Body and return value can be parameterized types such as
 `Map<String, List<String>>`. Other statuses and response headers are described in
 [Responses](#responses).
+
+Every target maps bodies, return values and queue messages with Jackson, so the
+JSON is the same everywhere: `null` values are written as `null`, records by their
+components, other classes by their getters and public fields, and numbers by their
+Java type (a `double` 2 as `2.0`, an `int` 2 as `2`). JavaScript runtimes write
+both as `2`: if clients compare the text of a response, for example in tests
+ported from a Node.js backend, use an integral type for integral values.
+Properties in a body or queue message that the input type does not have are
+ignored, so an older function accepts what a newer client sends.
+
+### The body as it was sent
+
+A body of type `byte[]` gets the request body byte for byte, one of type `String`
+the body decoded as UTF-8. Neither is parsed as JSON, whatever the
+`Content-Type`; an empty body is `null`. This is what a webhook's signature check
+needs, since the provider signs the bytes it sent and parsing and re-serializing
+the JSON does not reproduce them. On `azure-terraform` this holds for text, JSON and
+form bodies; binary content such as `application/octet-stream` arrives decoded as
+UTF-8, because the Azure Functions Java worker binds the body either as a string or
+as bytes:
+
+```java
+@Function(name = "paymentWebhook")
+@HttpTrigger(method = "POST", path = "/webhooks/payment")
+public HttpResponse<Void> webhook(@RequestBody byte[] payload,
+                                  @HeaderParam("Signature") String signature) throws IOException {
+    if (!signatures.valid(payload, signature)) {
+        throw new HttpStatusException(400, "invalid signature");
+    }
+    Event event = mapper.readValue(payload, Event.class);   // parse after the check
+    // ...
+    return HttpResponse.noContent();
+}
+```
 
 A method may declare checked exceptions (`throws IOException`). Any exception the
 method throws fails the invocation: an HTTP call answers with a server error (see
@@ -333,6 +368,20 @@ cloudhopper_config = {
 }
 ```
 
+For Firebase Authentication, the issuer and audience come from the Firebase
+project ID; the key set is found through the issuer's discovery document:
+
+```hcl
+cloudhopper_config = {
+  "cloudhopper.auth.issuer"   = "https://securetoken.google.com/my-project"
+  "cloudhopper.auth.audience" = "my-project"
+}
+```
+
+The client sends the ID token from `getIdToken()` of the signed-in user. Firebase
+ID tokens carry no scopes; custom claims set with the Admin SDK are read with
+`@ClaimParam` or `Claims`, and the user ID is `sub`.
+
 - Tokens are signed JWTs with RS256, RS384, RS512, ES256, ES384 or ES512.
   Unsigned tokens, tokens signed with a shared secret (HS256) and RSA keys
   shorter than 2048 bits are refused. `exp` is required; `exp` and `nbf` allow
@@ -347,6 +396,21 @@ cloudhopper_config = {
   `List<String>`; a claim the token does not have is `null`. `Claims` reads any
   claim, e.g. `getSubject()`, `getString("email")`, `getStringList("groups")`.
 - The reason a token was refused goes to the log, not to the client.
+- For local runs and tests against the Firebase Auth emulator, which issues
+  unsigned tokens, `cloudhopper.auth.emulator=true` accepts them: on the Spring
+  Boot runtime only, and only when the environment variable
+  `FIREBASE_AUTH_EMULATOR_HOST` is set, as for the Firebase SDKs. Issuer,
+  audience and expiry are still checked, and every accepted unsigned token is
+  logged as a warning. The cloud runtimes (AWS, Azure, GCP) ignore the property.
+  `knative` and `scaleway-terraform` run the Spring Boot runtime as well: never
+  set both values in a deployment, since anyone could then forge a token.
+
+  ```bash
+  FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 CLOUDHOPPER_AUTH_EMULATOR=true \
+  CLOUDHOPPER_AUTH_ISSUER=https://securetoken.google.com/demo-project \
+  CLOUDHOPPER_AUTH_AUDIENCE=demo-project \
+  java -jar target/my-function-1.0-SNAPSHOT-springboot-http.jar
+  ```
 - The check runs in the function, on every target. A deployment with an
   authenticated route needs `cloudhopper.auth.issuer` and
   `cloudhopper.auth.audience`; on AWS and GCP, Terraform refuses to plan without
@@ -409,6 +473,99 @@ start, and SDKs often conflict with the
 dependencies of the project. The cloud APIs these clients call are stable and
 versioned. An implementation based on an SDK can replace them through the
 `eu.cloudhopper.mc.runtime.spi.PublisherFactory` service interface.
+
+---
+
+## Pushing to browsers
+
+A function sends messages to browsers over WebSocket through a `PushChannel`
+parameter annotated with `@Push`. A channel has topics, created on use, such as one
+per game or per document. Messages go from the server to the browser only:
+browsers write through HTTP functions as usual.
+
+```java
+// 1. Who may receive what: an HTTP function of yours hands out a ticket
+@Function(name = "watchGame")
+@HttpTrigger(path = "/games/{id}/watch", method = "POST", authenticated = true)
+public PushTicket watch(@PathParam("id") String id, Claims claims,
+                        @Push(name = "games") PushChannel<GameState> games) {
+    if (!isPlayer(id, claims.getSubject())) {
+        throw new HttpStatusException(403, "not a player of this game");
+    }
+    return games.ticket(claims.getSubject(), "game-" + id);
+}
+
+// 2. Any function sends to a topic
+@Function(name = "move")
+@HttpTrigger(path = "/games/{id}/moves", method = "POST", authenticated = true)
+public GameState move(@PathParam("id") String id, Move move,
+                      @Push(name = "games") PushChannel<GameState> games) {
+    GameState state = apply(id, move);
+    games.send("game-" + id, state.version(), state);
+    return state;
+}
+
+// 3. Optional: called when a browser connects or disconnects
+@Function(name = "presence")
+@EventTrigger(source = EventSource.PUSH, name = "games")
+public void presence(PushEvent event) {
+    // event.getType(): CONNECTED or DISCONNECTED; getSubject(), getTopics(), getConnectionId()
+}
+```
+
+The ticket is JSON, `{"url": "wss://…?token=…", "expiresAt": 1765900000}`. Its URL
+contains a token that is valid for two minutes, so the browser connects right away.
+The browser needs no library:
+
+```js
+async function watchGame(id, token, onState) {
+  let version = -1;
+  const load = async () => {
+    // the current state over HTTP, after every (re)connect
+    const state = await (await fetch(`/games/${id}`, { headers: { Authorization: `Bearer ${token}` } })).json();
+    if (state.version > version) { version = state.version; onState(state); }
+  };
+  const connect = async () => {
+    const ticket = await (await fetch(`/games/${id}/watch`,
+        { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).json();
+    const socket = new WebSocket(ticket.url);
+    socket.onopen = load;
+    socket.onmessage = (e) => {
+      const message = JSON.parse(e.data);          // {topic, version, data}
+      if (message.version > version) { version = message.version; onState(message.data); }
+    };
+    socket.onclose = () => setTimeout(connect, 1000 + Math.random() * 2000);
+  };
+  await connect();
+}
+```
+
+- **Messages arrive in the envelope `{"topic", "version", "data"}`.** `data` is the
+  message as JSON, `version` is the number given to `send`. Use a number that grows
+  with the state, so the browser can ignore messages that are older than what it
+  has.
+- **Delivery is best effort.** A browser receives what is sent to its topics after
+  its connection is open. Nothing is stored for browsers that are not connected.
+  Connections end regularly (platform time limits, networks, deployments). A
+  browser that reconnects loads the current state over HTTP, as above, and
+  continues from its version.
+- **The ticket decides the topics.** `ticket(subject, topics...)` names who
+  connects and which topics the connection receives. The browser cannot add any.
+  Check permissions in the function that hands out the ticket. Topic names are 1 to
+  128 letters, digits and `. _ : -`.
+- **Connect and disconnect** reach the `@EventTrigger(source = PUSH)` functions of
+  the channel, with the subject and topics of the ticket. A connection that breaks
+  off without a close is reported when the platform notices, which can take a
+  while. The connection's own connect event may arrive before it can receive
+  messages, so the function should not rely on reaching it.
+- **Errors:** `ticket` and `send` throw `IllegalArgumentException` for invalid topic
+  names and `PushException` if the channel is not available.
+
+Which targets support `@Push` is listed in the
+[support matrix](../platforms/generator-overview.md#support-matrix). How a target
+runs the connections, and its limits, is described on its page, e.g.
+[Spring Boot](../platforms/springboot.md#push-to-browsers) and
+[GCP](../platforms/gcp.md#push-to-browsers).
 
 ---
 

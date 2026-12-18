@@ -29,6 +29,9 @@ The project contains the `@SpringBootApplication` class (the archetype creates i
 in `src/main/springboot-http`), and the profile builds an executable jar,
 `<artifactId>-<version>-springboot-http.jar`, which the Dockerfile packages.
 Like on the other targets, a `String` result is returned as JSON (`"pong"`).
+It listens on port 8080, like a Spring Boot application by default: set
+`server.port` to change it, as an argument (`--server.port=8081`), in
+`application.properties` or as the environment variable `SERVER_PORT`.
 
 The target requires Spring Boot 4 (the archetype uses 4.1). The web starter is
 `spring-boot-starter-webmvc`, and Spring MVC serializes with Jackson 3
@@ -49,6 +52,31 @@ application, for platforms that deliver them to `POST /events/<function name>`
 themselves. A `PublisherFactory` of another runtime module on the classpath, such
 as the SQS publisher of `provider-s3-sqs`, takes precedence over in-process delivery;
 `cloudhopper.publisher=in-process` keeps in-process delivery anyway.
+
+## Push to browsers
+
+[Push channels](../guides/writing-functions.md#pushing-to-browsers) run in the
+application. Browsers connect to the WebSocket endpoint
+`/cloudhopper/push/<channel>`, and the application keeps the connections in memory
+and calls the `@EventTrigger(source = PUSH)` functions in the background, once per
+connect and disconnect. There is no HTTP route for these events.
+
+- **One instance.** A message reaches the browsers connected to the instance that
+  sends it. Several instances behind a load balancer would each reach only their
+  own browsers, so run a single instance for push.
+- **`cloudhopper.push.key`** (Base64, at least 32 bytes) signs the tickets. Without
+  it the application creates a key when it starts. Tickets are then valid only
+  until it stops, which is fine for one instance.
+- **`cloudhopper.push.url`** sets the start of the ticket URLs, e.g.
+  `wss://app.example.com`. Without it the URL is built from the request that asks
+  for the ticket (`ws://` for HTTP, `wss://` for HTTPS), as a proxy reports it in
+  `X-Forwarded-Proto` and `X-Forwarded-Host`. A ticket handed out outside an HTTP
+  request (a scheduled or event function) needs the property.
+- A proxy in front of the application must pass WebSocket upgrades on.
+  The application pings every connection every 30 seconds, so idle connections
+  stay open through proxies with idle timeouts.
+- Pages of any origin can connect: the token in the URL authorizes the
+  connection, not the origin.
 
 ## Buckets
 
@@ -150,6 +178,10 @@ docker build -t my-app -f target/deployment/springboot-http/shared-resources_doc
   `--build-arg NATIVE_IMAGE_OPTIONS=-J-Xmx3g` (slower).
 - The image is built for the platform of the build; `docker build --platform` selects another
   one, which runs emulated and is much slower.
+- Spring AOT fixes the application's conditions at build time. Cloudhopper's own switches
+  (`cloudhopper.publisher`, `cloudhopper.events.broker`, `cloudhopper.push.key`, `cloudhopper.push.url`, `cloudhopper.schedules.in-process`,
+  `cloudhopper.schedules.endpoint`, `cloudhopper.functions.direct-endpoint`) are read at runtime,
+  so one image serves every deployment; conditions in your own code are fixed by the build.
 - Jackson binds the functions' body, result and queue message types reflectively, and Spring AOT
   does not see them behind the generated controllers. The annotation processor generates the
   reflection configuration for these types and the types they contain
@@ -180,7 +212,7 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-springboot` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-springboot` | compile | Base classes of the generated controllers (`SpringBootRequestHandler`, `SpringBootEventHandler`), the publishers (in-process, Kafka) and the Kafka delivery (`cloudhopper.events.broker=kafka`) |
+| `eu.cloudhopper.mc:provider-springboot` | compile | Base classes of the generated controllers (`SpringBootRequestHandler`, `SpringBootEventHandler`), the publishers (in-process, Kafka), the Kafka delivery (`cloudhopper.events.broker=kafka`) and the push channels (WebSocket, with `spring-boot-websocket`) |
 | `eu.cloudhopper.mc:provider-http` | compile | `HandlerContext` for HTTP services |
 | `org.springframework.boot:spring-boot-starter-webmvc` | compile | Spring MVC |
 | `org.springframework.boot:spring-boot-starter-kafka` | compile, optional | Only for queues from Kafka |

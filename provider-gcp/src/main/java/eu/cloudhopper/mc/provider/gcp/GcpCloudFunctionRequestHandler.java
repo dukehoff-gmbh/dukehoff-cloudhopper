@@ -26,12 +26,15 @@ package eu.cloudhopper.mc.provider.gcp;
  */
 import eu.cloudhopper.mc.runtime.Headers;
 import eu.cloudhopper.mc.runtime.HttpReply;
+import eu.cloudhopper.mc.runtime.RequestBodies;
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import eu.cloudhopper.mc.runtime.HandlerContext;
-import com.google.gson.Gson;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.reflect.TypeToken;
 
 import com.google.gson.JsonObject;
@@ -71,6 +74,12 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
     /** The CloudEvent type Eventarc sets for objects created or overwritten in Cloud Storage. */
     private static final String STORAGE_OBJECT_FINALIZED = "google.cloud.storage.object.v1.finalized";
 
+    /**
+     * The CloudEvent type the push gateway sets when a browser connects or disconnects
+     * ({@code @EventTrigger(source = PUSH)}); the body is the {@link eu.cloudhopper.mc.runtime.PushEvent}.
+     */
+    public static final String PUSH_EVENT = "eu.cloudhopper.push.v1.event";
+
     private static final Logger LOG = Logger.getLogger(GcpCloudFunctionRequestHandler.class.getName());
 
     /** The CORS policy of the deployment (cloudhopper_cors), {@code null} without one. */
@@ -79,7 +88,13 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
 
     private final CloudRequestHandler<I, O> handler;
     private final Type inputType;
-    private final Gson gson = new Gson();
+
+    /**
+     * Bodies, replies and queue messages, as on the other targets (Jackson). Unknown properties
+     * in a body are ignored, as on springboot-http and as on GCP before.
+     */
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     /**
      * Constructs a new request handler for GCP Cloud Functions.
@@ -140,6 +155,10 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
             handleStorageEvent(request, response);
             return;
         }
+        if (PUSH_EVENT.equals(request.getFirstHeader("ce-type").orElse(null))) {
+            handlePushEvent(request, response);
+            return;
+        }
         I input;
         try {
             input = parseInput(request);
@@ -166,7 +185,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         try {
             O output = handler.handleRequest(input, pathParams, queryParams,
                     headers(request, routePattern != null && !routePattern.isBlank()), new GcpContextAdapter(request));
-            reply = HttpReply.of(output, gson::toJson);
+            reply = HttpReply.of(output, GcpCloudFunctionRequestHandler::json);
         } catch (RuntimeException e) {
             reply = HttpReply.of(e);
             if (reply.isUnexpected()) {
@@ -183,7 +202,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
      * error status, so that Pub/Sub delivers the message again.
      */
     private void handlePubSubEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
+        String body = new String(body(request), StandardCharsets.UTF_8);
         JsonObject envelope = JsonParser.parseString(body).getAsJsonObject();
         JsonObject message = envelope.has("message") ? envelope.getAsJsonObject("message") : new JsonObject();
 
@@ -236,7 +255,7 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
 
     @SuppressWarnings("unchecked")
     private void handleStorageEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
+        String body = new String(body(request), StandardCharsets.UTF_8);
         JsonObject object = JsonParser.parseString(body).getAsJsonObject();
 
         String bucket = object.has("bucket") ? object.get("bucket").getAsString() : null;
@@ -273,6 +292,27 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         response.setStatusCode(204);
     }
 
+    /**
+     * Handles a connect or disconnect the push gateway reports. An exception makes the framework
+     * answer with an error status; the gateway does not repeat the call.
+     */
+    private void handlePushEvent(HttpRequest request, HttpResponse response) throws IOException {
+        Instant time = null;
+        String eventTime = request.getFirstHeader("ce-time").orElse(null);
+        if (eventTime != null) {
+            try {
+                time = Instant.parse(eventTime);
+            } catch (DateTimeParseException ignored) {
+                // leave the time unknown
+            }
+        }
+        EventMetadata meta = new EventMetadata(request.getFirstHeader("ce-id").orElse(null),
+                request.getFirstHeader("ce-source").orElse(null), time, 1, Map.of());
+        handler.handleRequest(parseData(new String(body(request), StandardCharsets.UTF_8)),
+                new EventHandlerContext(new GcpContextAdapter(request), meta));
+        response.setStatusCode(204);
+    }
+
     @SuppressWarnings("unchecked")
     private I parseData(String data) {
         if (data == null || inputType == Void.class) {
@@ -281,19 +321,56 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         if (inputType == String.class) {
             return (I) data;
         }
-        return gson.fromJson(data, inputType);
+        return parse(data, inputType);
     }
 
     /**
-     * Parses the incoming request body as JSON into the expected input type.
+     * The request body as the input type: unchanged for a {@code byte[]} or {@code String}
+     * parameter ({@link RequestBodies}), otherwise parsed as JSON.
      *
      * @param request the incoming HTTP request
      * @return the deserialized input
      * @throws IOException if the request body is invalid
      */
+    @SuppressWarnings("unchecked")
     private I parseInput(HttpRequest request) throws IOException {
-        String body = request.getReader().lines().reduce("", (accumulator, actual) -> accumulator + actual);
-        return gson.fromJson(body, inputType);
+        byte[] body = body(request);
+        if (RequestBodies.isRaw(inputType)) {
+            return (I) RequestBodies.raw(body, inputType);
+        }
+        return parse(new String(body, StandardCharsets.UTF_8), inputType);
+    }
+
+    /** The request body as it was sent. */
+    private static byte[] body(HttpRequest request) throws IOException {
+        try (java.io.InputStream in = request.getInputStream()) {
+            return in.readAllBytes();
+        }
+    }
+
+    /**
+     * A body or queue message as the given type; an empty or blank one is {@code null}.
+     *
+     * @throws IllegalArgumentException if it is not JSON of the type
+     */
+    static <T> T parse(String body, Type type) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return MAPPER.readValue(body, MAPPER.getTypeFactory().constructType(type));
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Not JSON of " + type.getTypeName(), e);
+        }
+    }
+
+    /** A result as JSON. */
+    static String json(Object value) {
+        try {
+            return MAPPER.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot serialize the result as JSON", e);
+        }
     }
 
     /**

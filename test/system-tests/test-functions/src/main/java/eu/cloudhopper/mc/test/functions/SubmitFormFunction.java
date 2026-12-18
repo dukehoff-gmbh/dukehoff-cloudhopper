@@ -47,6 +47,9 @@ public class SubmitFormFunction {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("fields", form.size());
         result.put("tags", form.get("tags"));
+        // the same JSON on every target: a null value is written, an integral double stays a double
+        result.put("note", null);
+        result.put("weight", 2.0);
         return result;
     }
 }

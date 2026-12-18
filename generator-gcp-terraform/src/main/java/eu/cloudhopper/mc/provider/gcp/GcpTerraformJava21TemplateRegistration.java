@@ -52,6 +52,14 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     runtimeModule = "eu.cloudhopper.mc:provider-gcp"
             ),
             @GeneratorFeature(
+                    supportedAnnotation = eu.cloudhopper.mc.annotations.Push.class,
+                    supportedAttributes = {
+                        eu.cloudhopper.mc.annotations.Push.PushAttribute.NAME
+                    },
+                    runtimeClass = "eu.cloudhopper.mc.provider.gcp.push.GatewayPushChannelFactory",
+                    runtimeModule = "eu.cloudhopper.mc:provider-gcp"
+            ),
+            @GeneratorFeature(
                     supportedAnnotation = eu.cloudhopper.mc.annotations.Bucket.class,
                     supportedAttributes = {
                         eu.cloudhopper.mc.annotations.Bucket.BucketAttribute.NAME,
@@ -94,7 +102,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     },
                     supportedValues = @SupportedValues(
                         attribute = EventTriggerAttribute.SOURCE,
-                        values = {"QUEUE", "STORAGE"}
+                        values = {"QUEUE", "STORAGE", "PUSH"}
                     )
             ),
             @GeneratorFeature(
@@ -228,6 +236,15 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     outputFileExtension = "tf",
                     outputSubDirectory = "",
                     outputFileName = "publishers.tf",
+                    javaFile = false
+            ),
+            @Template(
+                    phase = GenerationPhase.FINALIZE,
+                    templateName = "push.ftl",
+                    description = "The push gateway on Cloud Run for @Push channels, its key and permissions (Terraform)",
+                    outputFileExtension = "tf",
+                    outputSubDirectory = "",
+                    outputFileName = "push.tf",
                     javaFile = false
             ),
             @Template(

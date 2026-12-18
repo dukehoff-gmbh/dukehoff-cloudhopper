@@ -83,6 +83,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
     private TypeMirror eventMetadataType;
     private TypeMirror claimsType;
     private TypeMirror storageEventType;
+    private TypeMirror pushEventType;
 
     /**
      * Event source names valid on every target: Azure queue names are the strictest
@@ -113,6 +114,23 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
     private record TableUse(ExecutableElement method, eu.cloudhopper.mc.generator.api.TableInfo table) {
     }
 
+    /** A {@code @Push} parameter or an {@code @EventTrigger(source = PUSH)} of a function. */
+    private record PushUse(ExecutableElement method, String channel) {
+    }
+
+    /** The {@code @Push} parameters of all functions. */
+    private final List<PushUse> pushUses = new ArrayList<>();
+    /** The {@code @EventTrigger(source = PUSH)} functions. */
+    private final List<PushUse> pushTriggers = new ArrayList<>();
+
+    /**
+     * The least memory of a Java function on GCP: with less, the JVM exceeds the limit when an
+     * instance starts, and Cloud Run ends the instance and answers the request with 503.
+     */
+    static final int GCP_MIN_MEMORY_MB = 256;
+    /** The functions whose memory was raised to {@link #GCP_MIN_MEMORY_MB}. */
+    private final List<String> raisedMemory = new ArrayList<>();
+
     /** The queues functions of the project consume and create ({@code @EventTrigger(QUEUE, create = true)}). */
     private final Set<String> consumedQueues = new HashSet<>();
 
@@ -140,6 +158,9 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 .asType();
         this.storageEventType = elementUtils
                 .getTypeElement("eu.cloudhopper.mc.runtime.StorageEvent")
+                .asType();
+        this.pushEventType = elementUtils
+                .getTypeElement("eu.cloudhopper.mc.runtime.PushEvent")
                 .asType();
     }
 
@@ -176,6 +197,8 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         if (round.processingOver()) {
             writeSmokeClient();
             checkQueues();
+            checkPushChannels();
+            reportRaisedMemory();
             checkBuckets();
             checkTables();
             fragments.save();
@@ -239,6 +262,9 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 var queue = annotations.of(p, eu.cloudhopper.mc.annotations.Queue.class);
                 params.add(new ParamInfo(ParamType.QUEUE, queue.name(), tm.toString(), name,
                         String.valueOf(queue.existing())));
+            } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Push.class) != null) {
+                params.add(new ParamInfo(ParamType.PUSH,
+                        annotations.of(p, eu.cloudhopper.mc.annotations.Push.class).name(), tm.toString(), name));
             } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Bucket.class) != null) {
                 var bucket = annotations.of(p, eu.cloudhopper.mc.annotations.Bucket.class);
                 // access and existing, e.g. "READ_WRITE:false"
@@ -302,8 +328,13 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             returnType = "java.lang.Void";
         }
 
+        int memory = fn.memory();
+        if (generatorId != null && generatorId.startsWith("gcp") && memory < GCP_MIN_MEMORY_MB) {
+            memory = GCP_MIN_MEMORY_MB;
+            raisedMemory.add(fn.name() + " (" + fn.memory() + " MB)");
+        }
         HandlerInfo hinfo = new HandlerInfo(
-                fn.name(), fn.memory(), fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
+                fn.name(), memory, fn.timeout(), fn.minInstances(), fn.extensions(), fn.identity(),
                 adapterSimpleName,
                 adapterFQN, pkg,
                 m.getSimpleName().toString(),
@@ -319,6 +350,16 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         queues.forEach(q -> queueUses.add(new QueueUse(m, q)));
         if (event != null && event.source() == eu.cloudhopper.mc.annotations.EventSource.QUEUE && event.create()) {
             consumedQueues.add(event.name());
+        }
+        List<String> pushChannels = params.stream()
+                .filter(pi -> pi.getType() == ParamType.PUSH)
+                .map(ParamInfo::getName)
+                .distinct()
+                .toList();
+        hinfo.setPushChannels(pushChannels);
+        pushChannels.forEach(c -> pushUses.add(new PushUse(m, c)));
+        if (event != null && event.source() == EventSource.PUSH) {
+            pushTriggers.add(new PushUse(m, event.name()));
         }
         List<eu.cloudhopper.mc.generator.api.BucketInfo> buckets = params.stream()
                 .filter(pi -> pi.getType() == ParamType.BUCKET)
@@ -469,6 +510,18 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 tableUses.isEmpty() ? null : tableUses.get(0).method());
     }
 
+    /** At the end of processing: one note on the functions that get more memory than declared. */
+    private void reportRaisedMemory() {
+        if (raisedMemory.isEmpty()) {
+            return;
+        }
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, "Generator '" + generatorId + "' deploys "
+                + raisedMemory.size() + " function(s) with " + GCP_MIN_MEMORY_MB + " MB instead of less: "
+                + String.join(", ", raisedMemory) + ". A Java function with less memory exceeds the limit when an"
+                + " instance starts on GCP. Declare @Function(memory = " + GCP_MIN_MEMORY_MB + ") or more to"
+                + " make this explicit.");
+    }
+
     /**
      * At the end of processing: every project queue a function sends to is created by a queue
      * trigger of the project, and the target's runtime module for {@code @Queue} is on the classpath.
@@ -485,6 +538,27 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
         checkRuntimeModule(eu.cloudhopper.mc.annotations.Queue.class, "send to queues (@Queue)",
                 queueUses.isEmpty() ? null : queueUses.get(0).method());
+    }
+
+    /**
+     * At the end of processing: a function that listens to a push channel has a channel that
+     * some function hands out tickets for, and the target's runtime module for {@code @Push} is
+     * on the classpath.
+     */
+    private void checkPushChannels() {
+        Set<String> used = new HashSet<>();
+        pushUses.forEach(use -> used.add(use.channel()));
+        for (PushUse trigger : pushTriggers) {
+            if (!used.contains(trigger.channel())) {
+                processingEnv.getMessager().printMessage(ERROR,
+                        "@EventTrigger(source = PUSH, name = \"" + trigger.channel() + "\") on "
+                        + trigger.method().getSimpleName() + ": no function of the project has a parameter"
+                        + " @Push(name = \"" + trigger.channel() + "\") PushChannel<...>, so no browser can"
+                        + " connect to this channel", trigger.method());
+            }
+        }
+        checkRuntimeModule(eu.cloudhopper.mc.annotations.Push.class, "push to browsers (@Push)",
+                pushUses.isEmpty() ? null : pushUses.get(0).method());
     }
 
     /**
@@ -645,14 +719,15 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                     + " letters, digits and single hyphens, starting with a letter.", method);
             return false;
         }
-        if (event.source() == EventSource.STORAGE) {
+        if (event.source() == EventSource.STORAGE || event.source() == EventSource.PUSH) {
+            TypeMirror expected = event.source() == EventSource.STORAGE ? storageEventType : pushEventType;
             for (VariableElement p : method.getParameters()) {
                 boolean isBody = params.stream().anyMatch(pi -> pi.getType() == BODY
                         && pi.getVarName().equals(p.getSimpleName().toString()));
-                if (isBody && !typeUtils.isSameType(p.asType(), storageEventType)) {
+                if (isBody && !typeUtils.isSameType(p.asType(), expected)) {
                     processingEnv.getMessager().printMessage(ERROR,
-                            "A function with @EventTrigger(source = STORAGE) receives a"
-                            + " eu.cloudhopper.mc.runtime.StorageEvent; parameter '" + p.getSimpleName()
+                            "A function with @EventTrigger(source = " + event.source() + ") receives a "
+                            + expected + "; parameter '" + p.getSimpleName()
                             + "' has type " + p.asType() + ".", p);
                     return false;
                 }
@@ -710,6 +785,26 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 messager.printMessage(Diagnostic.Kind.ERROR,
                         "@Queue on parameter '" + p.getVarName() + "' of " + method.getSimpleName()
                         + " needs the type Publisher<T>, e.g. Publisher<Order>", method);
+                return false;
+            }
+        }
+
+        for (ParamInfo p : params) {
+            if (p.getType() != ParamInfo.ParamType.PUSH) {
+                continue;
+            }
+            if (!p.getTypeName().startsWith("eu.cloudhopper.mc.runtime.PushChannel<")) {
+                messager.printMessage(Diagnostic.Kind.ERROR,
+                        "@Push on parameter '" + p.getVarName() + "' of " + method.getSimpleName()
+                        + " needs the type PushChannel<T>, e.g. PushChannel<GameState>", method);
+                return false;
+            }
+            if (p.getName().length() < 3 || p.getName().length() > 63
+                    || !EVENT_SOURCE_NAME.matcher(p.getName()).matches()) {
+                messager.printMessage(Diagnostic.Kind.ERROR,
+                        "@Push(name = \"" + p.getName() + "\") on " + method.getSimpleName()
+                        + ": use 3 to 63 lowercase letters, digits and single hyphens, starting with a letter,"
+                        + " so that the name is valid on every target", method);
                 return false;
             }
         }

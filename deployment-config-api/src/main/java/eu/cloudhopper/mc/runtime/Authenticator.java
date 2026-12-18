@@ -47,6 +47,11 @@ import org.eclipse.microprofile.config.ConfigProvider;
  *       {@code jwks_uri} of {@code <issuer>/.well-known/openid-configuration}</li>
  *   <li>{@code cloudhopper.auth.jwks}: the key set itself as JSON (or Base64-encoded JSON), for
  *       providers the functions cannot reach; then nothing is fetched</li>
+ *   <li>{@code cloudhopper.auth.emulator}: {@code true} accepts the unsigned tokens of the
+ *       Firebase Auth emulator, for local runs and tests only. It takes effect only where the
+ *       runtime allows it ({@link #allowEmulatorTokens()}, the Spring Boot runtime does) and the
+ *       environment variable {@code FIREBASE_AUTH_EMULATOR_HOST} is set; issuer, audience and
+ *       expiry are still checked</li>
  * </ul>
  *
  * <p>No token: {@code 401} with {@code WWW-Authenticate: Bearer}; an invalid or expired token:
@@ -70,11 +75,49 @@ public final class Authenticator {
      */
     public static final String REQUIRED_CLAIMS = "cloudhopper.auth.required-claims";
 
+    /**
+     * {@code true} accepts the unsigned tokens of the Firebase Auth emulator, see
+     * {@link #emulatorTokensAccepted()}.
+     */
+    public static final String EMULATOR = "cloudhopper.auth.emulator";
+    /** The environment variable the Firebase SDKs use for the Auth emulator. */
+    public static final String EMULATOR_HOST = "FIREBASE_AUTH_EMULATOR_HOST";
+
     private static final Logger LOG = Logger.getLogger(Authenticator.class.getName());
+
+    private static volatile boolean emulatorAllowed;
+    static volatile java.util.function.Function<String, String> environment = System::getenv;
 
     private static volatile Cached cached;
 
-    private record Cached(List<String> settings, JwtVerifier verifier) {
+    private record Cached(List<Object> settings, JwtVerifier verifier) {
+    }
+
+    /**
+     * Lets {@link #EMULATOR} take effect in this runtime. Called by runtimes that run locally (the
+     * Spring Boot runtime); the cloud runtimes never call it, so the property has no effect there.
+     */
+    public static void allowEmulatorTokens() {
+        emulatorAllowed = true;
+    }
+
+    /**
+     * @return whether unsigned tokens of the Firebase Auth emulator are accepted: the runtime
+     *         allows it, {@link #EMULATOR} is {@code true} and {@link #EMULATOR_HOST} is set
+     */
+    public static boolean emulatorTokensAccepted() {
+        return emulatorAllowed && emulatorRequested() && emulatorHostSet();
+    }
+
+    /** @return whether {@link #EMULATOR} is {@code true} */
+    public static boolean emulatorRequested() {
+        return ConfigProvider.getConfig().getOptionalValue(EMULATOR, Boolean.class).orElse(false);
+    }
+
+    /** @return whether {@link #EMULATOR_HOST} is set */
+    public static boolean emulatorHostSet() {
+        String host = environment.apply(EMULATOR_HOST);
+        return host != null && !host.isBlank();
     }
 
     private Authenticator() {
@@ -161,13 +204,14 @@ public final class Authenticator {
         String audience = required(config, AUDIENCE);
         String jwks = config.getOptionalValue(JWKS, String.class).filter(v -> !v.isBlank()).orElse(null);
         String jwksUri = config.getOptionalValue(JWKS_URI, String.class).filter(v -> !v.isBlank()).orElse(null);
-        List<String> settings = java.util.Arrays.asList(issuer, audience, jwks, jwksUri);
+        boolean emulator = emulatorTokensAccepted();
+        List<Object> settings = java.util.Arrays.asList(issuer, audience, jwks, jwksUri, emulator);
         Cached current = cached;
         if (current == null || !current.settings().equals(settings)) {
             JwtVerifier.KeySource keys = jwks != null
                     ? JwtVerifier.fixed(jwks)
                     : new JwtVerifier.RemoteKeys(issuer, jwksUri, Clock.systemUTC());
-            current = new Cached(settings, new JwtVerifier(issuer, audience, keys, Clock.systemUTC()));
+            current = new Cached(settings, new JwtVerifier(issuer, audience, keys, Clock.systemUTC(), emulator));
             cached = current;
         }
         return current.verifier();
@@ -182,5 +226,7 @@ public final class Authenticator {
 
     static void reset() {
         cached = null;
+        emulatorAllowed = false;
+        environment = System::getenv;
     }
 }

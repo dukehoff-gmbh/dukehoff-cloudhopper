@@ -48,7 +48,7 @@ public class HandlerGenerator {
     public static class ParamInfo {
 
         public enum ParamType {
-            BODY, PATH, QUERY, HEADER, CONTEXT, EVENT_METADATA, CONFIG, QUEUE, BUCKET, TABLE, CLAIM, CLAIMS
+            BODY, PATH, QUERY, HEADER, CONTEXT, EVENT_METADATA, CONFIG, QUEUE, PUSH, BUCKET, TABLE, CLAIM, CLAIMS
         }
 
         private final ParamType type;
@@ -219,6 +219,9 @@ public class HandlerGenerator {
     }
 
     private static TypeName toTypeName(String fqn) {
+        if (fqn.endsWith("[]")) {   // e.g. byte[], a body received unchanged
+            return com.palantir.javapoet.ArrayTypeName.of(toTypeName(fqn.substring(0, fqn.length() - 2).trim()));
+        }
         switch (fqn) {
             case "byte":
                 return TypeName.BYTE;
@@ -497,6 +500,12 @@ public class HandlerGenerator {
                             toTypeName(typeName), p.getVarName(),
                             ClassName.get("eu.cloudhopper.mc.runtime", "Publishers"), p.getName(),
                             Boolean.parseBoolean(p.getDefaultValue()));
+                    break;
+
+                case PUSH:
+                    methodBuilder.addStatement("$T $L = $T.channel($S)",
+                            toTypeName(typeName), p.getVarName(),
+                            ClassName.get("eu.cloudhopper.mc.runtime", "PushChannels"), p.getName());
                     break;
 
                 case BUCKET: {

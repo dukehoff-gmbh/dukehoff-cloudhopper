@@ -43,6 +43,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import com.google.cloud.ServiceOptions;
 import java.util.*;
@@ -64,6 +65,7 @@ public class TestContextGcp implements TestContext {
             System.out.println("🌍 CWD (user.dir): " + System.getProperty("user.dir"));
             System.out.println("📁 Terraform dir: " + terraformDir.toAbsolutePath());
             createExistingResources();
+            pushGatewayImage();
             TerraformDeployer deployer = new TerraformDeployer(terraformDir, terraformEnvironment());
             deployer.init();
             // the secret first: the generated access grant refers to it by name
@@ -111,6 +113,62 @@ public class TestContextGcp implements TestContext {
             }
             System.out.println("📦 Created the existing bucket " + bucket);
         }
+    }
+
+    /** The Artifact Registry repository of the gateway images; its cleanup policy deletes them after 7 days. */
+    private static final String REPOSITORY = "cloudhopper-tck";
+    /** The image of the push gateway this run deploys, {@code null} without push channels. */
+    private static volatile String gatewayImage;
+
+    /**
+     * Builds the image of the push gateway from the jar of this build (target/push-gateway, see the
+     * pom) and pushes it to Artifact Registry, so the TCK tests the gateway of the pull request,
+     * not a published image. Only when the generated Terraform has a gateway (push.tf).
+     */
+    private void pushGatewayImage() throws Exception {
+        Path pushTf = terraformDir.resolve("push.tf");
+        if (!Files.isRegularFile(pushTf) || !Files.readString(pushTf).contains("google_cloud_run_v2_service")) {
+            return;
+        }
+        Path jar = Path.of(System.getProperty("user.dir"), "target", "push-gateway", "push-gateway.jar");
+        if (!Files.isRegularFile(jar)) {
+            throw new IllegalStateException("No push gateway at " + jar + ": build the module push-gateway first");
+        }
+        String project = ServiceOptions.getDefaultProjectId();
+        String region = System.getenv().getOrDefault("GCP_REGION", "us-central1");
+        createRepository(project, region);
+        String image = region + "-docker.pkg.dev/" + project + "/" + REPOSITORY + "/push-gateway:tck-"
+                + System.currentTimeMillis();
+        com.google.cloud.tools.jib.api.JibContainer container = com.google.cloud.tools.jib.api.Jib
+                .from("gcr.io/distroless/java21-debian12")
+                .addLayer(List.of(jar), com.google.cloud.tools.jib.api.buildplan.AbsoluteUnixPath.get("/app"))
+                .setEntrypoint("java", "-jar", "/app/push-gateway.jar")
+                .containerize(com.google.cloud.tools.jib.api.Containerizer.to(
+                        com.google.cloud.tools.jib.api.RegistryImage.named(image)
+                                .addCredential("oauth2accesstoken", getAccessToken())));
+        gatewayImage = image.substring(0, image.lastIndexOf(':')) + "@" + container.getDigest();
+        System.out.println("📦 Pushed the push gateway " + gatewayImage);
+    }
+
+    /** Creates the Docker repository of the gateway images, if it does not exist, and waits for it. */
+    private void createRepository(String project, String region) throws Exception {
+        String repositories = "https://artifactregistry.googleapis.com/v1/projects/" + project + "/locations/" + region
+                + "/repositories";
+        if (googleApi("GET", repositories + "/" + REPOSITORY, null).statusCode() == 200) {
+            return;
+        }
+        String body = "{\"format\": \"DOCKER\", \"description\": \"Images of the Cloudhopper TCK\","
+                + " \"cleanupPolicyDryRun\": false, \"cleanupPolicies\": {\"delete-old\": {\"id\": \"delete-old\","
+                + " \"action\": \"DELETE\", \"condition\": {\"olderThan\": \"604800s\"}}}}";
+        HttpResponse<String> response = googleApi("POST", repositories + "?repositoryId=" + REPOSITORY, body);
+        if (response.statusCode() >= 300 && response.statusCode() != 409) {
+            throw new IllegalStateException("Creating repository " + REPOSITORY + " returned " + response.statusCode()
+                    + ": " + response.body());
+        }
+        for (int i = 0; i < 30 && googleApi("GET", repositories + "/" + REPOSITORY, null).statusCode() != 200; i++) {
+            Thread.sleep(2000);
+        }
+        System.out.println("📦 Created the repository " + REPOSITORY);
     }
 
     private void deleteExistingResources() {
@@ -176,10 +234,12 @@ public class TestContextGcp implements TestContext {
     @Override
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.LONG_HTTP_REQUESTS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.BINARY_REQUEST_BODIES,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PUSH);
     }
 
     @Override
@@ -428,6 +488,11 @@ public class TestContextGcp implements TestContext {
         environment.put("TF_CLI_ARGS_destroy", "-parallelism=4");
         environment.put("TF_VAR_cloudhopper_name_prefix", NAME_PREFIX);
         // the secret that the function "secret" reads, stored in Secret Manager by main.tf
+        if (gatewayImage != null) {
+            environment.put("TF_VAR_cloudhopper_push_gateway_image", gatewayImage);
+            // always running: no cold start of the gateway during the test
+            environment.put("TF_VAR_cloudhopper_push_gateway_min_instances", "1");
+        }
         environment.put("TF_VAR_tck_secret", eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET);
         environment.put("TF_VAR_cloudhopper_secrets", "{\"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY
                 + "\" = \"cloudhopper-tck-secret\"}");

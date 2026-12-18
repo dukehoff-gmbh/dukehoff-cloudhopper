@@ -99,7 +99,20 @@ public class KafkaEventListeners implements SmartLifecycle {
         this.backoff = backoff;
     }
 
+    /** @return the number of topics consumed */
+    synchronized int consumers() {
+        return containers.size();
+    }
+
+    /** Listeners that consume nothing: {@code cloudhopper.events.broker} is not {@code kafka}. */
+    static KafkaEventListeners none() {
+        return new KafkaEventListeners(List.of(), null, null, "", 1, Duration.ZERO);
+    }
+
     private static ConsumerFactory<String, String> stringConsumerFactory(ConsumerFactory<?, ?> base) {
+        if (base == null) {
+            return null;
+        }
         Map<String, Object> config = new HashMap<>(base.getConfigurationProperties());
         // a new function reads the messages already waiting in its queue, as on the cloud targets
         config.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");

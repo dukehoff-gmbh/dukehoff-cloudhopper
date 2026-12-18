@@ -16,6 +16,7 @@ const sidebars = {
                 'guides/customizing-targets',
                 'guides/multiple-environments',
                 'guides/platform-specific-services',
+                'guides/migrating-firebase-callable',
                 'guides/smoke-tests',
                 'guides/exit-test',
                 'modules/maven-archetype',

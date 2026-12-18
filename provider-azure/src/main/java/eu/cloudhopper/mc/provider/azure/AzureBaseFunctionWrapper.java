@@ -26,11 +26,13 @@ package eu.cloudhopper.mc.provider.azure;
  */
 import eu.cloudhopper.mc.runtime.Headers;
 import eu.cloudhopper.mc.runtime.HttpReply;
+import eu.cloudhopper.mc.runtime.RequestBodies;
 import com.microsoft.azure.functions.*;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
 import eu.cloudhopper.mc.runtime.HandlerContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import eu.cloudhopper.mc.runtime.EventHandlerContext;
@@ -75,7 +77,9 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
     /**
      * The Jackson object mapper used for parsing and serializing JSON.
      */
-    protected final ObjectMapper objectMapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    protected final ObjectMapper objectMapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     /**
      * Constructs a new Azure function wrapper.
@@ -96,7 +100,7 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * @param context the Azure execution context
      * @return the HTTP response message
      */
-    protected HttpResponseMessage handleRequest(HttpRequestMessage<String> request, ExecutionContext context) {
+    protected HttpResponseMessage handleRequest(HttpRequestMessage<?> request, ExecutionContext context) {
         return handleRequest(request, context, null);
     }
 
@@ -109,13 +113,13 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * @param routePattern the pattern with path params, e.g /hello/{id}
      * @return the HTTP response message
      */
-    protected HttpResponseMessage handleRequest(HttpRequestMessage<String> request, ExecutionContext context, String routePattern) {
+    protected HttpResponseMessage handleRequest(HttpRequestMessage<?> request, ExecutionContext context, String routePattern) {
         try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(invocationFunctionId(context))) {
             return handleHttp(request, context, routePattern);
         }
     }
 
-    private HttpResponseMessage handleHttp(HttpRequestMessage<String> request, ExecutionContext context, String routePattern) {
+    private HttpResponseMessage handleHttp(HttpRequestMessage<?> request, ExecutionContext context, String routePattern) {
         I input = null;
         if (expectsRequestBody(request)) {
             try {
@@ -141,7 +145,7 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
         return createResponse(request, reply);
     }
 
-    private boolean expectsRequestBody(HttpRequestMessage<String> request) {
+    private boolean expectsRequestBody(HttpRequestMessage<?> request) {
         HttpMethod method = request.getHttpMethod();
         return method == HttpMethod.POST || method == HttpMethod.PUT || method == HttpMethod.PATCH;
     }
@@ -305,18 +309,47 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
     }
 
     /**
-     * Parses the input payload from the request body using Jackson.
+     * The input from the request body: unchanged for a {@code byte[]} or {@code String} parameter
+     * ({@link RequestBodies}), otherwise parsed as JSON with Jackson.
      *
      * @param request the HTTP request
      * @return the deserialized input
      * @throws IOException if the payload is invalid
      */
-    private I parseInput(HttpRequestMessage<String> request) throws IOException {
-        if (request.getBody() == null || request.getBody().isBlank()) {
+    @SuppressWarnings("unchecked")
+    private I parseInput(HttpRequestMessage<?> request) throws IOException {
+        byte[] body = bodyBytes(request.getBody());
+        if (RequestBodies.isRaw(inputType)) {
+            return (I) RequestBodies.raw(body, inputType);
+        }
+        if (body == null) {
+            return null;
+        }
+        String text = new String(body, StandardCharsets.UTF_8);
+        if (text.isBlank()) {
             return null;
         }
         JavaType javaType = objectMapper.getTypeFactory().constructType(inputType);
-        return objectMapper.readValue(request.getBody(), javaType);
+        return objectMapper.readValue(text, javaType);
+    }
+
+    /**
+     * The bytes of a request body. The HTTP binding passes it as a string: the Functions host
+     * sends text and JSON bodies unchanged, but decodes other content (e.g.
+     * {@code application/octet-stream}) as UTF-8, and the Java worker cannot bind one parameter to
+     * both. So {@code byte[]} bodies are exact for text, JSON and form data only.
+     */
+    static byte[] bodyBytes(Object body) {
+        if (body instanceof java.util.Optional<?> optional) {
+            body = optional.orElse(null);
+        }
+        if (body instanceof byte[] bytes) {
+            return bytes;
+        }
+        if (body instanceof String text) {
+            return text.getBytes(StandardCharsets.UTF_8);
+        }
+        return null;
     }
 
     private String json(Object value) {
@@ -334,7 +367,7 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
      * @param reply   status, headers and body
      * @return the response
      */
-    private static HttpResponseMessage createResponse(HttpRequestMessage<String> request, HttpReply reply) {
+    private static HttpResponseMessage createResponse(HttpRequestMessage<?> request, HttpReply reply) {
         HttpResponseMessage.Builder builder = request.createResponseBuilder(HttpStatusType.custom(reply.status()));
         reply.headers().forEach(builder::header);
         if (reply.body() != null) {

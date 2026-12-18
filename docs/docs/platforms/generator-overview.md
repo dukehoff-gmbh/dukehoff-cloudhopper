@@ -37,7 +37,8 @@ site.
 Notes on the event and trigger columns:
 
 - `@EventTrigger` lists the event sources a target supports as rows below
-  `source`; today every target supports `QUEUE` and `STORAGE`. On Spring Boot it is the endpoint
+  `source`; today every target supports `QUEUE` and `STORAGE`, and Spring Boot and GCP also `PUSH`
+  ([push channels on Spring Boot](springboot.md#push-to-browsers), [on GCP](gcp.md#push-to-browsers)). On Spring Boot it is the endpoint
   `POST /events/<function name>`, and queues can also be consumed from Kafka
   (see [Queues from Kafka](springboot.md#queues-from-kafka)). On Knative a queue is a Kafka topic; storage events have no
   generated source and are posted to `POST /events/<function name>` like on
@@ -483,7 +484,11 @@ terraform {
 
 Projects created with the [archetype](../modules/maven-archetype.md) have a
 profile per target, so building for a target is
-`mvn clean install -P<generator ID>`. Each profile adds the generator (in
+`mvn clean install -P<generator ID>`. All targets build into the same `target`
+directory, and `clean` deletes it: `mvn clean install -Paws-terraform` removes the
+jar a previous `-Pspringboot-http` build left there. To keep the artifacts of
+several targets, build them one after the other without `clean`, or copy each
+target's artifacts away before building the next. Each profile adds the generator (in
 `provided` scope: only the annotation processor uses it) and the provider (the
 runtime of the generated handlers), and passes the generator ID to the annotation
 processor:

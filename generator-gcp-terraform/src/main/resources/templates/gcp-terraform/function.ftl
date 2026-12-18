@@ -21,6 +21,10 @@ locals {
     # @Queue(name = "${q.name}"): the topic, defined in publishers.tf
     ${q.urlEnvironmentName} = local.cloudhopper_topic_${q.name?lower_case?replace("[^a-z0-9_]", "_", "r")}
 </#list>
+<#if handlerInfo.pushChannels?has_content>
+    # @Push: the gateway that holds the connections (push.tf)
+    CLOUDHOPPER_PUSH_URL     = local.cloudhopper_push_url
+</#if>
 <#list handlerInfo.buckets as b>
     # @Bucket(name = "${b.name}"), defined in buckets.tf
     ${b.nameEnvironmentName} = local.cloudhopper_bucket_${b.id}
@@ -76,11 +80,23 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
       }
     }
 </#if>
+<#if handlerInfo.pushChannels?has_content>
+
+    # @Push: the key the function shares with the push gateway (push.tf)
+    secret_environment_variables {
+      key        = "CLOUDHOPPER_PUSH_KEY"
+      project_id = var.gcp_project_id
+      secret     = google_secret_manager_secret.cloudhopper_push_key.secret_id
+      version    = "latest"
+    }
+</#if>
   }
-<#if configNames?has_content>
+<#if configNames?has_content || handlerInfo.pushChannels?has_content>
 
   # Cloud Functions checks the access to the secrets when it deploys the function
-  depends_on = [google_secret_manager_secret_iam_member.identity_${handlerInfo.identity}_secrets]
+  depends_on = [<#if configNames?has_content>google_secret_manager_secret_iam_member.identity_${handlerInfo.identity}_secrets<#if handlerInfo.pushChannels?has_content>, </#if></#if><#if handlerInfo.pushChannels?has_content>google_secret_manager_secret_iam_member.cloudhopper_push_key_${handlerInfo.identity}, google_secret_manager_secret_version.cloudhopper_push_key</#if>]
+</#if>
+<#if configNames?has_content>
 
   lifecycle {
 <#if requiredNames?has_content>

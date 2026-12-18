@@ -7,8 +7,8 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2ProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayV2ProxyResponseEvent;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -46,7 +46,9 @@ import java.util.Map;
  */
 public abstract class ApiGatewayV2ProxyRequestHandler<I, O> implements RequestHandler<APIGatewayV2ProxyRequestEvent, APIGatewayV2ProxyResponseEvent> {
 
-    private static final ObjectMapper mapper = new ObjectMapper();
+    /** Ignores properties the input type does not have, like Spring and the other targets. */
+    private static final ObjectMapper mapper = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final CloudRequestHandler<I, O> handler;
     private final Class<I> inputClass;
 
@@ -60,11 +62,7 @@ public abstract class ApiGatewayV2ProxyRequestHandler<I, O> implements RequestHa
         HttpReply reply;
         I input;
         try {
-            String body = event.getBody();
-            if (event.isIsBase64Encoded() && body != null) {
-                body = new String(java.util.Base64.getDecoder().decode(body), StandardCharsets.UTF_8);
-            }
-            input = (body != null && !body.isBlank()) ? mapper.readValue(body, inputClass) : null;
+            input = ApiGatewayV2HttpEventHandler.input(event.getBody(), event.isIsBase64Encoded(), inputClass, mapper);
         } catch (LinkageError e) {
             return toResponse(failure(e, context));
         } catch (Exception e) {
