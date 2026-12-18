@@ -78,6 +78,21 @@ class PushTokensTest {
     }
 
     @Test
+    void messageTokensAreBoundToTheMessageAndNotUsableAsTickets() {
+        byte[] message = "{\"topic\":\"game-1\",\"version\":1,\"data\":{}}".getBytes(StandardCharsets.UTF_8);
+        String token = PushTokens.issueMessage(KEY, "games", "game-1", message, 1_000_120);
+
+        assertEquals("game-1", PushTokens.verifyMessage(KEY, token, "games", message, NOW));
+        assertEquals("token for another message", assertThrows(IllegalArgumentException.class,
+                () -> PushTokens.verifyMessage(KEY, token, "games", "{}".getBytes(StandardCharsets.UTF_8), NOW))
+                .getMessage());
+        assertEquals("invalid signature", refused(token, "games", NOW));
+        String ticket = PushTokens.issue(KEY, "games", "alice", List.of("game-1"), 1_000_120);
+        assertEquals("invalid signature", assertThrows(IllegalArgumentException.class,
+                () -> PushTokens.verifyMessage(KEY, ticket, "games", message, NOW)).getMessage());
+    }
+
+    @Test
     void checksTopicsAndKeys() {
         assertThrows(IllegalArgumentException.class, () -> PushTokens.issue(KEY, "games", "a", List.of(), 1));
         assertThrows(IllegalArgumentException.class, () -> PushTokens.issue(KEY, "games", "a", List.of("a,b"), 1));

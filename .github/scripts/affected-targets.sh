@@ -47,6 +47,9 @@ target_of() {
       echo azure ;;
     generator-gcp-terraform/*|provider-gcp/*|test/system-tests/generator-gcp-terraform/*|test/tck/generator-bindings/gcp-terraform/*)
       echo gcp ;;
+    # the push gateway of gcp-terraform, an image the GCP TCK builds and deploys
+    push-gateway/*)
+      echo gcp ;;
     generator-springboot/*|provider-springboot/*|test/system-tests/generator-springboot/*|test/tck/generator-bindings/springboot-http/*)
       echo "springboot springnative knative scaleway" ;;
     generator-knative/*|test/knative/*|test/system-tests/generator-knative/*|test/tck/generator-bindings/knative/*)

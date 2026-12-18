@@ -18,6 +18,12 @@
             <artifactId>google-cloud-logging</artifactId>
             <version>3.14.6</version>
         </dependency>
+        <!-- builds the image of the push gateway and pushes it to Artifact Registry -->
+        <dependency>
+            <groupId>com.google.cloud.tools</groupId>
+            <artifactId>jib-core</artifactId>
+            <version>0.28.4</version>
+        </dependency>
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
             <artifactId>test-support</artifactId>

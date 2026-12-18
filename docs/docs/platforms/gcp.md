@@ -25,6 +25,7 @@ the project and the tools with the
 | `schedule.ftl` | Terraform | Cloud Scheduler job |
 | `queue.ftl` | Terraform | Pub/Sub topic and Eventarc trigger |
 | `storage.ftl` | Terraform | Cloud Storage bucket and Eventarc trigger |
+| `push.ftl` | Terraform | `push.tf`: the [push gateway](#push-to-browsers) on Cloud Run, its key and permissions, for projects with `@Push` |
 
 ## Memory
 
@@ -62,6 +63,36 @@ name in the function's project is used. The configuration property
 
 The identity of a sending function gets `roles/pubsub.publisher` on exactly the
 topics it sends to (`publishers.tf`).
+
+## Push to browsers
+
+Cloud Functions cannot hold WebSocket connections, so the generated Terraform
+(`push.tf`) adds a gateway service on Cloud Run for the
+[push channels](../guides/writing-functions.md#pushing-to-browsers) of the project:
+
+- **Tickets** point to the gateway: `wss://<gateway>/cloudhopper/push/<channel>`.
+  The functions with `@Push` get its URL as `CLOUDHOPPER_PUSH_URL` and the key
+  they share with it as `CLOUDHOPPER_PUSH_KEY`, from a secret in Secret Manager
+  with 32 random bytes. Their identities may read that secret.
+- **`send`** posts the message to the gateway over HTTPS, signed with a token that
+  is valid for this message only. A ticket of a browser cannot send.
+- **Connect and disconnect** go from the gateway to the
+  `@EventTrigger(source = PUSH)` functions as an HTTP call with an ID token of the
+  gateway's service account, which gets `roles/run.invoker` on exactly these
+  functions. A failed call is not repeated.
+- **One instance.** The gateway runs as at most one instance, so every message
+  reaches every connection. Cloud Run allows up to 1000 requests per instance,
+  so that is the most connections at once. A connection lasts at most an hour, the
+  request timeout of Cloud Run, and the browser then connects again.
+- **Cold start.** By default the gateway scales to zero and starts with the first
+  connection. `cloudhopper_push_gateway_min_instances = 1` keeps it running, which
+  Cloud Run bills while idle.
+- **Image.** `cloudhopper_push_gateway_image` is the container image of the gateway,
+  by default `ghcr.io/dukehoff-gmbh/cloudhopper-push-gateway:<Cloudhopper version>`.
+  It contains no code of the application and is the same for every project. To use
+  an image from your own registry, copy it there and set the variable.
+- Pages of any origin can connect: the ticket authorizes the connection, not the
+  origin.
 
 ## Buckets
 
@@ -182,4 +213,4 @@ The archetype adds these dependencies to the profile; add them yourself in a pro
 | Dependency | Scope | Contains |
 |---|---|---|
 | `eu.cloudhopper.mc:generator-gcp-terraform` | `provided`: only the annotation processor uses it | Templates and template registration |
-| `eu.cloudhopper.mc:provider-gcp` | compile | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s (HTTP calls, Pub/Sub and Cloud Storage events), `GcpMetadata` for the project and access tokens from the metadata server, `@Queue` publishers for Pub/Sub, `@Bucket` stores for Cloud Storage and `@Table` stores for Firestore; all without the Google client libraries |
+| `eu.cloudhopper.mc:provider-gcp` | compile | `GcpCloudFunctionRequestHandler`, the base class of the generated `HttpFunction`s (HTTP calls, Pub/Sub and Cloud Storage events), `GcpMetadata` for the project and access tokens from the metadata server, `@Queue` publishers for Pub/Sub, `@Bucket` stores for Cloud Storage, `@Table` stores for Firestore and `@Push` channels through the push gateway; all without the Google client libraries |

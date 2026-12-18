@@ -146,6 +146,10 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
     private final Map<String, String> storageBuckets = new java.util.TreeMap<>();
     /** Whether that storage trigger creates the bucket (@EventTrigger create), by bucket name. */
     private final Map<String, Boolean> storageBucketCreated = new java.util.TreeMap<>();
+    /** The identities of the functions that use each push channel (@Push), by channel name. */
+    private final Map<String, Set<String>> pushIdentities = new java.util.TreeMap<>();
+    /** The functions told about connects and disconnects (@EventTrigger PUSH), by channel name. */
+    private final Map<String, Set<String>> pushTriggers = new java.util.TreeMap<>();
     /** The configuration properties (@ConfigProperty) the functions of each identity read, by identity. */
     private final Map<String, Set<String>> identityConfigProperties = new java.util.TreeMap<>();
     /**
@@ -223,6 +227,8 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                 unitQueuePublishers.computeIfAbsent(queue.getName(), name -> new java.util.TreeSet<>())
                         .add(unit(handlerInfo));
             });
+            handlerInfo.getPushChannels().forEach(channel -> pushIdentities
+                    .computeIfAbsent(channel, name -> new java.util.TreeSet<>()).add(handlerInfo.getIdentity()));
             handlerInfo.getBuckets().forEach(bucket -> {
                 buckets.putIfAbsent(bucket.getName(), bucket);
                 bucketAccess.computeIfAbsent(bucket.getName(), name -> new java.util.TreeMap<>())
@@ -292,6 +298,13 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("storageBucketCreated", storageBucketCreated);
         dataModel.put("tables", new ArrayList<>(tables.values()));
         dataModel.put("tableAccess", tableAccess);
+        // the push channels (@Push, @EventTrigger PUSH), with the identities that send and the
+        // functions told about connects and disconnects
+        Set<String> channels = new java.util.TreeSet<>(pushIdentities.keySet());
+        channels.addAll(pushTriggers.keySet());
+        dataModel.put("pushChannels", new ArrayList<>(channels));
+        dataModel.put("pushIdentities", pushIdentities);
+        dataModel.put("pushTriggers", pushTriggers);
 
         try {
             runPhase(processingEnv, GenerationPhase.FINALIZE, dataModel, null, configOutputDir, "api");
@@ -337,6 +350,10 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         if (eventTrigger.source() == eu.cloudhopper.mc.annotations.EventSource.QUEUE) {
             queueConsumers.putIfAbsent(eventTrigger.name(), handlerInfo.getFunctionId());
             queueCreated.putIfAbsent(eventTrigger.name(), eventTrigger.create());
+        }
+        if (eventTrigger.source() == eu.cloudhopper.mc.annotations.EventSource.PUSH) {
+            pushTriggers.computeIfAbsent(eventTrigger.name(), name -> new java.util.TreeSet<>())
+                    .add(handlerInfo.getFunctionId());
         }
         if (eventTrigger.source() == eu.cloudhopper.mc.annotations.EventSource.STORAGE) {
             storageBuckets.putIfAbsent(eventTrigger.name(), handlerInfo.getFunctionId());

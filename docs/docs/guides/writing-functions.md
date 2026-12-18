@@ -564,7 +564,8 @@ async function watchGame(id, token, onState) {
 Which targets support `@Push` is listed in the
 [support matrix](../platforms/generator-overview.md#support-matrix). How a target
 runs the connections, and its limits, is described on its page, e.g.
-[Spring Boot](../platforms/springboot.md#push-to-browsers).
+[Spring Boot](../platforms/springboot.md#push-to-browsers) and
+[GCP](../platforms/gcp.md#push-to-browsers).
 
 ---
 

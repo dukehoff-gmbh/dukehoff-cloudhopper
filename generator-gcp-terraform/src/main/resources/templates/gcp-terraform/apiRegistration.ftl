@@ -40,11 +40,21 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}_api" {
       }
     }
 </#if>
+<#if handlerInfo.pushChannels?has_content>
+
+    # @Push: the key the function shares with the push gateway (push.tf)
+    secret_environment_variables {
+      key        = "CLOUDHOPPER_PUSH_KEY"
+      project_id = var.gcp_project_id
+      secret     = google_secret_manager_secret.cloudhopper_push_key.secret_id
+      version    = "latest"
+    }
+</#if>
   }
-<#if handlerInfo.configProperties?has_content>
+<#if handlerInfo.configProperties?has_content || handlerInfo.pushChannels?has_content>
 
   # Cloud Functions checks the access to the secrets when it deploys the function
-  depends_on = [google_secret_manager_secret_iam_member.identity_${handlerInfo.identity}_secrets]
+  depends_on = [<#if handlerInfo.configProperties?has_content>google_secret_manager_secret_iam_member.identity_${handlerInfo.identity}_secrets<#if handlerInfo.pushChannels?has_content>, </#if></#if><#if handlerInfo.pushChannels?has_content>google_secret_manager_secret_iam_member.cloudhopper_push_key_${handlerInfo.identity}, google_secret_manager_secret_version.cloudhopper_push_key</#if>]
 </#if>
 }
 

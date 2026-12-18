@@ -83,6 +83,7 @@
         <module>provider-jdbc-keyvalue</module>
         <module>provider-http</module>
         <module>provider-springboot</module>
+        <module>push-gateway</module>
         <module>cloudhopper-maven-plugin</module>
         <module>cloudhopper-smoke</module>
         <module>test/tck/api</module>
@@ -312,8 +313,10 @@
                             <!-- md5 and sha1 are what Central requires; sha256 and sha512 would add two files per
                                  artifact file, and Central limits the number of uploaded files per month -->
                             <checksums>required</checksums>
-                            <!-- tests and test fixtures; everything else is published -->
+                            <!-- tests, test fixtures and the push gateway; everything else is published -->
                             <excludeArtifacts>
+                                <!-- shipped as a container image -->
+                                <excludeArtifact>push-gateway</excludeArtifact>
                                 <excludeArtifact>test-functions</excludeArtifact>
                                 <excludeArtifact>test-domain</excludeArtifact>
                                 <excludeArtifact>test-support</excludeArtifact>
