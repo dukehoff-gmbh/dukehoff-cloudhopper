@@ -37,8 +37,8 @@ site.
 Notes on the event and trigger columns:
 
 - `@EventTrigger` lists the event sources a target supports as rows below
-  `source`; today every target supports `QUEUE` and `STORAGE`, and Spring Boot also `PUSH`
-  ([push channels](springboot.md#push-to-browsers)). On Spring Boot it is the endpoint
+  `source`; today every target supports `QUEUE` and `STORAGE`, and Spring Boot and GCP also `PUSH`
+  ([push channels on Spring Boot](springboot.md#push-to-browsers), [on GCP](gcp.md#push-to-browsers)). On Spring Boot it is the endpoint
   `POST /events/<function name>`, and queues can also be consumed from Kafka
   (see [Queues from Kafka](springboot.md#queues-from-kafka)). On Knative a queue is a Kafka topic; storage events have no
   generated source and are posted to `POST /events/<function name>` like on

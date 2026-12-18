@@ -139,6 +139,53 @@ public final class PushTokens {
     }
 
     /**
+     * Issues the token of a message that a function hands to a gateway service. It is signed with
+     * a key derived from the shared key, so a ticket of a browser cannot send, and it names the
+     * SHA-256 hash of the message, so it is valid only for that message.
+     *
+     * @param key       the shared key
+     * @param channel   the channel
+     * @param topic     the topic of the message
+     * @param message   the message as it is sent
+     * @param expiresAt when the token expires, in seconds since the epoch
+     * @return the token
+     */
+    public static String issueMessage(byte[] key, String channel, String topic, byte[] message, long expiresAt) {
+        return issue(messageKey(key), channel, hash(message), List.of(topic), expiresAt);
+    }
+
+    /**
+     * Checks the token of a message, see {@link #issueMessage}.
+     *
+     * @param key     the shared key
+     * @param token   the token
+     * @param channel the channel the message is for
+     * @param message the message as it was received
+     * @param now     the current time
+     * @return the topic of the message
+     * @throws IllegalArgumentException if the token is not valid for this channel and message
+     */
+    public static String verifyMessage(byte[] key, String token, String channel, byte[] message, Instant now) {
+        Grant grant = verify(messageKey(key), token, channel, now);
+        if (grant.topics().size() != 1 || !hash(message).equals(grant.subject())) {
+            throw new IllegalArgumentException("token for another message");
+        }
+        return grant.topics().get(0);
+    }
+
+    private static byte[] messageKey(byte[] key) {
+        return sign(key, "cloudhopper-push-message");
+    }
+
+    private static String hash(byte[] message) {
+        try {
+            return ENCODER.encodeToString(MessageDigest.getInstance("SHA-256").digest(message));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
+    /**
      * Reads a key from its configuration value.
      *
      * @param base64 the key in Base64 or Base64url

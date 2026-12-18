@@ -74,6 +74,12 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
     /** The CloudEvent type Eventarc sets for objects created or overwritten in Cloud Storage. */
     private static final String STORAGE_OBJECT_FINALIZED = "google.cloud.storage.object.v1.finalized";
 
+    /**
+     * The CloudEvent type the push gateway sets when a browser connects or disconnects
+     * ({@code @EventTrigger(source = PUSH)}); the body is the {@link eu.cloudhopper.mc.runtime.PushEvent}.
+     */
+    public static final String PUSH_EVENT = "eu.cloudhopper.push.v1.event";
+
     private static final Logger LOG = Logger.getLogger(GcpCloudFunctionRequestHandler.class.getName());
 
     /** The CORS policy of the deployment (cloudhopper_cors), {@code null} without one. */
@@ -147,6 +153,10 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         }
         if (STORAGE_OBJECT_FINALIZED.equals(request.getFirstHeader("ce-type").orElse(null))) {
             handleStorageEvent(request, response);
+            return;
+        }
+        if (PUSH_EVENT.equals(request.getFirstHeader("ce-type").orElse(null))) {
+            handlePushEvent(request, response);
             return;
         }
         I input;
@@ -279,6 +289,27 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
                 request.getFirstHeader("ce-source").orElse(null), time, 0, attributes);
         I input = inputType == StorageEvent.class ? (I) storageEvent : null;
         handler.handleRequest(input, new EventHandlerContext(new GcpContextAdapter(request), meta));
+        response.setStatusCode(204);
+    }
+
+    /**
+     * Handles a connect or disconnect the push gateway reports. An exception makes the framework
+     * answer with an error status; the gateway does not repeat the call.
+     */
+    private void handlePushEvent(HttpRequest request, HttpResponse response) throws IOException {
+        Instant time = null;
+        String eventTime = request.getFirstHeader("ce-time").orElse(null);
+        if (eventTime != null) {
+            try {
+                time = Instant.parse(eventTime);
+            } catch (DateTimeParseException ignored) {
+                // leave the time unknown
+            }
+        }
+        EventMetadata meta = new EventMetadata(request.getFirstHeader("ce-id").orElse(null),
+                request.getFirstHeader("ce-source").orElse(null), time, 1, Map.of());
+        handler.handleRequest(parseData(new String(body(request), StandardCharsets.UTF_8)),
+                new EventHandlerContext(new GcpContextAdapter(request), meta));
         response.setStatusCode(204);
     }
 

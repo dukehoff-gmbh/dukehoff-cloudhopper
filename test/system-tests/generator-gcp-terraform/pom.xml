@@ -34,6 +34,21 @@
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
+        <!-- the executable jar of the push gateway, which the TCK deploys as an image (TestContextGcp);
+             provided: built before this module and copied below, never part of the function archive -->
+        <dependency>
+            <groupId>eu.cloudhopper.mc</groupId>
+            <artifactId>push-gateway</artifactId>
+            <version>${project.version}</version>
+            <classifier>exec</classifier>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
         <dependency>
             <groupId>eu.cloudhopper.mc</groupId>
             <artifactId>generator-gcp-terraform</artifactId>
@@ -69,6 +84,31 @@
         <sourceDirectory>../test-functions/src/main/java</sourceDirectory> <!-- HERE -->
         <testSourceDirectory>src/test/java</testSourceDirectory>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>push-gateway</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>eu.cloudhopper.mc</groupId>
+                                    <artifactId>push-gateway</artifactId>
+                                    <version>${project.version}</version>
+                                    <classifier>exec</classifier>
+                                    <destFileName>push-gateway.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.directory}/push-gateway</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
