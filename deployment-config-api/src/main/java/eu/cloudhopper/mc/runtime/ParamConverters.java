@@ -29,8 +29,13 @@ package eu.cloudhopper.mc.runtime;
 import java.util.Map;
 
 /**
- * Utility methods for converting String parameters from path, query, or headers
- * into typed values, with validation.
+ * Converts the string parameters of a request (path, query, headers) into the types of the
+ * function's parameters. Used by the generated handlers.
+ *
+ * <p>A value that cannot be converted, and a missing value for a primitive parameter, is an
+ * {@link HttpStatusException} with status 400. Its message names the parameter but not the value,
+ * so that header values do not appear in responses or logs. Absent values of boxed parameters
+ * are {@code null}.</p>
  */
 public final class ParamConverters {
     private ParamConverters() {}
@@ -47,8 +52,7 @@ public final class ParamConverters {
         try {
             return Integer.valueOf(raw);
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(
-                "Invalid integer parameter '" + name + "': '" + raw + "'", ex);
+            throw invalid("integer", name);
         }
     }
 
@@ -60,8 +64,7 @@ public final class ParamConverters {
         try {
             return Long.valueOf(raw);
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(
-                "Invalid long parameter '" + name + "': '" + raw + "'", ex);
+            throw invalid("long", name);
         }
     }
 
@@ -73,17 +76,55 @@ public final class ParamConverters {
         try {
             return Double.valueOf(raw);
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(
-                "Invalid double parameter '" + name + "': '" + raw + "'", ex);
+            throw invalid("double", name);
         }
     }
 
+    /**
+     * {@code true} and {@code false} in any case; any other value is invalid.
+     */
     public static Boolean toBoolean(Map<String, String> map, String name) {
         String raw = map.get(name);
         if (raw == null) {
             return null;
         }
-        // Boolean.valueOf handles any case, no exception
-        return Boolean.valueOf(raw);
+        if (raw.equalsIgnoreCase("true")) {
+            return Boolean.TRUE;
+        }
+        if (raw.equalsIgnoreCase("false")) {
+            return Boolean.FALSE;
+        }
+        throw invalid("boolean", name);
+    }
+
+    /** The value of an {@code int} parameter, which must be present. */
+    public static int requireInt(Map<String, String> map, String name) {
+        return present(toInteger(map, name), name);
+    }
+
+    /** The value of a {@code long} parameter, which must be present. */
+    public static long requireLong(Map<String, String> map, String name) {
+        return present(toLong(map, name), name);
+    }
+
+    /** The value of a {@code double} parameter, which must be present. */
+    public static double requireDouble(Map<String, String> map, String name) {
+        return present(toDouble(map, name), name);
+    }
+
+    /** The value of a {@code boolean} parameter, which must be present. */
+    public static boolean requireBoolean(Map<String, String> map, String name) {
+        return present(toBoolean(map, name), name);
+    }
+
+    private static <T> T present(T value, String name) {
+        if (value == null) {
+            throw new HttpStatusException(400, "Missing parameter '" + name + "'");
+        }
+        return value;
+    }
+
+    private static HttpStatusException invalid(String type, String name) {
+        return new HttpStatusException(400, "Invalid " + type + " parameter '" + name + "'");
     }
 }

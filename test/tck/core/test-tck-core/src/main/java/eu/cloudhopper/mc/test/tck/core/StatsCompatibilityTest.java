@@ -76,7 +76,8 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
             all = stats(logs, "");
             compute = stats(logs, COMPUTE);
             waiting = stats(context.fetchLogs(WAIT, since), WAIT);
-            if (!compute.isEmpty() && !waiting.isEmpty()) {
+            // the cold start's line can arrive later than the others (Application Insights)
+            if (!compute.isEmpty() && !waiting.isEmpty() && all.stream().anyMatch(line -> number(line, "cold") >= 1)) {
                 break;
             }
             System.out.println("📊 No statistics lines yet (attempt " + attempt + ")");
