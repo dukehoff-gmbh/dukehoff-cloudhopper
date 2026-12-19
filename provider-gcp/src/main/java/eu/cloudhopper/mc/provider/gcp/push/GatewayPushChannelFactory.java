@@ -34,8 +34,10 @@ import eu.cloudhopper.mc.runtime.PushTicket;
 import eu.cloudhopper.mc.runtime.spi.PushChannelFactory;
 import eu.cloudhopper.mc.runtime.spi.PushTokens;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -63,19 +65,30 @@ public class GatewayPushChannelFactory implements PushChannelFactory {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * Connection attempts per message: the first connection of a function instance that has just
+     * started can time out. A failed connect has sent nothing, so another attempt sends no duplicate.
+     */
+    static final int CONNECT_ATTEMPTS = 3;
 
     private final HttpClient http;
     private final Clock clock;
+    private final Duration backoff;
     private volatile Settings settings;
 
     public GatewayPushChannelFactory() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), Clock.systemUTC(), null);
+        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), Clock.systemUTC(), null,
+                Duration.ofMillis(500));
     }
 
-    GatewayPushChannelFactory(HttpClient http, Clock clock, Settings settings) {
+    /**
+     * @param backoff the wait before the second connection attempt; it doubles for each further one
+     */
+    GatewayPushChannelFactory(HttpClient http, Clock clock, Settings settings, Duration backoff) {
         this.http = http;
         this.clock = clock;
         this.settings = settings;
+        this.backoff = backoff;
     }
 
     /**
@@ -113,7 +126,7 @@ public class GatewayPushChannelFactory implements PushChannelFactory {
                         .build();
                 HttpResponse<String> response;
                 try {
-                    response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                    response = post(request);
                 } catch (IOException e) {
                     throw new PushException("Cannot reach the push gateway for channel " + name + ": " + e.getMessage(), e);
                 } catch (InterruptedException e) {
@@ -126,6 +139,25 @@ public class GatewayPushChannelFactory implements PushChannelFactory {
                 }
             }
         };
+    }
+
+    /**
+     * Sends the request, again while the connection to the gateway cannot be established; any
+     * other failure may have reached the gateway and is not repeated.
+     */
+    private HttpResponse<String> post(HttpRequest request) throws IOException, InterruptedException {
+        Duration wait = backoff;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return http.send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (HttpConnectTimeoutException | ConnectException e) {
+                if (attempt >= CONNECT_ATTEMPTS) {
+                    throw e;
+                }
+            }
+            Thread.sleep(wait);
+            wait = wait.multipliedBy(2);
+        }
     }
 
     static byte[] envelope(String channel, String topic, long version, Object data) {

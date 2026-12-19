@@ -75,7 +75,10 @@ Cloud Functions cannot hold WebSocket connections, so the generated Terraform
   they share with it as `CLOUDHOPPER_PUSH_KEY`, from a secret in Secret Manager
   with 32 random bytes. Their identities may read that secret.
 - **`send`** posts the message to the gateway over HTTPS, signed with a token that
-  is valid for this message only. A ticket of a browser cannot send.
+  is valid for this message only. A ticket of a browser cannot send. If the
+  connection to the gateway cannot be established, as can happen right after a
+  function instance starts, `send` tries twice more within about 2 seconds;
+  then it throws `PushException`.
 - **Connect and disconnect** go from the gateway to the
   `@EventTrigger(source = PUSH)` functions as an HTTP call with an ID token of the
   gateway's service account, which gets `roles/run.invoker` on exactly these
