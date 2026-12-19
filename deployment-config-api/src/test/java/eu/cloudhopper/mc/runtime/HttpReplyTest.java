@@ -95,6 +95,18 @@ class HttpReplyTest {
     }
 
     @Test
+    void onlyUnexpectedErrorsAnd5xxWithACauseAreLogged() {
+        assertNull(HttpReply.of(new HttpStatusException(404, "not found")).logMessage());
+        assertNull(HttpReply.of(new HttpStatusException(400, "bad", new IllegalStateException())).logMessage());
+        assertNull(HttpReply.of(new HttpStatusException(503, "busy")).logMessage());
+        HttpReply withCause = HttpReply.of(new HttpStatusException(503, "busy", new IllegalStateException("db down")));
+        assertEquals("Function answered 503: busy", withCause.logMessage());
+        assertEquals("{\"error\":\"busy\"}", withCause.body());
+        assertEquals("Function failed", HttpReply.of(new IllegalStateException("x")).logMessage());
+        assertNull(HttpReply.of("ok", JSON).logMessage());
+    }
+
+    @Test
     void invalidBodyIs400() {
         assertEquals(400, HttpReply.invalidBody().status());
     }
