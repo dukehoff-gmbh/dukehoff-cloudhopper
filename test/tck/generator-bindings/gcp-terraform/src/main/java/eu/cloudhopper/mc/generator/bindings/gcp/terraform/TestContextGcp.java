@@ -72,7 +72,15 @@ public class TestContextGcp implements TestContext {
             java.util.Map<String, String> secretOnly = new java.util.HashMap<>(terraformEnvironment());
             secretOnly.put("TF_CLI_ARGS_apply", "-parallelism=4 -target=google_secret_manager_secret_version.tck");
             new TerraformDeployer(terraformDir, secretOnly).apply();
-            deployer.apply();
+            try {
+                deployer.apply();
+            } catch (RuntimeException e) {
+                // GCP counts some creations per minute and project, e.g. service accounts (one per
+                // identity): a second apply a minute later creates what the first could not
+                System.out.println("⏳ terraform apply failed (" + e.getMessage() + "); applying again in 70 seconds");
+                Thread.sleep(70_000);
+                deployer.apply();
+            }
         } catch (Exception e) {
             throw new RuntimeException("Failed to deploy functions via Terraform", e);
         }
