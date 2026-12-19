@@ -123,11 +123,6 @@ public interface HandlerContext {
     String getTarget();            // the generator ID, e.g. aws-terraform, knative
     Optional<String> getRegion();  // empty on Knative and Spring Boot
     boolean isColdStart();         // the first invocation of the instance
-
-    // AWS only, deprecated since 1.12
-    String getInvokedFunctionArn();
-    String getLogGroupName();
-    String getLogStreamName();
 }
 ~~~
 

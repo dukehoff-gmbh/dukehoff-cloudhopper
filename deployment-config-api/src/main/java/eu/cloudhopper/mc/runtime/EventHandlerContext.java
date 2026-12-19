@@ -91,24 +91,6 @@ public final class EventHandlerContext implements HandlerContext {
     }
 
     @Override
-    @Deprecated(since = "1.12")
-    public String getInvokedFunctionArn() {
-        return delegate.getInvokedFunctionArn();
-    }
-
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogGroupName() {
-        return delegate.getLogGroupName();
-    }
-
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogStreamName() {
-        return delegate.getLogStreamName();
-    }
-
-    @Override
     public long getRemainingTimeInMillis() {
         return delegate.getRemainingTimeInMillis();
     }

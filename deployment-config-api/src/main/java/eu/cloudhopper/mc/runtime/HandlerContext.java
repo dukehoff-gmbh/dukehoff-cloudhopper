@@ -116,30 +116,6 @@ public interface HandlerContext {
     String getFunctionVersion();
 
     /**
-     * @return the fully qualified ARN (or platform-specific equivalent) of the invoked function
-     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
-     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
-     */
-    @Deprecated(since = "1.12")
-    String getInvokedFunctionArn();
-
-    /**
-     * @return the name of the log group for this function
-     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
-     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
-     */
-    @Deprecated(since = "1.12")
-    String getLogGroupName();
-
-    /**
-     * @return the name of the log stream associated with this invocation
-     * @deprecated AWS only: {@code null} or a platform-specific value on the other targets.
-     *             Use {@link #getFunctionId()}, {@link #getTarget()} and {@link #getRegion()}.
-     */
-    @Deprecated(since = "1.12")
-    String getLogStreamName();
-
-    /**
      * @return the remaining time available to the function in milliseconds
      */
     long getRemainingTimeInMillis();

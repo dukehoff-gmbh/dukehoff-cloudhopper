@@ -487,30 +487,6 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
          * {@inheritDoc}
          */
         @Override
-        public String getInvokedFunctionArn() {
-            return null; // Not available on GCP
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public String getLogGroupName() {
-            return null; // Not available on GCP
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public String getLogStreamName() {
-            return null; // Not available on GCP
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public long getRemainingTimeInMillis() {
            String mem = System.getenv("FUNCTION_TIMEOUT_SECONDS");
             if (mem == null || mem.isBlank()) {

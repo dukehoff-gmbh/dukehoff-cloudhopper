@@ -51,9 +51,6 @@ class RuntimeEnvironmentTest {
             public String getRequestId() { return "r"; }
             public String getFunctionName() { return "f"; }
             public String getFunctionVersion() { return "1"; }
-            @SuppressWarnings("deprecation") public String getInvokedFunctionArn() { return null; }
-            @SuppressWarnings("deprecation") public String getLogGroupName() { return null; }
-            @SuppressWarnings("deprecation") public String getLogStreamName() { return null; }
             public long getRemainingTimeInMillis() { return 0; }
             public int getMemoryLimitInMB() { return 0; }
         };

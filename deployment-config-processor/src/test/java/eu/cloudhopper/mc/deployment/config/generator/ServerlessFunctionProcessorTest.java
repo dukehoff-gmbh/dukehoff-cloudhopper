@@ -981,9 +981,6 @@ public class ServerlessFunctionProcessorTest {
         @Override public String getRequestId() { return "r"; }
         @Override public String getFunctionName() { return "f"; }
         @Override public String getFunctionVersion() { return "1"; }
-        @Override public String getInvokedFunctionArn() { return null; }
-        @Override public String getLogGroupName() { return null; }
-        @Override public String getLogStreamName() { return null; }
         @Override public long getRemainingTimeInMillis() { return 0; }
         @Override public int getMemoryLimitInMB() { return 0; }
     }
