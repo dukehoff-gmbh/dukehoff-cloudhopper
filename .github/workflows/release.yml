@@ -105,7 +105,7 @@ jobs:
             echo "::error::optional checksums in the bundle (see above)"; exit 1
           fi
           # Central rejects a bundle with files outside the version folders
-          if grep -vE "^eu/cloudhopper/mc/[a-z-]+/${VERSION//./\\.}/[^/]+$" entries.txt; then
+          if grep -vE "^eu/cloudhopper/mc/[a-z0-9-]+/${VERSION//./\\.}/[^/]+$" entries.txt; then
             echo "::error::files outside the version folders (see above)"; exit 1
           fi
           artifacts=$(cut -d/ -f4 entries.txt | sort -u | tr '\n' ' ')
