@@ -48,7 +48,8 @@ import org.apache.maven.plugins.annotations.Parameter;
  * every function of the application manifest as passed, failed or not tested, with the tests that
  * called it. In a GitHub Actions job the Markdown is also added to the job summary.
  * <p>
- * With {@code cloudhopper.smoke.requireAll} the build fails while a function is not tested.
+ * With {@code cloudhopper.smoke.requireAll} the build fails while a function is not tested, the
+ * manifest has no functions or no test passed; the report is written first.
  * Failed tests fail the build through Failsafe's {@code verify}, not here.
  */
 @Mojo(name = "smoke-report", defaultPhase = LifecyclePhase.POST_INTEGRATION_TEST, threadSafe = true)
@@ -74,7 +75,10 @@ public class SmokeReportMojo extends AbstractMojo {
     @Parameter(property = "cloudhopper.smoke.results", defaultValue = "${project.build.directory}/smoke-test-results.json")
     private File results;
 
-    /** Fails the build while a function of the manifest is not called by a smoke test. */
+    /**
+     * Fails the build while a function of the manifest is not tested by a passed smoke test, the
+     * manifest has no functions or no smoke test passed.
+     */
     @Parameter(property = "cloudhopper.smoke.requireAll", defaultValue = "false")
     private boolean requireAll;
 
@@ -108,19 +112,34 @@ public class SmokeReportMojo extends AbstractMojo {
                     + " annotated with @CloudhopperSmokeTest ran in this one");
         }
         ObjectNode report = SmokeReport.report(SmokeReport.readJson(manifestFile), SmokeReport.readJson(results.toPath()),
-                commit(), Instant.now());
+                commit(), run(), requireAll, Instant.now());
         write(report);
         List<String> notTested = SmokeReport.notTested(report);
         getLog().info("Smoke test: " + report.path("functionsTested").asInt() + " of " + report.path("functionsTotal").asInt()
-                + " function(s) tested by " + report.path("tests").asInt() + " test(s)");
+                + " function(s) tested by " + report.path("tests").asInt() + " test(s), "
+                + report.path("testsAborted").asInt() + " aborted");
         if (!notTested.isEmpty()) {
             getLog().warn("Not tested by a smoke test: " + String.join(", ", notTested));
-            if (requireAll) {
-                throw new MojoFailureException("Smoke test incomplete: " + notTested.size() + " of "
-                        + report.path("functionsTotal").asInt() + " function(s) not tested (cloudhopper.smoke.requireAll): "
-                        + String.join(", ", notTested));
-            }
         }
+        String incomplete = SmokeReport.incomplete(report);
+        if (requireAll && incomplete != null) {
+            throw new MojoFailureException("Smoke test incomplete (cloudhopper.smoke.requireAll): " + incomplete);
+        }
+    }
+
+    /** The URL of the GitHub Actions run, if the build runs in one. */
+    static String run(java.util.function.Function<String, String> env) {
+        String server = env.apply("GITHUB_SERVER_URL");
+        String repository = env.apply("GITHUB_REPOSITORY");
+        String id = env.apply("GITHUB_RUN_ID");
+        if (server == null || server.isBlank() || repository == null || repository.isBlank() || id == null || id.isBlank()) {
+            return null;
+        }
+        return server + "/" + repository + "/actions/runs/" + id;
+    }
+
+    private static String run() {
+        return run(System::getenv);
     }
 
     private void write(JsonNode report) throws MojoExecutionException {

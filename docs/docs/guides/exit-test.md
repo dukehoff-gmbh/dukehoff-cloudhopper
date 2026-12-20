@@ -15,9 +15,13 @@ needs no second cloud account, no credentials and leaves nothing behind.
 3. The [smoke tests](smoke-tests.md) (`*IT` classes with
    `@CloudhopperSmokeTest`) pass against the running services.
 
-The [smoke test report](smoke-tests.md#run-the-tests) lists every function as
+The [smoke test report](smoke-tests.md#the-report) lists every function as
 passed, failed or not tested, and is attached to the run and shown in its
-summary.
+summary. A green run shows only what the tests call and assert: a function that
+a queue, a schedule or a storage event triggers counts as tested only when a
+test calls its `/events/<function>` or `/schedules/<function>` endpoint (see
+[What a green run shows](smoke-tests.md#what-a-green-run-shows)). Without
+`requireAll`, untested functions do not fail the run.
 
 ## Set it up
 
@@ -81,8 +85,9 @@ release is the artifactId; functions with an identity of their own run in the
 service `<release>-<identity>`. Your system must resolve these host names to
 `127.0.0.1` (on a CI runner the script adds them to `/etc/hosts`).
 Arguments of `ci/exit-test.sh` are passed to Maven, e.g.
-`-Dcloudhopper.smoke.requireAll=true` to fail while a function has no smoke
-test. `kind delete cluster --name cloudhopper` removes the cluster.
+`-Dcloudhopper.smoke.requireAll=true` to fail while a function has no passed
+smoke test; we recommend it for release runs.
+`kind delete cluster --name cloudhopper` removes the cluster.
 
 ## Against a second cloud
 

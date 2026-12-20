@@ -56,6 +56,13 @@ final class SmokeReport {
     static final String PASSED = "passed";
     static final String FAILED = "failed";
     static final String NOT_TESTED = "not tested";
+    /** A test aborted by an assumption ({@code Assumptions.assumeTrue}). */
+    static final String ABORTED = "aborted";
+    /** The pseudo test of calls outside a test method, as the smoke test library records them. */
+    static final String OUTSIDE = "(outside a test)";
+
+    /** The version of the report's format; raised when a field changes or goes away. */
+    static final int SCHEMA_VERSION = 1;
 
     static final ObjectMapper MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
@@ -109,11 +116,22 @@ final class SmokeReport {
     }
 
     /**
-     * The report. A function failed when a test that called it failed, passed when it was called
-     * and all tests that called it passed, and is not tested otherwise.
+     * The report.
+     * <p>
+     * A function failed when a failed test called it, and passed when a passed test called it and
+     * no failed test did. It is not tested otherwise: when no test called it, or only tests aborted
+     * by an assumption, or only calls outside a test method (e.g. in {@code @BeforeAll}).
+     * <p>
+     * The report passed when no test failed and, with {@code requireAll}, when it is also
+     * {@linkplain #incomplete(JsonNode) complete}.
+     *
+     * @param commit the commit, or null
+     * @param run the URL of the CI run, or null
      */
-    static ObjectNode report(JsonNode manifest, JsonNode results, String commit, Instant time) {
+    static ObjectNode report(JsonNode manifest, JsonNode results, String commit, String run, boolean requireAll,
+            Instant time) {
         ObjectNode report = MAPPER.createObjectNode();
+        report.put("schemaVersion", SCHEMA_VERSION);
         for (String field : List.of("project", "projectVersion", "frameworkVersion", "target")) {
             report.put(field, manifest.path(field).asText(""));
         }
@@ -121,26 +139,42 @@ final class SmokeReport {
         if (commit != null) {
             report.put("commit", commit);
         }
+        if (run != null) {
+            report.put("run", run);
+        }
         report.put("time", time.toString());
+        report.put("requireAll", requireAll);
 
         Map<String, FunctionResult> functions = new LinkedHashMap<>();
         for (JsonNode function : manifest.path("functions")) {
             functions.put(function.path("id").asText(), new FunctionResult());
         }
+        int inManifest = functions.size();
+        int tests = 0;
         int testsFailed = 0;
+        int testsAborted = 0;
+        int testsPassed = 0;
         for (JsonNode test : results.path("tests")) {
+            String name = test.path("test").asText();
+            boolean outside = name.equals(OUTSIDE);
             String outcome = test.path("result").asText(PASSED);
-            if (outcome.equals(FAILED)) {
-                testsFailed++;
+            if (!outside) {
+                tests++;
+                switch (outcome) {
+                    case FAILED -> testsFailed++;
+                    case ABORTED -> testsAborted++;
+                    case PASSED -> testsPassed++;
+                    default -> {
+                    }
+                }
             }
             for (JsonNode call : test.path("calls")) {
                 String id = call.path("function").asText().toLowerCase(Locale.ROOT);
                 FunctionResult function = functions.computeIfAbsent(id, i -> new FunctionResult());
-                function.tests.add(test.path("test").asText());
+                function.tests.add(name);
                 function.requests.add(call.path("request").asText() + " → " + call.path("status").asInt());
-                if (outcome.equals(FAILED)) {
-                    function.failed = true;
-                }
+                function.failed |= outcome.equals(FAILED);
+                function.passed |= outcome.equals(PASSED) && !outside;
             }
         }
         ArrayNode list = report.putArray("functions");
@@ -148,29 +182,53 @@ final class SmokeReport {
         boolean anyFailed = false;
         for (Map.Entry<String, FunctionResult> entry : functions.entrySet()) {
             FunctionResult f = entry.getValue();
-            String result = f.tests.isEmpty() ? NOT_TESTED : f.failed ? FAILED : PASSED;
-            tested += f.tests.isEmpty() ? 0 : 1;
+            String result = f.failed ? FAILED : f.passed ? PASSED : NOT_TESTED;
+            tested += result.equals(NOT_TESTED) ? 0 : 1;
             anyFailed |= f.failed;
             ObjectNode function = list.addObject();
             function.put("id", entry.getKey());
             function.put("result", result);
-            ArrayNode tests = function.putArray("tests");
-            f.tests.forEach(tests::add);
+            ArrayNode testNames = function.putArray("tests");
+            f.tests.forEach(testNames::add);
             ArrayNode requests = function.putArray("requests");
             f.requests.forEach(requests::add);
         }
         report.put("functionsTotal", functions.size());
+        report.put("functionsInManifest", inManifest);
         report.put("functionsTested", tested);
-        report.put("tests", results.path("tests").size());
+        report.put("tests", tests);
+        report.put("testsPassed", testsPassed);
         report.put("testsFailed", testsFailed);
-        report.put("passed", testsFailed == 0 && !anyFailed);
+        report.put("testsAborted", testsAborted);
+        report.put("passed", testsFailed == 0 && !anyFailed && !(requireAll && incomplete(report) != null));
         return report;
+    }
+
+    /**
+     * Why the report does not show every function of the manifest tested, or null: the manifest
+     * has no functions, no test passed, or functions are not tested. {@code requireAll} fails the
+     * build then.
+     */
+    static String incomplete(JsonNode report) {
+        int total = report.path("functionsTotal").asInt();
+        if (report.path("functionsInManifest").asInt() == 0) {
+            return "the manifest has no functions";
+        }
+        if (report.path("testsPassed").asInt() == 0) {
+            return "no smoke test passed";
+        }
+        List<String> notTested = notTested(report);
+        if (!notTested.isEmpty()) {
+            return notTested.size() + " of " + total + " function(s) not tested: " + String.join(", ", notTested);
+        }
+        return null;
     }
 
     private static final class FunctionResult {
         final Set<String> tests = new LinkedHashSet<>();
         final Set<String> requests = new LinkedHashSet<>();
         boolean failed;
+        boolean passed;
     }
 
     /** The functions of the report that no test called. */
@@ -192,11 +250,29 @@ final class SmokeReport {
         if (report.has("commit")) {
             md.append(", commit `").append(report.path("commit").asText()).append('`');
         }
+        if (report.has("run")) {
+            md.append(", [CI run](").append(report.path("run").asText()).append(')');
+        }
         md.append("\n\n").append(report.path("functionsTested").asInt()).append(" of ")
                 .append(report.path("functionsTotal").asInt()).append(" functions tested by ")
-                .append(report.path("tests").asInt()).append(" test(s), ")
-                .append(report.path("passed").asBoolean() ? "all passed"
-                        : report.path("testsFailed").asInt() + " test(s) failed").append("\n\n");
+                .append(report.path("tests").asInt()).append(" test(s): ")
+                .append(report.path("testsPassed").asInt()).append(" passed, ")
+                .append(report.path("testsFailed").asInt()).append(" failed, ")
+                .append(report.path("testsAborted").asInt()).append(" aborted. ");
+        String incomplete = incomplete(report);
+        if (report.path("requireAll").asBoolean()) {
+            md.append(incomplete == null ? "Every function is tested, as `cloudhopper.smoke.requireAll` requires."
+                    : "**Incomplete, `cloudhopper.smoke.requireAll` fails the run: " + incomplete + ".**");
+        } else {
+            md.append("`cloudhopper.smoke.requireAll` is off: untested functions do not fail the run.");
+        }
+        md.append("\n\n**").append(report.path("passed").asBoolean() ? "Passed" : "Failed").append("**\n\n");
+        List<String> notTested = notTested(report);
+        if (!notTested.isEmpty()) {
+            md.append("### Not tested\n\n");
+            notTested.forEach(id -> md.append("- `").append(id).append("`\n"));
+            md.append('\n');
+        }
         md.append("| Function | Result | Tests | Requests |\n|---|---|---|---|\n");
         for (JsonNode function : report.path("functions")) {
             md.append("| ").append(function.path("id").asText()).append(" | ").append(function.path("result").asText())
