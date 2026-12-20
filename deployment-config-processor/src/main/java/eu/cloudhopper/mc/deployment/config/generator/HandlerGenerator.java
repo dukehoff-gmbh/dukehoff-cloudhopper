@@ -205,6 +205,32 @@ public class HandlerGenerator {
     }
 
     /**
+     * Reads a path, query or header parameter from the request's map. Strings are taken as they
+     * are; other types go through {@code ParamConverters}, which answers 400 for an invalid value
+     * and, for a primitive type, for a missing one.
+     */
+    private static void addRequestParam(MethodSpec.Builder methodBuilder, ParamInfo p, String map, String annotation) {
+        String typeName = p.getTypeName();
+        if ("java.lang.String".equals(typeName)) {
+            methodBuilder.addStatement("$T $L = $L.get($S)", toTypeName(typeName), p.getVarName(), map, p.getName());
+            return;
+        }
+        String conv = switch (typeName) {
+            case "java.lang.Integer" -> "toInteger";
+            case "int" -> "requireInt";
+            case "java.lang.Long" -> "toLong";
+            case "long" -> "requireLong";
+            case "java.lang.Double" -> "toDouble";
+            case "double" -> "requireDouble";
+            case "java.lang.Boolean" -> "toBoolean";
+            case "boolean" -> "requireBoolean";
+            default -> throw new IllegalArgumentException("Unsupported " + annotation + " type: " + typeName);
+        };
+        methodBuilder.addStatement("$T $L = $T.$L($L, $S)", toTypeName(typeName), p.getVarName(),
+                ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters"), conv, map, p.getName());
+    }
+
+    /**
      * The class for a {@code .class} literal: primitives boxed, type arguments removed.
      */
     static TypeName rawClassName(String fqn) {
@@ -360,103 +386,17 @@ public class HandlerGenerator {
                 case BODY:
                     // already bound to _body
                     break;
-                case PATH: {
-                    if ("java.lang.String".equals(typeName)) {
-                        // direct lookup for strings
-                        methodBuilder.addStatement(
-                                "$T $L = _path.get($S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                p.getName());
-                    } else {
-                        // use ParamConverters for primitives/boxed
-                        String conv;
-                        if ("java.lang.Integer".equals(typeName) || "int".equals(typeName)) {
-                            conv = "toInteger";
-                        } else if ("java.lang.Long".equals(typeName) || "long".equals(typeName)) {
-                            conv = "toLong";
-                        } else if ("java.lang.Double".equals(typeName) || "double".equals(typeName)) {
-                            conv = "toDouble";
-                        } else if ("java.lang.Boolean".equals(typeName) || "boolean".equals(typeName)) {
-                            conv = "toBoolean";
-                        } else {
-                            throw new IllegalArgumentException(
-                                    "Unsupported @PathParam type: " + typeName);
-                        }
-                        methodBuilder.addStatement(
-                                "$T $L = $T.$L(_path, $S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters"),
-                                conv,
-                                p.getName());
-                    }
+                case PATH:
+                    addRequestParam(methodBuilder, p, "_path", "@PathParam");
                     break;
-                }
 
-                case QUERY: {
-                    if ("java.lang.String".equals(typeName)) {
-                        methodBuilder.addStatement(
-                                "$T $L = _query.get($S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                p.getName());
-                    } else {
-                        String conv;
-                        if ("java.lang.Integer".equals(typeName) || "int".equals(typeName)) {
-                            conv = "toInteger";
-                        } else if ("java.lang.Long".equals(typeName) || "long".equals(typeName)) {
-                            conv = "toLong";
-                        } else if ("java.lang.Double".equals(typeName) || "double".equals(typeName)) {
-                            conv = "toDouble";
-                        } else if ("java.lang.Boolean".equals(typeName) || "boolean".equals(typeName)) {
-                            conv = "toBoolean";
-                        } else {
-                            throw new IllegalArgumentException(
-                                    "Unsupported @QueryParam type: " + typeName);
-                        }
-                        methodBuilder.addStatement(
-                                "$T $L = $T.$L(_query, $S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters"),
-                                conv,
-                                p.getName());
-                    }
+                case QUERY:
+                    addRequestParam(methodBuilder, p, "_query", "@QueryParam");
                     break;
-                }
 
-                case HEADER: {
-                    if ("java.lang.String".equals(typeName)) {
-                        methodBuilder.addStatement(
-                                "$T $L = _headers.get($S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                p.getName());
-                    } else {
-                        String conv;
-                        if ("java.lang.Integer".equals(typeName) || "int".equals(typeName)) {
-                            conv = "toInteger";
-                        } else if ("java.lang.Long".equals(typeName) || "long".equals(typeName)) {
-                            conv = "toLong";
-                        } else if ("java.lang.Double".equals(typeName) || "double".equals(typeName)) {
-                            conv = "toDouble";
-                        } else if ("java.lang.Boolean".equals(typeName) || "boolean".equals(typeName)) {
-                            conv = "toBoolean";
-                        } else {
-                            throw new IllegalArgumentException(
-                                    "Unsupported @HeaderParam type: " + typeName);
-                        }
-                        methodBuilder.addStatement(
-                                "$T $L = $T.$L(_headers, $S)",
-                                toTypeName(typeName),
-                                p.getVarName(),
-                                ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters"),
-                                conv,
-                                p.getName());
-                    }
+                case HEADER:
+                    addRequestParam(methodBuilder, p, "_headers", "@HeaderParam");
                     break;
-                }
 
                 case CLAIMS:
                     methodBuilder.addStatement("$T $L = _claims", toTypeName(typeName), p.getVarName());

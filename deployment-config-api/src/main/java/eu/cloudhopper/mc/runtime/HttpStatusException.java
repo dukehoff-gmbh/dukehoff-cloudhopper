@@ -61,7 +61,7 @@ public class HttpStatusException extends RuntimeException {
     /**
      * @param status  the HTTP status, 400 to 599
      * @param message the error message sent to the client
-     * @param cause   the cause, logged but not sent to the client
+     * @param cause   the cause, not sent to the client; logged with a 5xx status
      * @throws IllegalArgumentException if the status is not between 400 and 599
      */
     public HttpStatusException(int status, String message, Throwable cause) {

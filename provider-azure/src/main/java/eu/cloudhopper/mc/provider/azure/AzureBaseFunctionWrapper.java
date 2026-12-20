@@ -138,8 +138,8 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
             reply = HttpReply.of(output, this::json);
         } catch (Exception e) {
             reply = HttpReply.of(e);
-            if (reply.isUnexpected()) {
-                Logger.getLogger(AzureBaseFunctionWrapper.class.getName()).log(Level.SEVERE, "Function failed", e);
+            if (reply.logMessage() != null) {
+                Logger.getLogger(AzureBaseFunctionWrapper.class.getName()).log(Level.SEVERE, reply.logMessage(), e);
             }
         }
         return createResponse(request, reply);

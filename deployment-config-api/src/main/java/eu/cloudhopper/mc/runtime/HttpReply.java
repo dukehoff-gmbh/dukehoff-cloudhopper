@@ -40,7 +40,8 @@ import java.util.function.Function;
  *   <li>a result: status 200 with the result as JSON; an {@link HttpResponse} with its status
  *       and headers</li>
  *   <li>an {@link HttpStatusException}: its status and headers, body
- *       {@code {"error": "<message>"}}</li>
+ *       {@code {"error": "<message>"}}; the provider logs a 5xx with its cause, nothing else
+ *       ({@link #logMessage()})</li>
  *   <li>a request body that cannot be read as the input type: 400,
  *       {@code {"error": "Invalid request body"}}</li>
  *   <li>any other exception: 500, {@code {"error": "Internal Server Error"}}; the provider logs
@@ -61,12 +62,18 @@ public final class HttpReply {
     private final Map<String, String> headers;
     private final String body;
     private final boolean unexpected;
+    private final String logMessage;
 
     private HttpReply(int status, Map<String, String> headers, String body, boolean unexpected) {
+        this(status, headers, body, unexpected, unexpected ? "Function failed" : null);
+    }
+
+    private HttpReply(int status, Map<String, String> headers, String body, boolean unexpected, String logMessage) {
         this.status = status;
         this.headers = Collections.unmodifiableMap(headers);
         this.body = body;
         this.unexpected = unexpected;
+        this.logMessage = logMessage;
     }
 
     /**
@@ -105,7 +112,9 @@ public final class HttpReply {
             TreeMap<String, String> headers = jsonHeaders();
             headers.putAll(e.getHeaders());
             String message = e.getMessage() != null ? e.getMessage() : "Error";
-            return new HttpReply(e.getStatus(), headers, errorBody(message), false);
+            String log = e.getStatus() >= 500 && e.getCause() != null
+                    ? "Function answered " + e.getStatus() + ": " + message : null;
+            return new HttpReply(e.getStatus(), headers, errorBody(message), false, log);
         }
         return new HttpReply(500, jsonHeaders(), errorBody("Internal Server Error"), true);
     }
@@ -177,6 +186,18 @@ public final class HttpReply {
      */
     public boolean isUnexpected() {
         return unexpected;
+    }
+
+    /**
+     * What the provider logs with the exception, or {@code null} if it logs nothing: an unexpected
+     * error, and an {@link HttpStatusException} with a 5xx status and a cause. A 4xx, and a 5xx
+     * without a cause, is the function's answer and is not logged. The response never contains
+     * the cause.
+     *
+     * @return the log message, or {@code null}
+     */
+    public String logMessage() {
+        return logMessage;
     }
 
     private static TreeMap<String, String> jsonHeaders() {

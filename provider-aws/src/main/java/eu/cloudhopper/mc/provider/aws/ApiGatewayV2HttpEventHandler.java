@@ -128,9 +128,9 @@ public abstract class ApiGatewayV2HttpEventHandler<I, O> implements RequestHandl
 
     private static HttpReply failure(Throwable e, Context context) {
         HttpReply reply = HttpReply.of(e);
-        if (reply.isUnexpected()) {
-            String hint = HttpReply.nativeImageHint(e);
-            context.getLogger().log((hint != null ? hint + "\n" : "") + "Handler error: "
+        if (reply.logMessage() != null) {
+            String hint = reply.isUnexpected() ? HttpReply.nativeImageHint(e) : null;
+            context.getLogger().log((hint != null ? hint + "\n" : "") + reply.logMessage() + ": "
                     + ApiGatewayV2HttpEventHandler.stackTrace(e));
         }
         return reply;

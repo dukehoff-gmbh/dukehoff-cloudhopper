@@ -153,9 +153,9 @@ public abstract class SpringBootRequestHandler<I, O> {
 
     private ResponseEntity<?> failure(Throwable e) {
         HttpReply reply = HttpReply.of(e);
-        if (reply.isUnexpected()) {
-            String hint = HttpReply.nativeImageHint(e);
-            LOG.log(Level.SEVERE, hint != null ? hint : "Function failed", e);
+        if (reply.logMessage() != null) {
+            String hint = reply.isUnexpected() ? HttpReply.nativeImageHint(e) : null;
+            LOG.log(Level.SEVERE, hint != null ? hint : reply.logMessage(), e);
         }
         return toEntity(reply);
     }
