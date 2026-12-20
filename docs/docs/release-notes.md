@@ -10,6 +10,88 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## 1.15
+
+**Before upgrading**, check these changes:
+
+- Modules, **breaking**: the feature modules are merged into one provider module
+  per cloud. Remove dependencies on `provider-aws-publisher`,
+  `provider-aws-blobstore`, `provider-aws-keyvalue`, `provider-aws-metrics`,
+  `provider-azure-publisher`, `provider-azure-blobstore`,
+  `provider-azure-keyvalue`, `provider-gcp-publisher`, `provider-gcp-blobstore`
+  and `provider-gcp-keyvalue`; `provider-aws`, `provider-azure` and
+  `provider-gcp` contain them. Package names are unchanged. `knative` and
+  `scaleway-terraform` projects replace `provider-aws-blobstore` and
+  `provider-aws-publisher` (and their exclusions) by the new module
+  `provider-s3-sqs`, the S3 and SQS clients without AWS Lambda
+- AWS, Azure, GCP, **breaking**: an HTTP body of type `String` is the text as it
+  was sent, as on Spring Boot; before, it was parsed as a JSON string
+  (`"\"abc\""` gave `abc`). See [The body as it was sent](guides/writing-functions.md#the-body-as-it-was-sent)
+- GCP, **breaking**: bodies, replies and queue messages are read and written
+  with Jackson instead of Gson, as on the other targets. Classes need getters
+  (or public fields) to be written and a default constructor with setters, or
+  must be records, to be read; `null` values are written instead of left out
+- HTTP parameters, **breaking**: a boolean path, query or header parameter
+  accepts only `true` and `false`, in any case; other values answer 400 instead
+  of reaching the function as `false`. Invalid numbers answer 400 instead of
+  500. A missing `int`, `long`, `double` or `boolean` parameter answers 400
+  once the handlers are generated again
+- API, **breaking**: `HandlerContext` no longer has `getInvokedFunctionArn()`,
+  `getLogGroupName()` and `getLogStreamName()`, which were deprecated. On AWS
+  the environment variables `AWS_LAMBDA_LOG_GROUP_NAME` and
+  `AWS_LAMBDA_LOG_STREAM_NAME` hold the log group and stream
+- GCP: functions get at least 256 MB, also with the default
+  `@Function(memory = 128)`; with 128 MB the JVM exceeded the limit while
+  starting and the first request failed with 503. The build notes which
+  functions get more than declared. See [Memory](platforms/gcp.md#memory)
+- AWS: an unexpected error is logged as `Function failed:` instead of
+  `Handler error:`; adjust log filters and alerts that match the old text
+- Smoke report: with `cloudhopper.smoke.requireAll` the build also fails when
+  the manifest has no functions or no test passed, and only passed tests count:
+  functions called only by aborted tests or outside a test method are
+  `not tested`. See [The report](guides/smoke-tests.md#the-report)
+
+New:
+
+- Push to browsers on `springboot-http` and `gcp-terraform`: a function hands
+  out tickets with `@Push` channels, sends messages to topics, and functions with
+  `@EventTrigger(source = PUSH)` learn of connects and disconnects. On Google
+  Cloud a gateway on Cloud Run holds the WebSocket connections; its image is
+  `ghcr.io/dukehoff-gmbh/cloudhopper-push-gateway:1.15.0`. See
+  [Pushing to browsers](guides/writing-functions.md#pushing-to-browsers),
+  [Spring Boot](platforms/springboot.md#push-to-browsers) and
+  [Google Cloud](platforms/gcp.md#push-to-browsers). The other targets follow
+- HTTP bodies of type `byte[]` get the request body byte for byte, on every
+  target, e.g. to check a webhook's signature. On Azure, binary content arrives
+  decoded as UTF-8
+- Spring Boot: `cloudhopper.auth.emulator=true` accepts the unsigned tokens of
+  the Firebase Auth emulator when `FIREBASE_AUTH_EMULATOR_HOST` is set, for
+  local tests; see [Authentication](guides/writing-functions.md#authentication)
+- An `HttpStatusException` with a 5xx status and a cause is logged once with its
+  stack trace; the response never contains the cause. 4xx answers are not logged
+- Smoke report: `schemaVersion`, `requireAll`, the GitHub Actions run, and the
+  number of passed and aborted tests; the summary lists the untested functions
+  in a section of their own. A JSON schema and example reports describe the
+  format; see [Format](guides/smoke-tests.md#format)
+- Guides: [Migrating Firebase Callable Functions](guides/migrating-firebase-callable.md),
+  Firebase Authentication as token provider, and changing the port of the
+  Spring Boot application
+
+Fixed:
+
+- GCP: HTTP requests longer than 15 seconds answered 504 from the API Gateway;
+  it now waits as long as the function's timeout, at most 600 seconds. See
+  [Long HTTP requests](platforms/gcp.md#long-http-requests)
+- GCP: request bodies and events lost their line breaks
+- Spring Boot native images and Spring AOT: `cloudhopper.publisher`,
+  `cloudhopper.events.broker`, `cloudhopper.schedules.in-process`,
+  `cloudhopper.schedules.endpoint` and `cloudhopper.functions.direct-endpoint`
+  kept their build-time values; they are read at runtime now, and the Kafka
+  publisher works in native images
+- AWS, Azure: a request body or queue message with a property the input type
+  does not have was rejected with 400; unknown properties are ignored, as on the
+  other targets
+
 ## 1.14
 
 **Before upgrading**, check these changes to existing deployments:
