@@ -70,27 +70,6 @@ class AwsContextAdapter implements HandlerContext {
 
     /** {@inheritDoc} */
     @Override
-    @Deprecated(since = "1.12")
-    public String getInvokedFunctionArn() {
-        return awsContext.getInvokedFunctionArn();
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogGroupName() {
-        return awsContext.getLogGroupName();
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogStreamName() {
-        return awsContext.getLogStreamName();
-    }
-
-    /** {@inheritDoc} */
-    @Override
     public long getRemainingTimeInMillis() {
         return awsContext.getRemainingTimeInMillis();
     }

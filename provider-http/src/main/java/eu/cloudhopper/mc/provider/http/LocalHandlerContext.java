@@ -84,24 +84,6 @@ public class LocalHandlerContext implements HandlerContext {
     }
 
     @Override
-    @Deprecated(since = "1.12")
-    public String getInvokedFunctionArn() {
-        return null;
-    }
-
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogGroupName() {
-        return null;
-    }
-
-    @Override
-    @Deprecated(since = "1.12")
-    public String getLogStreamName() {
-        return null;
-    }
-
-    @Override
     public long getRemainingTimeInMillis() {
         return 0;
     }

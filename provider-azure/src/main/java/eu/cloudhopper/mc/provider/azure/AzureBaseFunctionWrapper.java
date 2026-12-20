@@ -451,30 +451,6 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
          * {@inheritDoc}
          */
         @Override
-        public String getInvokedFunctionArn() {
-            return null; // Not available in Azure
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public String getLogGroupName() {
-            return null; // Not available in Azure
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public String getLogStreamName() {
-            return null; // Not available in Azure
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
         public long getRemainingTimeInMillis() {
             return -1; // Not available in Azure
         }
