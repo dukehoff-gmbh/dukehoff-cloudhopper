@@ -226,7 +226,7 @@ tools that compare targets, check portability or report on a deployment:
   "manifestVersion": 1,
   "project": "com.example.shop",
   "projectVersion": "1.4.0",
-  "frameworkVersion": "1.14.0",
+  "frameworkVersion": "1.15.0",
   "target": "aws-terraform",
   "functions": [
     {
