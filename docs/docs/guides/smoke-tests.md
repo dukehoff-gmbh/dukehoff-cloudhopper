@@ -83,21 +83,66 @@ The first request waits up to 60 seconds for an application that is still
 starting. Failed tests fail the build.
 
 After the tests, `cloudhopper:smoke-report` writes `target/smoke-test-report.json`
-and `target/smoke-test-report.md`. They list every function of the
-[application manifest](../platforms/generator-overview.md#application-manifest)
-as `passed`, `failed` (a test that called it failed) or `not tested`, with the
-tests and requests, the project, versions, target, base URL and commit. In a
-GitHub Actions job the Markdown is also added to the job summary.
+and `target/smoke-test-report.md` (see [The report](#the-report)). In a GitHub
+Actions job the Markdown is also added to the job summary.
 
 | Property | Default | |
 |---|---|---|
 | `cloudhopper.smoke.url` | (required) | base URL of the application; also the environment variable `CLOUDHOPPER_SMOKE_URL` |
 | `cloudhopper.smoke.url.<function ID>` | | base URL of one function, where functions have URLs of their own: a Cloud Run service or function app per function, a Knative service per identity; also `CLOUDHOPPER_SMOKE_URL_<FUNCTION_ID>` |
-| `cloudhopper.smoke.requireAll` | `false` | fail while a function is not called by any test |
+| `cloudhopper.smoke.requireAll` | `false` | fail while a function is not tested, the manifest has no functions or no test passed; recommended for release runs |
 | `cloudhopper.smoke.timeout` | `60` | timeout of one request, in seconds |
 | `cloudhopper.smoke.wait` | `60` | how long the first request retries a refused connection, in seconds |
 | `cloudhopper.smoke.target` | | the target whose manifest the report uses, when the build has several under `target/deployment` |
 | `cloudhopper.smoke.skip` | `false` | skip the report; `-DskipITs` skips the tests and the report |
+
+## The report
+
+The report lists every function of the
+[application manifest](../platforms/generator-overview.md#application-manifest),
+with the tests that called it and their requests:
+
+| Result | When |
+|---|---|
+| `failed` | a failed test called it |
+| `passed` | a passed test called it, and no failed test did |
+| `not tested` | otherwise: no test called it, only tests aborted by an assumption (`Assumptions.assumeTrue`) called it, or only calls outside a test method, e.g. in `@BeforeAll` |
+
+It also has the project and its version, the Cloudhopper version, the target,
+the base URL, the commit, the GitHub Actions run, whether `requireAll` was on,
+and the number of tests that passed, failed and were aborted. The Markdown
+lists the functions that were not tested in a section of their own.
+
+`passed` in the report is true when no test failed; with `requireAll` also only
+when every function of the manifest is tested, the manifest has functions and
+at least one test passed. The build fails in the same cases, after the report
+is written. For release runs, set `-Dcloudhopper.smoke.requireAll=true`.
+
+### What a green run shows
+
+- Every function marked `passed` answered the requests of a passed test with
+  the status that test expected. The report shows what the tests asserted, not
+  more: a test that only checks the status says nothing about the body.
+- Only functions the tests call directly count. A function triggered by a queue
+  message, a schedule or a storage event is `not tested` unless a test calls
+  its `/events/<function>` or `/schedules/<function>` endpoint (on the targets
+  that have them, see [The generated client](#the-generated-client)). A test
+  that triggers it indirectly, e.g. by sending a queue message through another
+  function, does not count for it.
+- The requests appear in the report as method and path, with the values of
+  path parameters; query, headers and body are left out. Do not use secret
+  values as path parameters.
+
+### Format
+
+`smoke-test-report.json` follows the JSON schema
+[smoke-test-report.schema.json](pathname:///schemas/smoke-test-report.schema.json).
+`schemaVersion` is the version of the format; new fields can appear in the
+same version, a field changes or goes away only with a new version. Examples:
+[complete](pathname:///schemas/examples/smoke-test-report-complete.json),
+[incomplete](pathname:///schemas/examples/smoke-test-report-incomplete.json)
+(with `requireAll`, so `passed` is false), and
+[with a failed test](pathname:///schemas/examples/smoke-test-report-failed.json).
 
 ## In an existing project
 
