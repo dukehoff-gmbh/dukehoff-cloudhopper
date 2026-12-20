@@ -28,6 +28,7 @@ package eu.cloudhopper.mc.provider.aws;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -111,6 +112,18 @@ class ApiGatewayV2HttpEventHandlerTest {
         assertEquals(404, response.getStatusCode());
         assertEquals("{\"error\":\"no order\"}", response.getBody());
         assertEquals(List.of(), log);
+    }
+
+    @Test
+    void a5xxWithACauseIsLoggedOnceWithoutTheCauseInTheResponse() {
+        APIGatewayV2HTTPResponse response = call((input, path, query, context) -> {
+            throw new HttpStatusException(503, "store unavailable", new IllegalStateException("db password wrong"));
+        }, null);
+        assertEquals(503, response.getStatusCode());
+        assertEquals("{\"error\":\"store unavailable\"}", response.getBody());
+        assertEquals(1, log.size());
+        assertTrue(log.get(0).startsWith("Function answered 503: store unavailable"), log.get(0));
+        assertTrue(log.get(0).contains("db password wrong"), "the cause is in the log: " + log.get(0));
     }
 
     @Test

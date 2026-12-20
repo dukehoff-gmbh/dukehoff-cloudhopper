@@ -211,7 +211,17 @@ Because a blank value falls back to the parameter name, `@PathParam Integer id`
 binds the `{id}` path variable without repeating the name.
 
 Path, query and header values can be bound as `String`, `Integer`, `Long`,
-`Double` or `Boolean` (or the primitive types); they are converted for you.
+`Double` or `Boolean` (or the primitive types); they are converted for you:
+
+- A value that cannot be converted answers 400, e.g. `?limit=abc` or a number out
+  of range: `{"error": "Invalid integer parameter 'limit'"}`. The function is not
+  called. The message names the parameter but not its value.
+- A `boolean` or `Boolean` accepts `true` and `false` in any case; any other value
+  (`yes`, `1`, an empty value) answers 400.
+- A missing value is `null` for `Integer`, `Long`, `Double` and `Boolean`. For a
+  primitive type (`int`, `long`, `double`, `boolean`) it answers 400:
+  `{"error": "Missing parameter 'limit'"}`. Use the boxed type for an optional
+  parameter.
 
 A parameter of type `HandlerContext` is recognized automatically — no annotation
 needed — and gives you invocation metadata (request id, remaining time, memory
@@ -285,6 +295,7 @@ An HTTP function answers the same way on every target:
 | throws `HttpStatusException` | its status (400 to 599), with its headers | `{"error": "<message>"}` |
 | throws any other exception | 500 | `{"error": "Internal Server Error"}` |
 | receives a body that is not valid JSON for its input type | 400 | `{"error": "Invalid request body"}` |
+| is called with a path, query or header value that cannot be converted, or without a primitive one | 400 | `{"error": "Invalid … parameter '<name>'"}` or `{"error": "Missing parameter '<name>'"}` |
 
 Return `HttpResponse` (package `eu.cloudhopper.mc.runtime`) for a status other
 than 200 or for response headers, and throw `HttpStatusException` for client errors:
@@ -320,6 +331,10 @@ public HttpResponse<Item> create(@RequestBody Item item,
 - The message of an `HttpStatusException` goes to the client; keep internal
   details out of it. Any other exception is logged with its stack trace, and the
   client gets no details.
+- An `HttpStatusException` with a 5xx status and a cause, e.g.
+  `new HttpStatusException(503, "store unavailable", e)`, is logged once with
+  the status and the cause's stack trace; the client gets only the message. A 4xx,
+  and a 5xx without a cause, is the function's answer and is not logged.
 - Browser pages on other origins need a CORS policy of the deployment, see
   [CORS](../platforms/generator-overview.md#cors).
 

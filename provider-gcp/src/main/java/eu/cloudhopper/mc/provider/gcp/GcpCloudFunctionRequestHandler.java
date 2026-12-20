@@ -188,8 +188,8 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
             reply = HttpReply.of(output, GcpCloudFunctionRequestHandler::json);
         } catch (RuntimeException e) {
             reply = HttpReply.of(e);
-            if (reply.isUnexpected()) {
-                LOG.log(Level.SEVERE, "Function failed", e);
+            if (reply.logMessage() != null) {
+                LOG.log(Level.SEVERE, reply.logMessage(), e);
             }
         }
         write(response, reply);

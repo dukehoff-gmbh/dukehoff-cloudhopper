@@ -27,7 +27,9 @@ package eu.cloudhopper.mc.deployment.config.generator;
 import com.palantir.javapoet.JavaFile;
 import eu.cloudhopper.mc.deployment.config.generator.HandlerGenerator.MethodHandlerInfo;
 import eu.cloudhopper.mc.deployment.config.generator.HandlerGenerator.ParamInfo;
+import static eu.cloudhopper.mc.deployment.config.generator.HandlerGenerator.ParamInfo.ParamType.HEADER;
 import static eu.cloudhopper.mc.deployment.config.generator.HandlerGenerator.ParamInfo.ParamType.PATH;
+import static eu.cloudhopper.mc.deployment.config.generator.HandlerGenerator.ParamInfo.ParamType.QUERY;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
@@ -214,7 +216,28 @@ public class HandlerGeneratorTest {
                 List.of(p)
         );
         String source = HandlerGenerator.generateHandlerFile(info).toString();
-        assertTrue(source.contains("int id = ParamConverters.toInteger(_path, \"id\");"),
+        assertTrue(source.contains("int id = ParamConverters.requireInt(_path, \"id\");"),
                 "ID conversion missing:\n" + source);
+    }
+
+    @Test
+    public void testGenerateHandlerFile_RequestParamsOfEveryType() {
+        List<ParamInfo> params = List.of(
+                new ParamInfo(QUERY, "limit", "long", "limit"),
+                new ParamInfo(QUERY, "page", "java.lang.Integer", "page"),
+                new ParamInfo(QUERY, "flag", "boolean", "flag"),
+                new ParamInfo(HEADER, "X-Ratio", "java.lang.Double", "ratio"),
+                new ParamInfo(HEADER, "X-Name", "java.lang.String", "name"));
+        MethodHandlerInfo info = new MethodHandlerInfo("com.example", "Foo_params_Handler", "com.example.Foo", "foo",
+                "java.lang.Void", "java.lang.Void", params);
+        String source = HandlerGenerator.generateHandlerFile(info).toString();
+        for (String line : List.of(
+                "long limit = ParamConverters.requireLong(_query, \"limit\");",
+                "Integer page = ParamConverters.toInteger(_query, \"page\");",
+                "boolean flag = ParamConverters.requireBoolean(_query, \"flag\");",
+                "Double ratio = ParamConverters.toDouble(_headers, \"X-Ratio\");",
+                "String name = _headers.get(\"X-Name\");")) {
+            assertTrue(source.contains(line), line + " missing:\n" + source);
+        }
     }
 }
