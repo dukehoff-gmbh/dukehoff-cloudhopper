@@ -1,0 +1,31 @@
+{
+  "schemaVersion" : 1,
+  "project" : "com.example.shop",
+  "projectVersion" : "1.4.0",
+  "frameworkVersion" : "1.15.0",
+  "target" : "knative",
+  "url" : "http://shop",
+  "commit" : "0123456789abcdef0123456789abcdef01234567",
+  "run" : "https://github.com/example/shop/actions/runs/42",
+  "time" : "2026-12-20T10:00:00Z",
+  "requireAll" : true,
+  "functions" : [ {
+    "id" : "createorder",
+    "result" : "passed",
+    "tests" : [ "OrderIT.create" ],
+    "requests" : [ "POST /orders → 201" ]
+  }, {
+    "id" : "getorder",
+    "result" : "not tested",
+    "tests" : [ ],
+    "requests" : [ ]
+  } ],
+  "functionsTotal" : 2,
+  "functionsInManifest" : 2,
+  "functionsTested" : 1,
+  "tests" : 1,
+  "testsPassed" : 1,
+  "testsFailed" : 0,
+  "testsAborted" : 0,
+  "passed" : false
+}

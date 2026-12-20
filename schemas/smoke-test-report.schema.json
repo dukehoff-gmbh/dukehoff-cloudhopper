@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloudhopper.eu/schemas/smoke-test-report.schema.json",
+  "title": "Cloudhopper smoke test report",
+  "description": "target/smoke-test-report.json, written by cloudhopper:smoke-report. Fields may be added in the same schemaVersion; a field changes or goes away only with a new schemaVersion.",
+  "type": "object",
+  "required": [
+    "schemaVersion", "project", "projectVersion", "frameworkVersion", "target", "url", "time", "requireAll",
+    "functions", "functionsTotal", "functionsInManifest", "functionsTested", "tests", "testsPassed", "testsFailed", "testsAborted", "passed"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "project": { "type": "string", "description": "groupId.artifactId of the application, from the manifest" },
+    "projectVersion": { "type": "string" },
+    "frameworkVersion": { "type": "string", "description": "the Cloudhopper version the application was built with" },
+    "target": { "type": "string", "description": "the target of the manifest, e.g. knative" },
+    "url": { "type": "string", "description": "the base URL the tests called (cloudhopper.smoke.url), empty if not set" },
+    "commit": { "type": "string", "description": "the commit of the CI run or the working directory; absent if unknown" },
+    "run": { "type": "string", "format": "uri", "description": "the GitHub Actions run; absent outside GitHub Actions" },
+    "time": { "type": "string", "format": "date-time" },
+    "requireAll": { "type": "boolean", "description": "whether cloudhopper.smoke.requireAll was on" },
+    "functions": {
+      "type": "array",
+      "description": "every function of the manifest, then functions the tests called that the manifest does not have",
+      "items": {
+        "type": "object",
+        "required": ["id", "result", "tests", "requests"],
+        "properties": {
+          "id": { "type": "string", "description": "the function ID, lower case" },
+          "result": {
+            "enum": ["passed", "failed", "not tested"],
+            "description": "failed: a failed test called it; passed: a passed test called it and no failed test did; not tested: otherwise"
+          },
+          "tests": { "type": "array", "items": { "type": "string" }, "description": "the tests that called it, as Class.method" },
+          "requests": { "type": "array", "items": { "type": "string" }, "description": "the requests, as \"METHOD path → status\"" }
+        }
+      }
+    },
+    "functionsTotal": { "type": "integer", "minimum": 0, "description": "the functions listed" },
+    "functionsInManifest": { "type": "integer", "minimum": 0, "description": "the functions of the manifest" },
+    "functionsTested": { "type": "integer", "minimum": 0, "description": "functions passed or failed" },
+    "tests": { "type": "integer", "minimum": 0, "description": "test methods that ran, aborted ones included" },
+    "testsPassed": { "type": "integer", "minimum": 0 },
+    "testsFailed": { "type": "integer", "minimum": 0 },
+    "testsAborted": { "type": "integer", "minimum": 0, "description": "tests aborted by an assumption" },
+    "passed": {
+      "type": "boolean",
+      "description": "no test failed and, with requireAll, every function is tested, the manifest has functions and a test passed"
+    }
+  }
+}
