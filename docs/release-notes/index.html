@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Release notes | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/release-notes"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Release notes | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="What changed in each release. Releases are published on Maven Central and"><meta data-rh="true" property="og:description" content="What changed in each release. Releases are published on Maven Central and"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/release-notes"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Release notes","item":"https://cloudhopper.eu/docs/release-notes"}]}</script><link rel="stylesheet" href="/assets/css/styles.c0ca609f.css">
-<script src="/assets/js/runtime~main.90d91c74.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.1c2d5438.js" defer="defer"></script>
 <script src="/assets/js/main.a53d0a70.js" defer="defer"></script>
 </head>
 <body>
@@ -16,6 +16,87 @@
 announced on <a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/releases" target="_blank" rel="noopener noreferrer" class="">GitHub</a>,
 together with the full list of changes. What is being worked on is tracked in the
 <a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues" target="_blank" rel="noopener noreferrer" class="">issues</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="115">1.15<a href="#115" class="hash-link" aria-label="Direct link to 1.15" title="Direct link to 1.15" translate="no">​</a></h2>
+<p><strong>Before upgrading</strong>, check these changes:</p>
+<ul>
+<li class="">Modules, <strong>breaking</strong>: the feature modules are merged into one provider module
+per cloud. Remove dependencies on <code>provider-aws-publisher</code>,
+<code>provider-aws-blobstore</code>, <code>provider-aws-keyvalue</code>, <code>provider-aws-metrics</code>,
+<code>provider-azure-publisher</code>, <code>provider-azure-blobstore</code>,
+<code>provider-azure-keyvalue</code>, <code>provider-gcp-publisher</code>, <code>provider-gcp-blobstore</code>
+and <code>provider-gcp-keyvalue</code>; <code>provider-aws</code>, <code>provider-azure</code> and
+<code>provider-gcp</code> contain them. Package names are unchanged. <code>knative</code> and
+<code>scaleway-terraform</code> projects replace <code>provider-aws-blobstore</code> and
+<code>provider-aws-publisher</code> (and their exclusions) by the new module
+<code>provider-s3-sqs</code>, the S3 and SQS clients without AWS Lambda</li>
+<li class="">AWS, Azure, GCP, <strong>breaking</strong>: an HTTP body of type <code>String</code> is the text as it
+was sent, as on Spring Boot; before, it was parsed as a JSON string
+(<code>&quot;\&quot;abc\&quot;&quot;</code> gave <code>abc</code>). See <a class="" href="/docs/guides/writing-functions#the-body-as-it-was-sent">The body as it was sent</a></li>
+<li class="">GCP, <strong>breaking</strong>: bodies, replies and queue messages are read and written
+with Jackson instead of Gson, as on the other targets. Classes need getters
+(or public fields) to be written and a default constructor with setters, or
+must be records, to be read; <code>null</code> values are written instead of left out</li>
+<li class="">HTTP parameters, <strong>breaking</strong>: a boolean path, query or header parameter
+accepts only <code>true</code> and <code>false</code>, in any case; other values answer 400 instead
+of reaching the function as <code>false</code>. Invalid numbers answer 400 instead of
+500. A missing <code>int</code>, <code>long</code>, <code>double</code> or <code>boolean</code> parameter answers 400
+once the handlers are generated again</li>
+<li class="">API, <strong>breaking</strong>: <code>HandlerContext</code> no longer has <code>getInvokedFunctionArn()</code>,
+<code>getLogGroupName()</code> and <code>getLogStreamName()</code>, which were deprecated. On AWS
+the environment variables <code>AWS_LAMBDA_LOG_GROUP_NAME</code> and
+<code>AWS_LAMBDA_LOG_STREAM_NAME</code> hold the log group and stream</li>
+<li class="">GCP: functions get at least 256 MB, also with the default
+<code>@Function(memory = 128)</code>; with 128 MB the JVM exceeded the limit while
+starting and the first request failed with 503. The build notes which
+functions get more than declared. See <a class="" href="/docs/platforms/gcp#memory">Memory</a></li>
+<li class="">AWS: an unexpected error is logged as <code>Function failed:</code> instead of
+<code>Handler error:</code>; adjust log filters and alerts that match the old text</li>
+<li class="">Smoke report: with <code>cloudhopper.smoke.requireAll</code> the build also fails when
+the manifest has no functions or no test passed, and only passed tests count:
+functions called only by aborted tests or outside a test method are
+<code>not tested</code>. See <a class="" href="/docs/guides/smoke-tests#the-report">The report</a></li>
+</ul>
+<p>New:</p>
+<ul>
+<li class="">Push to browsers on <code>springboot-http</code> and <code>gcp-terraform</code>: a function hands
+out tickets with <code>@Push</code> channels, sends messages to topics, and functions with
+<code>@EventTrigger(source = PUSH)</code> learn of connects and disconnects. On Google
+Cloud a gateway on Cloud Run holds the WebSocket connections; its image is
+<code>ghcr.io/dukehoff-gmbh/cloudhopper-push-gateway:1.15.0</code>. See
+<a class="" href="/docs/guides/writing-functions#pushing-to-browsers">Pushing to browsers</a>,
+<a class="" href="/docs/platforms/springboot#push-to-browsers">Spring Boot</a> and
+<a class="" href="/docs/platforms/gcp#push-to-browsers">Google Cloud</a>. The other targets follow</li>
+<li class="">HTTP bodies of type <code>byte[]</code> get the request body byte for byte, on every
+target, e.g. to check a webhook&#x27;s signature. On Azure, binary content arrives
+decoded as UTF-8</li>
+<li class="">Spring Boot: <code>cloudhopper.auth.emulator=true</code> accepts the unsigned tokens of
+the Firebase Auth emulator when <code>FIREBASE_AUTH_EMULATOR_HOST</code> is set, for
+local tests; see <a class="" href="/docs/guides/writing-functions#authentication">Authentication</a></li>
+<li class="">An <code>HttpStatusException</code> with a 5xx status and a cause is logged once with its
+stack trace; the response never contains the cause. 4xx answers are not logged</li>
+<li class="">Smoke report: <code>schemaVersion</code>, <code>requireAll</code>, the GitHub Actions run, and the
+number of passed and aborted tests; the summary lists the untested functions
+in a section of their own. A JSON schema and example reports describe the
+format; see <a class="" href="/docs/guides/smoke-tests#format">Format</a></li>
+<li class="">Guides: <a class="" href="/docs/guides/migrating-firebase-callable">Migrating Firebase Callable Functions</a>,
+Firebase Authentication as token provider, and changing the port of the
+Spring Boot application</li>
+</ul>
+<p>Fixed:</p>
+<ul>
+<li class="">GCP: HTTP requests longer than 15 seconds answered 504 from the API Gateway;
+it now waits as long as the function&#x27;s timeout, at most 600 seconds. See
+<a class="" href="/docs/platforms/gcp#long-http-requests">Long HTTP requests</a></li>
+<li class="">GCP: request bodies and events lost their line breaks</li>
+<li class="">Spring Boot native images and Spring AOT: <code>cloudhopper.publisher</code>,
+<code>cloudhopper.events.broker</code>, <code>cloudhopper.schedules.in-process</code>,
+<code>cloudhopper.schedules.endpoint</code> and <code>cloudhopper.functions.direct-endpoint</code>
+kept their build-time values; they are read at runtime now, and the Kafka
+publisher works in native images</li>
+<li class="">AWS, Azure: a request body or queue message with a property the input type
+does not have was rejected with 400; unknown properties are ignored, as on the
+other targets</li>
+</ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="114">1.14<a href="#114" class="hash-link" aria-label="Direct link to 1.14" title="Direct link to 1.14" translate="no">​</a></h2>
 <p><strong>Before upgrading</strong>, check these changes to existing deployments:</p>
 <ul>
@@ -371,6 +452,6 @@ build warnings for anything a target ignores</li>
 (Terraform) and Spring Boot, and the Maven archetype</li>
 <li class="">Use 1.0.1: in 1.0.0 the archetype generates broken <code>springboot-http</code> and
 <code>azure-terraform</code> profiles</li>
-</ul></div></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/platforms/scaleway"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Scaleway</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#114" class="table-of-contents__link toc-highlight">1.14</a></li><li><a href="#113" class="table-of-contents__link toc-highlight">1.13</a></li><li><a href="#112" class="table-of-contents__link toc-highlight">1.12</a></li><li><a href="#111" class="table-of-contents__link toc-highlight">1.11</a></li><li><a href="#110" class="table-of-contents__link toc-highlight">1.10</a></li><li><a href="#19" class="table-of-contents__link toc-highlight">1.9</a></li><li><a href="#18" class="table-of-contents__link toc-highlight">1.8</a></li><li><a href="#17" class="table-of-contents__link toc-highlight">1.7</a></li><li><a href="#161" class="table-of-contents__link toc-highlight">1.6.1</a></li><li><a href="#16" class="table-of-contents__link toc-highlight">1.6</a></li><li><a href="#151" class="table-of-contents__link toc-highlight">1.5.1</a></li><li><a href="#15" class="table-of-contents__link toc-highlight">1.5</a><ul><li><a href="#upgrading-from-14" class="table-of-contents__link toc-highlight">Upgrading from 1.4</a></li></ul></li><li><a href="#14" class="table-of-contents__link toc-highlight">1.4</a></li><li><a href="#131" class="table-of-contents__link toc-highlight">1.3.1</a></li><li><a href="#13" class="table-of-contents__link toc-highlight">1.3</a><ul><li><a href="#upgrading-from-12" class="table-of-contents__link toc-highlight">Upgrading from 1.2</a></li></ul></li><li><a href="#12" class="table-of-contents__link toc-highlight">1.2</a></li><li><a href="#11" class="table-of-contents__link toc-highlight">1.1</a></li><li><a href="#10" class="table-of-contents__link toc-highlight">1.0</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/docs/intro">Overview</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/guides/quickstart">Quickstart</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/guides/writing-functions">Writing functions</a></li><li class="footer__item"><a href="/api/index.html" target="_self" rel="noopener noreferrer" class="footer__link-item">API reference (Javadoc)<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Project</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/docs/release-notes">Release notes</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Dukehoff GmbH</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://dukehoff.com/en/" target="_blank" rel="noopener noreferrer" class="footer__link-item">dukehoff.com<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/impressum">Imprint (Impressum)</a></li><li class="footer__item"><a class="footer__link-item" href="/datenschutz">Privacy (Datenschutz)</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2026 Dukehoff GmbH. Built with Docusaurus.</div></div></div></footer></div>
+</ul></div></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/docs/platforms/scaleway"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Scaleway</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#115" class="table-of-contents__link toc-highlight">1.15</a></li><li><a href="#114" class="table-of-contents__link toc-highlight">1.14</a></li><li><a href="#113" class="table-of-contents__link toc-highlight">1.13</a></li><li><a href="#112" class="table-of-contents__link toc-highlight">1.12</a></li><li><a href="#111" class="table-of-contents__link toc-highlight">1.11</a></li><li><a href="#110" class="table-of-contents__link toc-highlight">1.10</a></li><li><a href="#19" class="table-of-contents__link toc-highlight">1.9</a></li><li><a href="#18" class="table-of-contents__link toc-highlight">1.8</a></li><li><a href="#17" class="table-of-contents__link toc-highlight">1.7</a></li><li><a href="#161" class="table-of-contents__link toc-highlight">1.6.1</a></li><li><a href="#16" class="table-of-contents__link toc-highlight">1.6</a></li><li><a href="#151" class="table-of-contents__link toc-highlight">1.5.1</a></li><li><a href="#15" class="table-of-contents__link toc-highlight">1.5</a><ul><li><a href="#upgrading-from-14" class="table-of-contents__link toc-highlight">Upgrading from 1.4</a></li></ul></li><li><a href="#14" class="table-of-contents__link toc-highlight">1.4</a></li><li><a href="#131" class="table-of-contents__link toc-highlight">1.3.1</a></li><li><a href="#13" class="table-of-contents__link toc-highlight">1.3</a><ul><li><a href="#upgrading-from-12" class="table-of-contents__link toc-highlight">Upgrading from 1.2</a></li></ul></li><li><a href="#12" class="table-of-contents__link toc-highlight">1.2</a></li><li><a href="#11" class="table-of-contents__link toc-highlight">1.1</a></li><li><a href="#10" class="table-of-contents__link toc-highlight">1.0</a></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer footer--dark"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Docs</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/docs/intro">Overview</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/guides/quickstart">Quickstart</a></li><li class="footer__item"><a class="footer__link-item" href="/docs/guides/writing-functions">Writing functions</a></li><li class="footer__item"><a href="/api/index.html" target="_self" rel="noopener noreferrer" class="footer__link-item">API reference (Javadoc)<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Project</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues" target="_blank" rel="noopener noreferrer" class="footer__link-item">Issues<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/docs/release-notes">Release notes</a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Dukehoff GmbH</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://dukehoff.com/en/" target="_blank" rel="noopener noreferrer" class="footer__link-item">dukehoff.com<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a class="footer__link-item" href="/impressum">Imprint (Impressum)</a></li><li class="footer__item"><a class="footer__link-item" href="/datenschutz">Privacy (Datenschutz)</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2026 Dukehoff GmbH. Built with Docusaurus.</div></div></div></footer></div>
 </body>
 </html>
