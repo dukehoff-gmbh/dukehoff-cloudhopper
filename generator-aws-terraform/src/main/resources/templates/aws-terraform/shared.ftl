@@ -184,6 +184,11 @@ resource "aws_s3_bucket" "lambda_artifacts" {
 
 <#-- the jar, or with -Aruntime=native the zip with the native executable bootstrap -->
 <#assign artifact = ((runtime!"jvm") == "native")?then("${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}-native.zip", "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.jar")>
+locals {
+  # the artifact the functions run, also the push connection function (push.tf)
+  cloudhopper_artifact_file = "${"$"}{local.cloudhopper_artifact_dir}/${artifact}"
+}
+
 resource "aws_s3_object" "lambda_jar" {
   bucket = aws_s3_bucket.lambda_artifacts.bucket
   # the bucket is per project and environment already

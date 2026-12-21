@@ -64,4 +64,26 @@ class AwsGeneratedTerraformTest {
         assertTrue(block.contains("source_hash = filemd5("), block);
         assertFalse(block.matches("(?s).*\\n\\s*etag\\s*=.*"), block);
     }
+
+    @Test
+    void pushChannelsGetAWebSocketApiAndAConnectionFunction() throws IOException {
+        String push = read("push.tf");
+        assertFalse(push.contains("<#"), "unprocessed FreeMarker in push.tf");
+        assertTrue(push.contains("protocol_type              = \"WEBSOCKET\""), push);
+        assertTrue(push.contains("route_key = \"$connect\""), push);
+        assertTrue(push.contains("route_key = \"$disconnect\""), push);
+        assertTrue(push.contains("PushConnectionHandler::handleRequest"), push);
+        // the PUSH function of channel "tck" is reported to, and may be invoked by the connection function
+        assertTrue(push.contains("\"tck\" = [local.cloudhopper_push_target_pushpresence]"), push);
+        assertTrue(read("pushpresence_event_pushevent.tf").contains("cloudhopper_push_target_pushpresence ="));
+        // the identity of the sending functions may post to the connections
+        assertTrue(push.contains("resource \"aws_iam_role_policy\" \"cloudhopper_push_tck-shared\""), push);
+        assertTrue(push.contains("execute-api:ManageConnections"), push);
+
+        String watch = read("pushwatch_function.tf");
+        assertTrue(watch.contains("CLOUDHOPPER_PUSH_URL      = aws_apigatewayv2_stage.cloudhopper_push.invoke_url"), watch);
+        assertTrue(watch.contains("\"cloudhopper.push.key\" = aws_secretsmanager_secret.cloudhopper_push_key.arn"), watch);
+        // functions without @Push get no push settings
+        assertFalse(read("queuemessage_function.tf").contains("CLOUDHOPPER_PUSH"));
+    }
 }

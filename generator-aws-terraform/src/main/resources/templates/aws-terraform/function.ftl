@@ -85,9 +85,15 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
       # @Table(name = "${t.name}"), defined in api_tables.tf
       ${t.nameEnvironmentName} = local.cloudhopper_table_${t.id}
 </#list>
-<#if configNames?has_content>
+<#if handlerInfo.pushChannels?has_content>
+      # @Push: the WebSocket API and the connections (push.tf)
+      CLOUDHOPPER_PUSH_URL      = aws_apigatewayv2_stage.cloudhopper_push.invoke_url
+      CLOUDHOPPER_PUSH_ENDPOINT = local.cloudhopper_push_endpoint
+      CLOUDHOPPER_PUSH_TABLE    = aws_dynamodb_table.cloudhopper_push.name
+</#if>
+<#if configNames?has_content || handlerInfo.pushChannels?has_content>
       # the secrets of the properties the function reads, read by the runtime from Secrets Manager
-      CLOUDHOPPER_SECRETS = jsonencode({ for name, ref in local.cloudhopper_secrets : name => ref if contains([${configNames}], name) })
+      CLOUDHOPPER_SECRETS = jsonencode(merge(<#if configNames?has_content>{ for name, ref in local.cloudhopper_secrets : name => ref if contains([${configNames}], name) }<#else>{}</#if><#if handlerInfo.pushChannels?has_content>, { "cloudhopper.push.key" = aws_secretsmanager_secret.cloudhopper_push_key.arn }</#if>))
 </#if>
     })
   }

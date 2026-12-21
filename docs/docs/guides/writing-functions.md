@@ -549,7 +549,9 @@ async function watchGame(id, token, onState) {
       const message = JSON.parse(e.data);          // {topic, version, data}
       if (message.version > version) { version = message.version; onState(message.data); }
     };
-    socket.onclose = () => setTimeout(connect, 1000 + Math.random() * 2000);
+    // keeps the connection open where the platform closes idle ones (AWS: after 10 minutes)
+    const keepalive = setInterval(() => socket.readyState === WebSocket.OPEN && socket.send('{}'), 5 * 60 * 1000);
+    socket.onclose = () => { clearInterval(keepalive); setTimeout(connect, 1000 + Math.random() * 2000); };
   };
   await connect();
 }
@@ -573,13 +575,17 @@ async function watchGame(id, token, onState) {
   off without a close is reported when the platform notices, which can take a
   while. The connection's own connect event may arrive before it can receive
   messages, so the function should not rely on reaching it.
+- **Messages from the browser** are ignored on every target. The example sends
+  one every 5 minutes, which keeps connections open on platforms that close idle
+  ones.
 - **Errors:** `ticket` and `send` throw `IllegalArgumentException` for invalid topic
   names and `PushException` if the channel is not available.
 
 Which targets support `@Push` is listed in the
 [support matrix](../platforms/generator-overview.md#support-matrix). How a target
 runs the connections, and its limits, is described on its page, e.g.
-[Spring Boot](../platforms/springboot.md#push-to-browsers) and
+[Spring Boot](../platforms/springboot.md#push-to-browsers),
+[AWS](../platforms/aws.md#push-to-browsers) and
 [GCP](../platforms/gcp.md#push-to-browsers).
 
 ---

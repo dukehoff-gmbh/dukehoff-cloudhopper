@@ -65,7 +65,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     },
                     supportedValues = @SupportedValues(
                         attribute = EventTriggerAttribute.SOURCE,
-                        values = {"QUEUE", "STORAGE"}
+                        values = {"QUEUE", "STORAGE", "PUSH"}
                     )
             ),
             @GeneratorFeature(
@@ -75,6 +75,14 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         eu.cloudhopper.mc.annotations.Queue.QueueAttribute.EXISTING
                     },
                     runtimeClass = "eu.cloudhopper.mc.provider.aws.publisher.SqsPublisherFactory",
+                    runtimeModule = "eu.cloudhopper.mc:provider-aws"
+            ),
+            @GeneratorFeature(
+                    supportedAnnotation = eu.cloudhopper.mc.annotations.Push.class,
+                    supportedAttributes = {
+                        eu.cloudhopper.mc.annotations.Push.PushAttribute.NAME
+                    },
+                    runtimeClass = "eu.cloudhopper.mc.provider.aws.push.AwsPushChannelFactory",
                     runtimeModule = "eu.cloudhopper.mc:provider-aws"
             ),
             @GeneratorFeature(
@@ -186,6 +194,15 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     javaFile = false
             ),
             @Template(
+                    phase = GenerationPhase.FINALIZE,
+                    templateName = "push.ftl",
+                    description = "The WebSocket API, connection function, table and key of @Push channels (Terraform)",
+                    outputFileExtension = "tf",
+                    outputSubDirectory = "",
+                    outputFileName = "push.tf",
+                    javaFile = false
+            ),
+            @Template(
                     phase = GenerationPhase.SCHEDULE,
                     templateName = "schedule.ftl",
                     description = "Generates AWS EventBridge/CloudWatch schedule rule (Terraform)",
@@ -197,6 +214,14 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                     phase = GenerationPhase.EVENT,
                     templateName = "queue.ftl",
                     description = "Generates the SQS queue and its event source mapping (Terraform)",
+                    outputFileExtension = "tf",
+                    outputSubDirectory = "",
+                    javaFile = false
+            ),
+            @Template(
+                    phase = GenerationPhase.EVENT,
+                    templateName = "pushevent.ftl",
+                    description = "The invocation target of an @EventTrigger(source = PUSH) function for the push connection function (Terraform)",
                     outputFileExtension = "tf",
                     outputSubDirectory = "",
                     javaFile = false

@@ -23,6 +23,8 @@ with the [AWS setup guide](../setup/aws-prerequisites.md).
 | `schedule.ftl` | Terraform | EventBridge rule |
 | `queue.ftl` | Terraform | SQS queue and event source mapping |
 | `storage.ftl` | Terraform | S3 bucket and event notification |
+| `push.ftl` | Terraform | WebSocket API, connection function, table and key of the [push channels](#push-to-browsers) |
+| `pushevent.ftl` | Terraform | The invocation target of an `@EventTrigger(source = PUSH)` function |
 
 ## Logs
 
@@ -232,6 +234,48 @@ archetype adds it. It sends through the SQS API, signed with the credentials of
 the function's execution role, without the AWS SDK. The generated Terraform passes
 the queue URL as the environment variable `CLOUDHOPPER_QUEUE_<NAME>_URL` and grants
 the function's identity `sqs:SendMessage` on exactly that queue.
+
+## Push to browsers
+
+For the [push channels](../guides/writing-functions.md#pushing-to-browsers) of a
+project, the generated Terraform (`push.tf`) adds an API Gateway WebSocket API,
+a function that manages the connections, a DynamoDB table and a key:
+
+- **Tickets** point to the WebSocket API:
+  `wss://<api>.execute-api.<region>.amazonaws.com/push?channel=<channel>&token=…`.
+  One API serves all channels of the project. The key that signs the tickets is a
+  secret in Secrets Manager with 32 random bytes; the identities of the functions
+  with `@Push` may read it.
+- **Connect and disconnect** go to the function `<prefix><project_name>-push`. It
+  runs `PushConnectionHandler` of `provider-aws` from the project's own artifact,
+  with SnapStart on the Java runtime and as the native image with
+  `-Aruntime=native`. On connect it checks the ticket: API Gateway refuses a
+  connection with an invalid or expired ticket before anything is stored. It keeps
+  the connections and their topics in the table `<prefix><project_name>-push` and
+  invokes the `@EventTrigger(source = PUSH)` functions of the channel
+  asynchronously; Lambda retries a failed invocation twice. API Gateway reports a
+  disconnect on a best effort basis: if it misses one, the connection's entries
+  expire after 2 hours and no DISCONNECTED event is sent.
+- **`send`** reads the connections of the topic from the table and posts the
+  message to each of them through the API Gateway Management API
+  (`PostToConnection`), up to 32 at a time. The identities of the functions with
+  `@Push` may do so (`execute-api:ManageConnections`). A connection that is gone
+  is removed from the table. A message can have at most 128 KB; `send` throws
+  `PushException` for a larger one, and when API Gateway refuses the messages for
+  missing permissions.
+- **Limits of API Gateway.** A connection lasts at most 2 hours and is closed
+  when it has been idle for 10 minutes. The browser keeps it
+  open by sending a short message now and then, as the
+  [example](../guides/writing-functions.md#pushing-to-browsers) does; these
+  messages are answered by API Gateway itself and invoke no function. After the
+  2 hours the browser connects again.
+- **Costs.** API Gateway bills messages and connection minutes, DynamoDB the
+  reads and writes on demand, Lambda the connects and disconnects. There is no
+  instance that runs while idle.
+- Pages of any origin can connect: the ticket authorizes the connection, not the
+  origin.
+- The SnapStart version of the connection function needs the AWS CLI during
+  `terraform apply`, as for [SnapStart](#snapstart) functions.
 
 ## Buckets
 
