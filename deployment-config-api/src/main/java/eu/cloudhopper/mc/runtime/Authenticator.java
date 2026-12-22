@@ -89,6 +89,8 @@ public final class Authenticator {
     static volatile java.util.function.Function<String, String> environment = System::getenv;
 
     private static volatile Cached cached;
+    private static final java.util.concurrent.atomic.AtomicBoolean prefetching =
+            new java.util.concurrent.atomic.AtomicBoolean();
 
     private record Cached(List<Object> settings, JwtVerifier verifier) {
     }
@@ -192,6 +194,28 @@ public final class Authenticator {
         return null;
     }
 
+    /**
+     * Starts fetching the issuer's keys in the background, so that the first request does not
+     * wait for them. The generated handlers of authenticated routes call this when they are
+     * created, that is while the function instance starts. Only the first call does anything.
+     * Without the configuration, or when the issuer cannot be reached, the first request fetches
+     * the keys as before and reports the problem.
+     */
+    public static void prefetchKeys() {
+        if (!prefetching.compareAndSet(false, true)) {
+            return;
+        }
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        Thread.ofPlatform().daemon().name("cloudhopper-auth-keys").start(() -> {
+            Thread.currentThread().setContextClassLoader(loader);
+            try {
+                verifier().prefetch();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.log(Level.FINE, "The keys of the issuer were not fetched in advance: " + e.getMessage());
+            }
+        });
+    }
+
     private static HttpStatusException invalid(String reason) {
         LOG.log(Level.INFO, "Token refused: " + reason);
         return new HttpStatusException(401, "Invalid token")
@@ -226,6 +250,7 @@ public final class Authenticator {
 
     static void reset() {
         cached = null;
+        prefetching.set(false);
         emulatorAllowed = false;
         environment = System::getenv;
     }

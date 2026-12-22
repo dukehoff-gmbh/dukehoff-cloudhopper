@@ -335,6 +335,13 @@ public class HandlerGenerator {
                 .initializer("new $T()", serviceType)
                 .build();
         classBuilder.addField(delegateField);
+        if (info.isAuthenticated()) {
+            // the keys of the issuer are fetched while the instance starts, not by the first request
+            classBuilder.addMethod(MethodSpec.constructorBuilder()
+                    .addModifiers(Modifier.PUBLIC)
+                    .addStatement("$T.prefetchKeys()", ClassName.get("eu.cloudhopper.mc.runtime", "Authenticator"))
+                    .build());
+        }
 
         TypeName stringMap = ParameterizedTypeName.get(
                 ClassName.get(Map.class), ClassName.get(String.class), ClassName.get(String.class));

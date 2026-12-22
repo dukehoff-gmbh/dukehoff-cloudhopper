@@ -294,6 +294,55 @@ class JwtVerifierTest {
     }
 
     @Test
+    void prefetchedKeysServeTheFirstToken() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AtomicInteger fetches = new AtomicInteger();
+        server.createContext("/keys", exchange -> {
+            fetches.incrementAndGet();
+            byte[] body = jwks.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            JwtVerifier verifier = new JwtVerifier(ISSUER, AUDIENCE, new JwtVerifier.RemoteKeys(ISSUER, base + "/keys", CLOCK),
+                    CLOCK);
+            verifier.prefetch();
+            verifier.prefetch();
+            assertEquals(1, fetches.get());
+            verifier.verify(rs256(claims("")));
+            assertEquals(1, fetches.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aFailedPrefetchDoesNotHoldBackTheFirstToken() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        AtomicInteger fetches = new AtomicInteger();
+        server.createContext("/keys", exchange -> {
+            byte[] body = jwks.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(fetches.incrementAndGet() == 1 ? 500 : 200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            JwtVerifier verifier = new JwtVerifier(ISSUER, AUDIENCE, new JwtVerifier.RemoteKeys(ISSUER, base + "/keys", CLOCK),
+                    CLOCK);
+            assertThrows(IllegalStateException.class, verifier::prefetch);
+            verifier.verify(rs256(claims("")));
+            assertEquals(2, fetches.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void keySetMayBeBase64Encoded() throws Exception {
         String encoded = Base64.getEncoder().encodeToString(jwks.getBytes(StandardCharsets.UTF_8));
         new JwtVerifier(ISSUER, AUDIENCE, JwtVerifier.fixed(encoded), CLOCK).verify(rs256(claims("")));

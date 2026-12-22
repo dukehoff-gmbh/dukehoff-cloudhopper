@@ -325,6 +325,9 @@ public class ServerlessFunctionProcessorTest {
         assertThat(ok).succeeded();
         assertThat(ok).generatedSourceFile("com.example.Claimed_me_Handler")
                 .contentsAsUtf8String().contains("Authenticator.authenticate(_headers, \"a\", \"b\")");
+        // the keys of the issuer are fetched when the handler is created
+        assertThat(ok).generatedSourceFile("com.example.Claimed_me_Handler")
+                .contentsAsUtf8String().contains("Authenticator.prefetchKeys();");
     }
 
     @Test
