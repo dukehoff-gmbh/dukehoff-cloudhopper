@@ -43,6 +43,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -132,14 +133,31 @@ public class PushCompatibilityTest implements CapabilityAwareTest {
     private static JsonNode ticket(TestContext context, String room, String subject) throws Exception {
         String token = TckIssuer.token(context.getAuthIssuer(), TckIssuer.AUDIENCE, Instant.now().plusSeconds(300),
                 Map.of("sub", "\"" + subject + "\"", "scope", "\"tck:read\""));
+        Instant asked = Instant.now();
         HttpClientHelper.HttpResponse response = HttpClientHelper.postBytes(watchUrl(context, room), new byte[0],
                 Map.of("Authorization", "Bearer " + token, "Content-Type", "application/json"));
-        // the body contains the token: log only the status
+        // the body of a ticket contains the token: log only the status
         System.out.println("🎫 ticket for " + subject + " in " + room + ": " + response.getStatusCode());
+        if (response.getStatusCode() != 200) {
+            System.out.println("📩 " + response.getBody());
+            printLogs(context, asked);
+        }
         Assert.assertEquals("ticket for " + subject, 200, response.getStatusCode());
         JsonNode ticket = MAPPER.readTree(response.getBody());
         Assert.assertTrue("ticket without url", ticket.hasNonNull("url"));
         return ticket;
+    }
+
+    /** The log of the function that hands out the tickets, for a ticket it refused. */
+    private static void printLogs(TestContext context, Instant since) throws InterruptedException {
+        // log ingestion takes a while on every platform
+        Thread.sleep(20_000);
+        try {
+            System.out.println("📜 Logs of " + WATCH + ":");
+            context.fetchLogs(WATCH.toLowerCase(Locale.ROOT), since).forEach(System.out::println);
+        } catch (RuntimeException e) {
+            System.out.println("📜 No logs of " + WATCH + ": " + e);
+        }
     }
 
     private static String scheme(JsonNode ticket) {
