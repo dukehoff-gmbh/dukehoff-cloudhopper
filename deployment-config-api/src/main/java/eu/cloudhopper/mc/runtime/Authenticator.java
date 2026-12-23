@@ -194,19 +194,25 @@ public final class Authenticator {
         return null;
     }
 
+    /** How long the first handler waits for the keys while the function instance starts. */
+    static final java.time.Duration PREFETCH_WAIT = java.time.Duration.ofSeconds(5);
+
     /**
-     * Starts fetching the issuer's keys in the background, so that the first request does not
-     * wait for them. The generated handlers of authenticated routes call this when they are
-     * created, that is while the function instance starts. Only the first call does anything.
-     * Without the configuration, or when the issuer cannot be reached, the first request fetches
-     * the keys as before and reports the problem.
+     * Fetches the issuer's keys while the function instance starts, so that the first request
+     * does not wait for them. The generated handlers of authenticated routes call this when they
+     * are created; only the first call does anything. It waits at most {@link #PREFETCH_WAIT}:
+     * AWS Lambda gives a small function more CPU during its initialization (limited to 10 seconds)
+     * than during a request, so the TLS connection to the issuer is set up while that lasts. A
+     * fetch that takes longer goes on in the background. Without the configuration, or when the
+     * issuer cannot be reached, the first request fetches the keys as before and reports the
+     * problem.
      */
     public static void prefetchKeys() {
         if (!prefetching.compareAndSet(false, true)) {
             return;
         }
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
-        Thread.ofPlatform().daemon().name("cloudhopper-auth-keys").start(() -> {
+        Thread fetch = Thread.ofPlatform().daemon().name("cloudhopper-auth-keys").start(() -> {
             Thread.currentThread().setContextClassLoader(loader);
             try {
                 verifier().prefetch();
@@ -214,6 +220,11 @@ public final class Authenticator {
                 LOG.log(Level.FINE, "The keys of the issuer were not fetched in advance: " + e.getMessage());
             }
         });
+        try {
+            fetch.join(PREFETCH_WAIT);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static HttpStatusException invalid(String reason) {
