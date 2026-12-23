@@ -147,9 +147,20 @@ resource "google_storage_bucket" "function_bucket" {
   location = var.gcp_region
 }
 
-# Shared JAR file for all functions
+locals {
+  cloudhopper_archive_file = "${"$"}{local.cloudhopper_artifact_dir}/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+}
+
+# Shared archive for all functions. Its name contains the MD5 of its content: the functions
+# reference the object by name, so a rebuilt archive with the same version is a new object and
+# a changed function definition, and Cloud Functions builds it.
 resource "google_storage_bucket_object" "shared_function_archive" {
-  name   = "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+  name   = "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}-${"$"}{filemd5(local.cloudhopper_archive_file)}.zip"
   bucket = google_storage_bucket.function_bucket.name
-  source = "${"$"}{local.cloudhopper_artifact_dir}/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+  source = local.cloudhopper_archive_file
+
+  # the functions move to the new object before the old one is deleted
+  lifecycle {
+    create_before_destroy = true
+  }
 }

@@ -179,13 +179,24 @@ resource "azurerm_storage_container" "function_container" {
   depends_on            = [azurerm_storage_account.function_storage]
 }
 
-# Shared JAR file for all functions
+locals {
+  cloudhopper_archive_file = "${"$"}{local.cloudhopper_artifact_dir}/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+}
+
+# Shared package for all functions. Its name contains the MD5 of its content: the function apps
+# run it from its URL (WEBSITE_RUN_FROM_PACKAGE), so a rebuilt package with the same version is a
+# new blob and a new URL, and the apps restart with it.
 resource "azurerm_storage_blob" "function_code" {
-  name                   = "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+  name                   = "${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}-${"$"}{filemd5(local.cloudhopper_archive_file)}.zip"
   storage_container_id   = azurerm_storage_container.function_container.id
   type                   = "Block"
-  source                 = "${"$"}{local.cloudhopper_artifact_dir}/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
+  source                 = local.cloudhopper_archive_file
   depends_on             = [azurerm_storage_container.function_container]
+
+  # the apps move to the new package before the old one is deleted
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 data "azurerm_storage_account_blob_container_sas" "function_zip_sas" {
