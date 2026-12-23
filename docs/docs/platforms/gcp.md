@@ -17,7 +17,7 @@ the project and the tools with the
 |---|---|---|
 | `handler.ftl` | Java | `HttpFunction` per function; also receives Pub/Sub and Cloud Storage events |
 | `apiIntegrationClass.ftl` | Java | Subclass that knows the route pattern of an `@HttpTrigger`, for path parameters |
-| `shared.ftl` | Terraform | Source bucket and archive |
+| `shared.ftl` | Terraform | Source bucket and archive; the archive's object name contains the MD5 of its content, so that a rebuilt archive is deployed also with an unchanged version |
 | `function.ftl` | Terraform | Cloud Function and invoker permission |
 | `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function; the backend `deadline` is the function's `@Function(timeout)`, at most 600 seconds |
 | `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway |

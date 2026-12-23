@@ -43,6 +43,17 @@ class GcpGeneratedTerraformTest {
     }
 
     @Test
+    void theArchiveNameChangesWithItsContent() throws IOException {
+        // the functions reference the archive by name: a rebuilt archive with the same version
+        // must be a new object, or Cloud Functions keeps the old code
+        Path path = ROUTES.getParent().resolve("shared-resources_shared.tf");
+        assertTrue(Files.isRegularFile(path), "missing " + path);
+        String shared = Files.readString(path);
+        assertTrue(shared.contains("-gcp-${filemd5(local.cloudhopper_archive_file)}.zip\""), shared);
+        assertTrue(shared.contains("create_before_destroy = true"), shared);
+    }
+
+    @Test
     void theGatewayWaitsAsLongAsTheFunctionsTimeout() throws IOException {
         String slow = read("slowhttp_api_apiIntegration.json");
         assertTrue(slow.contains("\"deadline\": 60"), slow);

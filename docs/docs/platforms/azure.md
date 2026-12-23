@@ -19,7 +19,7 @@ events. Set up the subscription and the tools with the
 | `apiIntegrationClass.ftl` | Java | Function class for an `@HttpTrigger` route |
 | `schedule.ftl` | Java | Function class with `@TimerTrigger` |
 | `queueFunction.ftl` | Java | Function class with `@QueueTrigger`, for queue messages and blob events |
-| `shared.ftl` | Terraform | Resource group, storage accounts for the functions' data and for the host, consumption plan, Application Insights |
+| `shared.ftl` | Terraform | Resource group, storage accounts for the functions' data and for the host, consumption plan, Application Insights, and the package; the package's blob name contains the MD5 of its content, so that a rebuilt package is deployed also with an unchanged version |
 | `apps.ftl` | Terraform | One function app per identity, with a managed identity |
 | `output.ftl` | Terraform | Outputs with the function URLs |
 | `queue.ftl` | Terraform | Storage queue, its poison queue and the trigger's role on them |
