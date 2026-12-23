@@ -17,6 +17,7 @@ messages are sent through `@Queue` publishers.
 ## Getting Started
 
 - [Quickstart](https://cloudhopper.eu/docs/guides/quickstart): This guide creates a project with one function, runs it locally as a Spring Boot application, and then deploys the same code to a cloud.
+- [Native images](https://cloudhopper.eu/docs/guides/native-images): Build your functions as a GraalVM native image wherever the target supports it.
 - [Writing Functions](https://cloudhopper.eu/docs/guides/writing-functions): With Cloudhopper you write plain Java methods and describe them with a few annotations.
 - [Customizing targets](https://cloudhopper.eu/docs/guides/customizing-targets): Every target is a set of templates that the annotation processor renders at compile time.
 - [Multiple environments](https://cloudhopper.eu/docs/guides/multiple-environments): A build of a Cloudhopper project yields one artifact and one deployment directory per target (`target/deployment/<target>`).
