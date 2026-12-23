@@ -15,6 +15,7 @@ eu.cloudhopper.mc.provider.aws.blobstore
 eu.cloudhopper.mc.provider.aws.keyvalue
 eu.cloudhopper.mc.provider.aws.metrics
 eu.cloudhopper.mc.provider.aws.publisher
+eu.cloudhopper.mc.provider.aws.push
 eu.cloudhopper.mc.provider.aws.secrets
 eu.cloudhopper.mc.provider.azure
 eu.cloudhopper.mc.provider.azure.auth
