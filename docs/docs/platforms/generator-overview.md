@@ -509,5 +509,6 @@ processor:
 
 ## See also
 
+- [Native images](../guides/native-images.md): the recommended build for AWS Lambda, Spring Boot, Knative and Scaleway
 - [Customizing targets](../guides/customizing-targets.md): override templates or add a target of your own
 - [Modules](../modules/overview.md): all published modules and what they contain
