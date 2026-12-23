@@ -117,20 +117,22 @@ data "aws_iam_policy_document" "tck_runner" {
     ]
   }
   statement {
-    sid = "Tables" # @Table
+    sid = "Tables" # @Table, and the connections of push channels (TTL)
     actions = [
       "dynamodb:CreateTable", "dynamodb:DeleteTable", "dynamodb:DescribeTable", "dynamodb:UpdateTable",
-      "dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTimeToLive",
+      "dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTimeToLive", "dynamodb:UpdateTimeToLive",
       "dynamodb:ListTagsOfResource", "dynamodb:TagResource", "dynamodb:UntagResource",
     ]
     resources = ["arn:aws:dynamodb:${local.region_arn}:table/ci-*"]
   }
   statement {
-    sid = "Secrets" # @Secret: the TCK stores the value, the deployment grants read access
+    # @Secret: the TCK stores the value, the deployment grants read access; the key of push
+    # channels is a secret the deployment creates
+    sid = "Secrets"
     actions = [
       "secretsmanager:CreateSecret", "secretsmanager:DeleteSecret", "secretsmanager:DescribeSecret",
       "secretsmanager:GetResourcePolicy", "secretsmanager:PutSecretValue", "secretsmanager:GetSecretValue",
-      "secretsmanager:TagResource",
+      "secretsmanager:TagResource", "secretsmanager:ListSecretVersionIds", "secretsmanager:UpdateSecretVersionStage",
     ]
     resources = ["arn:aws:secretsmanager:${local.region_arn}:secret:ci-*"]
   }

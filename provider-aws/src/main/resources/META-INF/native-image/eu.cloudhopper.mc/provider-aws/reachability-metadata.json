@@ -1,5 +1,5 @@
 {
-  "comment": "Types provider-aws binds with Jackson: the API Gateway events and responses. The generated handlers and the functions' own types are registered by the files the annotation processor generates (META-INF/native-image/cloudhopper/<function>/).",
+  "comment": "Types provider-aws binds with Jackson: the API Gateway events and responses. The generated handlers and the functions' own types are registered by the files the annotation processor generates (META-INF/native-image/cloudhopper/<function>/). The handler of the push connections (PushConnectionHandler) is created by its name.",
   "reflection": [
     {
       "type": "com.amazonaws.services.lambda.runtime.events.APIGatewayV2HTTPEvent",
@@ -60,6 +60,15 @@
       "allDeclaredFields": true,
       "allDeclaredMethods": true,
       "allDeclaredConstructors": true
+    },
+    {
+      "type": "eu.cloudhopper.mc.provider.aws.push.PushConnectionHandler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     }
   ]
 }
