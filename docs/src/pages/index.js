@@ -44,7 +44,8 @@ const STEPS = [
     text: (
       <>
         An annotation processor generates handler classes, Terraform and the API
-        description for the profile you build: <code>mvn install -Paws-terraform</code>.
+        description for the profile you build: <code>mvn install -Paws-terraform,aws-native</code>,
+        as a GraalVM native image that starts in milliseconds.
       </>
     ),
   },
@@ -121,6 +122,11 @@ function Targets() {
             </li>
           ))}
         </ul>
+        <p className={styles.targetFootnote}>
+          On AWS Lambda, Scaleway, Knative and Spring Boot the functions run as a{' '}
+          <Link to="/docs/guides/native-images">GraalVM native image</Link>: cold starts
+          in milliseconds instead of seconds, with a fraction of the memory.
+        </p>
         <p className={styles.targetFootnote}>
           Not every trigger exists on every target yet. The{' '}
           <Link to="/docs/platforms/generator-overview">provider overview</Link> lists

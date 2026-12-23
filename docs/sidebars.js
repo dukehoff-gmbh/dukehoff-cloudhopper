@@ -12,6 +12,7 @@ const sidebars = {
             collapsed: false,
             items: [
                 'guides/quickstart',
+                'guides/native-images',
                 'guides/writing-functions',
                 'guides/customizing-targets',
                 'guides/multiple-environments',

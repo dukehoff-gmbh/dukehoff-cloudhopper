@@ -30,6 +30,13 @@ Beyond HTTP, functions use schedules, queue and storage events, send messages wi
 own permissions per identity. What each target generates is described on its page under
 [Cloud Providers](platforms/generator-overview.md).
 
+## Native images first
+
+On AWS Lambda, Spring Boot, Knative and Scaleway the functions build as a GraalVM native
+image with one more Maven profile: a cold start takes milliseconds instead of seconds, with
+a fraction of the memory. This is the recommended build for these targets; see
+[Native images](guides/native-images.md).
+
 ## You see what a target supports
 
 - **Declared support:** every target declares the annotations and attributes it
@@ -52,6 +59,8 @@ interfaces; see [Customizing targets](guides/customizing-targets.md).
 
 - [Quickstart](guides/quickstart.md): a function running locally in two minutes, then
   in the cloud
+- [Native images](guides/native-images.md): the recommended build for AWS Lambda,
+  Spring Boot, Knative and Scaleway
 - [Writing functions](guides/writing-functions.md): triggers, events, messages,
   configuration, identities
 - [Cloud Providers](platforms/generator-overview.md): what each target generates and

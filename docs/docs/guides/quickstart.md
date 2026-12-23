@@ -163,6 +163,18 @@ target/deployment/aws-terraform/
 The folder contains the generated files and your `main.tf` from Step 4, so you can run
 `terraform init` and `terraform apply` there.
 
+> **Recommended: build a native image.** With Docker running, add the profile `aws-native`:
+>
+> ```bash
+> mvn clean install -Paws-terraform,aws-native
+> ```
+>
+> The build compiles the functions with GraalVM into
+> `target/my-function-1.0-SNAPSHOT-aws-terraform-native.zip`, and the generated Terraform
+> deploys that instead of the jar. A cold start then takes about 140 ms instead of more
+> than a second. Spring Boot, Knative and Scaleway use `springboot-native` the same way;
+> see [Native images](native-images.md).
+
 
 You can now copy the generated files along with the generated artefact and deploy the resources
 as part of your existing pipeline. If you would like to use the deploy-with-terraform profile, 
@@ -216,6 +228,7 @@ mvn verify -Paws-terraform,smoke -Dcloudhopper.smoke.url=https://your-function-u
 
 ## What’s Next?
 
+- [Native images](native-images.md): the recommended build for AWS Lambda, Spring Boot, Knative and Scaleway
 - [Write your own functions](writing-functions.md): request bodies, schedules, queue and storage events, messages, configuration and secrets
 - [Cloud Providers](../platforms/generator-overview.md): what each target generates and supports
 - [Maven archetype](../modules/maven-archetype.md): the generated project and its profiles
