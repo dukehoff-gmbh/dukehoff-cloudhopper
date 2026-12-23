@@ -86,6 +86,14 @@ final class JwtVerifier {
          * @return the keys
          */
         List<Jwk> keys(boolean refresh);
+
+        /**
+         * Fetches the keys ahead of the first token. A failure leaves the next call of
+         * {@link #keys(boolean)} free to fetch them at once.
+         */
+        default void prefetch() {
+            keys(false);
+        }
     }
 
     /** A public key of a key set. */
@@ -133,6 +141,11 @@ final class JwtVerifier {
         this.keys = Objects.requireNonNull(keys);
         this.clock = Objects.requireNonNull(clock);
         this.acceptUnsigned = acceptUnsigned;
+    }
+
+    /** Fetches the keys ahead of the first token; see {@link KeySource#prefetch()}. */
+    void prefetch() {
+        keys.prefetch();
     }
 
     /**
@@ -410,8 +423,10 @@ final class JwtVerifier {
         private static final Duration MAX_AGE = Duration.ofHours(1);
         private static final Duration MIN_REFRESH = Duration.ofSeconds(30);
         private static final int MAX_DOCUMENT = 1 << 20;
+        // generous: a JVM with a small CPU share (e.g. AWS Lambda with 128 MB) needs seconds to set
+        // up its first TLS connection
         private static final HttpClient HTTP = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
+                .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
 
@@ -458,6 +473,21 @@ final class JwtVerifier {
                 LOG.log(Level.WARNING, "Cannot fetch the keys of " + issuer + ", keeping the known ones: " + e.getMessage());
             }
             return keys;
+        }
+
+        @Override
+        public synchronized void prefetch() {
+            if (keys != null) {
+                return;
+            }
+            try {
+                keys(false);
+            } finally {
+                if (keys == null) {
+                    // the first request tries again instead of waiting 30 seconds
+                    attempted = null;
+                }
+            }
         }
 
         private URI jwksUri() {
