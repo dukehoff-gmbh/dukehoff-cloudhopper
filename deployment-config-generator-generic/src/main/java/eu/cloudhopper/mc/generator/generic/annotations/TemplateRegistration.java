@@ -69,5 +69,17 @@ public @interface TemplateRegistration {
      * @return the ID of the generator this one builds on, or an empty string
      */
     String basedOn() default "";
+
+    /**
+     * How the functions form deployment units on a target with one unit per identity. By default
+     * the functions with a {@code @Function(identity)} form a unit per identity and all others
+     * share the default unit {@code ""} (Knative, Scaleway). With {@code true} every identity is
+     * a unit, also the identity of a function without {@code @Function(identity)}, which is its
+     * function ID: each unit then runs as exactly one identity (gcp-cloudrun, one service per
+     * service account).
+     *
+     * @return whether every identity is a unit of its own
+     */
+    boolean unitPerIdentity() default false;
     
 }

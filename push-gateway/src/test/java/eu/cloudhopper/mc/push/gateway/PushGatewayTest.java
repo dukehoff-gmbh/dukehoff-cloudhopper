@@ -105,7 +105,7 @@ class PushGatewayTest {
                 .get(10, TimeUnit.SECONDS);
 
         Map<String, String> call = CALLS.poll(10, TimeUnit.SECONDS);
-        assertEquals("Bearer id-token-for-http://localhost:" + FUNCTION.getAddress().getPort() + "/presence",
+        assertEquals("Bearer id-token-for-http://localhost:" + FUNCTION.getAddress().getPort(),
                 call.get("authorization"));
         assertEquals("eu.cloudhopper.push.v1.event", call.get("ce-type"));
         assertTrue(call.get("body").contains("\"type\":\"CONNECTED\""), call.get("body"));

@@ -87,6 +87,15 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String PUSH = "push";
 
     /**
+     * The HTTP routes are served apart from the endpoints the platform calls: through the address
+     * of a route, {@code /functions/}, {@code /events/} and {@code /schedules/} answer 404; the
+     * address of these endpoints ({@link TestContext#getInternalUrl}) answers only the
+     * functions of its identity, and only callers the deployment accepts
+     * ({@link TestContext#getInternalAuthorization}).
+     */
+    String ENDPOINT_ISOLATION = "endpoint-isolation";
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();

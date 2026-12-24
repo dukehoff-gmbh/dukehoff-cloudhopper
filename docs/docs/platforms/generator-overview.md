@@ -2,7 +2,7 @@
 
 import SupportMatrix from './_support-matrix.md';
 
-Cloudhopper deploys the same annotated functions to six targets. Each target is
+Cloudhopper deploys the same annotated functions to seven targets. Each target is
 a **generator** (it writes handler classes, Terraform and API descriptions at
 compile time) plus a **provider** (the runtime library the generated handlers
 call). You pick the target with a Maven profile:
@@ -12,6 +12,7 @@ call). You pick the target with a Maven profile:
 | `aws-terraform` | [AWS Lambda](aws.md) | `generator-aws-terraform` | `provider-aws` |
 | `azure-terraform` | [Azure Functions](azure.md) | `generator-azure-terraform` | `provider-azure` |
 | `gcp-terraform` | [Google Cloud Functions (2nd gen)](gcp.md) | `generator-gcp-terraform` | `provider-gcp` |
+| `gcp-cloudrun` | [Google Cloud Run](gcp-cloudrun.md), public and internal services per identity | `generator-gcp-cloudrun` | `provider-springboot`, `provider-http`, `provider-gcp` |
 | `springboot-http` | [Spring Boot service](springboot.md) on any server | `generator-springboot` | `provider-springboot`, `provider-http` |
 | `knative` | [Knative service](knative.md) on Kubernetes (Helm chart) | `generator-knative` | `provider-springboot`, `provider-http` |
 | `scaleway-terraform` | [Scaleway Serverless Containers](scaleway.md) | `generator-scaleway-terraform` | `provider-springboot`, `provider-http` |
@@ -65,6 +66,7 @@ runtime modules it needs:
 - [AWS Lambda](aws.md)
 - [Azure Functions](azure.md)
 - [Google Cloud Functions](gcp.md)
+- [Google Cloud Run](gcp-cloudrun.md)
 - [Spring Boot](springboot.md)
 - [Knative](knative.md)
 - [Scaleway Serverless Containers](scaleway.md)
@@ -82,6 +84,7 @@ from environment variables; each target passes them its own way.
 |---|---|
 | `aws-terraform`, `gcp-terraform` | Terraform variable `cloudhopper_config`; each function gets the values of the properties it reads |
 | `azure-terraform`, `scaleway-terraform` | Terraform variable `cloudhopper_config`; all functions run in one app or container and get all values |
+| `gcp-cloudrun` | Terraform variable `cloudhopper_config`; the service of an identity gets the values of the properties its functions read |
 | `knative` | Helm value `env` (list of `name`/`value`) |
 | `springboot-http` | environment variables or system properties (`-Dreport.bucket=…`) of the process |
 
@@ -112,7 +115,7 @@ them.
 | `scaleway-terraform` | Terraform variable `cloudhopper_secrets`, property name to the value, passed as a secret environment variable; the value is stored in the Terraform state; see [Scaleway](scaleway.md#secrets) |
 | `springboot-http` | environment variables or system properties of the process, set from the secret store of the platform |
 | `azure-terraform` | Terraform variable `cloudhopper_secrets`, property name to the resource ID of a Key Vault secret; see [Azure](azure.md#secrets) |
-| `gcp-terraform` | Terraform variable `cloudhopper_secrets`, property name to a Secret Manager secret; see [GCP](gcp.md#secrets) |
+| `gcp-terraform`, `gcp-cloudrun` | Terraform variable `cloudhopper_secrets`, property name to a Secret Manager secret; see [GCP](gcp.md#secrets) |
 
 On Spring Boot, `@ConfigProperty` reads MicroProfile Config, not Spring's
 `application.properties`; set the values as environment variables or system
@@ -155,10 +158,10 @@ locals {
   your Terraform creates, for example
   `{ "acme-reports" = aws_s3_bucket.reports.bucket }`. The generated Terraform
   creates no bucket for these names; the functions and their permissions use
-  yours. On `aws-terraform`, `gcp-terraform` and `scaleway-terraform`.
+  yours. On `aws-terraform`, `gcp-terraform`, `gcp-cloudrun` and `scaleway-terraform`.
 - `cloudhopper_table_names` does the same for the tables of `@Table`
   parameters, for example `{ accounts = aws_dynamodb_table.accounts.name }`.
-  On `aws-terraform`, `gcp-terraform` and `scaleway-terraform` (there the names
+  On `aws-terraform`, `gcp-terraform`, `gcp-cloudrun` and `scaleway-terraform` (there the names
   of tables in the database).
 - `cloudhopper_keyvalue_database_endpoint` names a Serverless SQL Database of
   your own for the tables on `scaleway-terraform`.
@@ -191,6 +194,9 @@ How each target writes them:
 - `gcp-terraform`: labels `cloudhopper-<name>` on every Cloud Function. Label
   values allow only lowercase letters, digits, `-` and `_`, so other characters
   become `-` (`1.11.0` becomes `1-11-0`).
+- `gcp-cloudrun`: the same labels on every Cloud Run service, internal and public, with
+  `cloudhopper-identity` instead of `function`; the functions of a service are
+  those of its identity in the [application manifest](#application-manifest).
 - `scaleway-terraform`: tags `cloudhopper:<name>=<value>` on every container,
   with one `cloudhopper:function=<ID>` tag per function of the container.
 - `knative`: labels `cloudhopper.eu/<name>` on every Knative service; the IDs
@@ -204,7 +210,7 @@ keep their project. Renaming a function (`@Function(name)`) makes it a new
 function on every target.
 
 To add tags of your own, for example a cost center, set `cloudhopper_tags`
-(on `gcp-terraform`: `cloudhopper_labels`); the `cloudhopper` tags take
+(on `gcp-terraform` and `gcp-cloudrun`: `cloudhopper_labels`); the `cloudhopper` tags take
 precedence:
 
 ```hcl
@@ -310,7 +316,7 @@ origin (CORS). The policy is set per deployment, since the origins differ betwee
 without it, no target sends CORS headers.
 
 ```hcl
-# terraform.tfvars (aws-terraform, azure-terraform, gcp-terraform, scaleway-terraform)
+# terraform.tfvars (aws-terraform, azure-terraform, gcp-terraform, gcp-cloudrun, scaleway-terraform)
 cloudhopper_cors = {
   allow_origins     = ["https://app.example.com"]  # or ["*"]
   allow_methods     = ["GET", "POST"]              # default ["*"]: any
@@ -461,6 +467,7 @@ constraints:
 | `aws-terraform` | `hashicorp/aws ~> 6.0` |
 | `azure-terraform` | `hashicorp/azurerm ~> 4.0` |
 | `gcp-terraform` | `hashicorp/google ~> 8.0`, `hashicorp/google-beta ~> 8.0`, `hashicorp/local ~> 2.0` |
+| `gcp-cloudrun` | `hashicorp/google ~> 8.0`, `hashicorp/random ~> 3.0` |
 | `scaleway-terraform` | none: the generated files declare `scaleway/scaleway ~> 2.92`. Do not add a `required_providers` block to your `main.tf` |
 
 Without a constraint, `terraform init` installs the latest major version of the

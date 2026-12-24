@@ -148,7 +148,7 @@ public class FunctionEndpoint implements EventEndpoint {
 
     private int send(String url, String body, Map<String, String> headers) throws IOException {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30))
-                .header("Authorization", "Bearer " + idTokens.token(url))
+                .header("Authorization", "Bearer " + idTokens.token(audience(url)))
                 .header("Content-Type", "application/json")
                 .header("ce-specversion", "1.0")
                 .header("ce-type", PUSH_EVENT)
@@ -160,6 +160,15 @@ public class FunctionEndpoint implements EventEndpoint {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Interrupted while calling " + url);
         }
+    }
+
+    /**
+     * The audience of the ID token for a function: scheme and host of its URL. Cloud Run accepts
+     * the address of the service, and a function on gcp-cloudrun is a path of its service.
+     */
+    static String audience(String url) {
+        URI uri = URI.create(url);
+        return uri.getScheme() + "://" + uri.getRawAuthority();
     }
 
     private static void pause(String url, Duration wait) throws IOException {

@@ -32,6 +32,7 @@ public class GeneratorConfig {
     private String generatorId;
     private Map<String, List<TemplateDescriptor>> phases;
     private String basedOn;
+    private boolean unitPerIdentity;
 
     public GeneratorConfig() {
         // needed for Jackson
@@ -64,6 +65,18 @@ public class GeneratorConfig {
 
     public void setBasedOn(String basedOn) {
         this.basedOn = basedOn;
+    }
+
+    /**
+     * @return whether every identity is a deployment unit of its own, see
+     *         {@code TemplateRegistration#unitPerIdentity()}
+     */
+    public boolean isUnitPerIdentity() {
+        return unitPerIdentity;
+    }
+
+    public void setUnitPerIdentity(boolean unitPerIdentity) {
+        this.unitPerIdentity = unitPerIdentity;
     }
 
     @Override

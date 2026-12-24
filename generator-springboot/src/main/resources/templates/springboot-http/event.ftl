@@ -1,4 +1,4 @@
-<#assign unit = handlerInfo.sharedIdentity?then(handlerInfo.identity, "")>
+<#-- unit: the deployment unit of the function (data model), "" for the default unit -->
 package ${packageName};
 
 import eu.cloudhopper.mc.provider.springboot.SpringBootEventHandler;
@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Auto-generated Spring Boot endpoint for the event-triggered function "${handlerInfo.functionId}"
 <#if eventSource == "PUSH">
- * (push channel "${eventName}"): called when a browser connects to the channel or disconnects. There
- * is no HTTP route: only the application's WebSocket endpoint reports these events.
+ * (push channel "${eventName}"): called when a browser connects to the channel or disconnects. The
+ * application's WebSocket endpoint reports these events; where a push gateway holds the
+ * connections (gcp-cloudrun), it reports them to POST /events/${handlerInfo.functionId}, which
+ * answers only in an instance with CLOUDHOPPER_ENDPOINTS=internal, which only its callers may invoke.
 <#else>
  * (${eventSource?lower_case} "${eventName}"): POST the event data to /events/${handlerInfo.functionId}.
 </#if>
@@ -37,15 +39,15 @@ public class ${handlerInfo.handlerClassName}EventController extends SpringBootEv
         return "${unit}";
     }
 
-<#if eventSource != "PUSH">
     @PostMapping("/events/${handlerInfo.functionId}")
     public ResponseEntity<Void> onEvent(
             @RequestBody(required = false) String body,
             @RequestHeader HttpHeaders headers) throws java.io.IOException {
-        if (!eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
+        if (!eu.cloudhopper.mc.provider.springboot.Endpoints.servesInternal() || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")<#if eventSource == "PUSH">
+                // only a push gateway reports connects, to a service only its callers may invoke
+                || eu.cloudhopper.mc.provider.springboot.Endpoints.mode() != eu.cloudhopper.mc.provider.springboot.Endpoints.Mode.INTERNAL</#if>) {
             return eu.cloudhopper.mc.provider.springboot.Identities.notServed();
         }
         return handleEvent(body, headers.toSingleValueMap(), "${eventName}");
     }
-</#if>
 }

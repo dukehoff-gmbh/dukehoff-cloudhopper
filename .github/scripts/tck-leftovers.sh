@@ -5,7 +5,7 @@
 # What counts as a TCK resource:
 #   AWS (shared account): resources tagged cloudhopper-purpose=tck (default_tags of the TCK's main.tf)
 #   Azure: the TCK's resource group
-#   GCP: functions, gateways, scheduler jobs, Eventarc triggers, topics, buckets and Firestore
+#   GCP: functions, Cloud Run services, gateways, scheduler jobs, Eventarc triggers, topics, buckets and Firestore
 #        databases other than (default) in the TCK project
 #        (buckets that Cloud Functions manage itself, gcf-*, are not counted)
 #   Scaleway: container and registry namespaces and Serverless SQL Databases in the TCK project
@@ -60,6 +60,7 @@ if [ -n "${GCP_KEY_FILE:-}" ]; then
   gcloud auth activate-service-account --key-file="$GCP_KEY_FILE" --quiet
   list() { listing "GCP $1 $2" gcloud "$@" --project "$project" --format='value(name)'; }
   for name in $(list functions list --v2 --regions "$region"); do report "GCP function: $name"; done
+  for name in $(list run services list --region "$region"); do report "GCP Cloud Run service: $name"; done
   for name in $(list api-gateway gateways list --location "$region"); do report "GCP gateway: $name"; done
   for name in $(list scheduler jobs list --location "$region"); do report "GCP scheduler job: $name"; done
   for name in $(list eventarc triggers list --location "$region"); do report "GCP Eventarc trigger: $name"; done

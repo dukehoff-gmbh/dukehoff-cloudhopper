@@ -129,6 +129,7 @@ public class TemplateRegistrationProcessor extends AbstractProcessor {
             if (!registration.basedOn().isBlank()) {
                 config.setBasedOn(registration.basedOn().trim());
             }
+            config.setUnitPerIdentity(registration.unitPerIdentity());
 
             String jsonOutput;
             try {

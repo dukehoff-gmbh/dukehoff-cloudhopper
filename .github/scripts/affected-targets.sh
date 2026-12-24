@@ -4,7 +4,7 @@
 # $GITHUB_OUTPUT:
 #
 #   code=true|false        build, unit tests and archetype test
-#   <target>=true|false    TCK of that target (aws, azure, gcp, springboot, knative, scaleway)
+#   <target>=true|false    TCK of that target (aws, azure, gcp, cloudrun, springboot, knative, scaleway)
 #   awsnative=true|false   TCK of aws-terraform as a native image: only for changes to the AWS
 #                          runtime, generator and TCK (a native build takes minutes); a manual
 #                          run of the workflow runs it too
@@ -14,16 +14,19 @@
 #   springnative=true|false TCK of knative with the Spring Boot application as a native image:
 #                          only for changes to the Spring Boot runtime and generator and the
 #                          Knative TCK, and on manual runs
+#   cloudrunnative=true|false TCK of gcp-cloudrun as a native image: only for changes to the
+#                          gcp-cloudrun generator and its TCK, and on manual runs
 #
 # A path that belongs to exactly one target runs only that target's TCK. A path
 # that this table does not know runs everything, so a gap in the table costs
 # build minutes, never coverage.
 set -euo pipefail
 
-TARGETS=(aws azure gcp springboot knative scaleway)
+TARGETS=(aws azure gcp cloudrun springboot knative scaleway)
 
-# path prefixes that belong to one target; knative and scaleway build on the springboot-http
-# generator and run its application, so a Spring Boot change also affects them
+# path prefixes that belong to one target; knative, scaleway and cloudrun build on the
+# springboot-http generator and run its application, so a Spring Boot change also affects them;
+# cloudrun shares the data templates, the runtime and the push gateway of gcp-terraform
 target_of() {
   case "$1" in
     # the S3 and SQS clients: aws-terraform through provider-aws, knative for its buckets,
@@ -46,12 +49,14 @@ target_of() {
     generator-azure-terraform/*|provider-azure/*|test/system-tests/generator-azure-terraform/*|test/tck/generator-bindings/azure-terraform/*)
       echo azure ;;
     generator-gcp-terraform/*|provider-gcp/*|test/system-tests/generator-gcp-terraform/*|test/tck/generator-bindings/gcp-terraform/*)
-      echo gcp ;;
-    # the push gateway of gcp-terraform, an image the GCP TCK builds and deploys
+      echo "gcp cloudrun" ;;
+    # the push gateway of gcp-terraform and gcp-cloudrun, an image the GCP TCKs build and deploy
     push-gateway/*)
-      echo gcp ;;
+      echo "gcp cloudrun" ;;
+    generator-gcp-cloudrun/*|test/system-tests/generator-gcp-cloudrun/*|test/tck/generator-bindings/gcp-cloudrun/*)
+      echo "cloudrun cloudrunnative" ;;
     generator-springboot/*|provider-springboot/*|test/system-tests/generator-springboot/*|test/tck/generator-bindings/springboot-http/*)
-      echo "springboot springnative knative scaleway" ;;
+      echo "springboot springnative knative scaleway cloudrun" ;;
     generator-knative/*|test/knative/*|test/system-tests/generator-knative/*|test/tck/generator-bindings/knative/*)
       echo "knative springnative" ;;
     generator-scaleway-terraform/*|test/system-tests/generator-scaleway-terraform/*|test/tck/generator-bindings/scaleway-terraform/*)
@@ -101,6 +106,7 @@ for t in "${TARGETS[@]}"; do
 done
 if [[ "$hit" == *" awsnative "* ]]; then echo "awsnative=true"; else echo "awsnative=false"; fi
 if [[ "$hit" == *" springnative "* ]]; then echo "springnative=true"; else echo "springnative=false"; fi
+if [[ "$hit" == *" cloudrunnative "* ]]; then echo "cloudrunnative=true"; else echo "cloudrunnative=false"; fi
 if [ "$exittest" = true ] || [ "$all" = true ] || [[ "$hit" == *" knative "* ]] || [[ "$hit" == *" exittest "* ]]; then
   echo "exittest=true"
 else

@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.cloudhopper.mc.annotations.EventSource;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
+import eu.cloudhopper.mc.runtime.EventHandlerContext;
 import eu.cloudhopper.mc.runtime.HandlerContext;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,5 +62,42 @@ class SpringBootEventHandlerTest {
         events.deliver("{\"item\":\"book\",\"quantity\":2,\"gift\":true,\"note\":{\"text\":\"x\"}}", Map.of(), 0);
 
         assertEquals(List.of(new Order("book", 2)), received);
+    }
+
+    @Test
+    void aDecoderReadsTheDeliveriesOfItsPlatform() throws Exception {
+        List<Order> received = new ArrayList<>();
+        List<HandlerContext> contexts = new ArrayList<>();
+        CloudRequestHandler<Order, Void> handler = new CloudRequestHandler<>() {
+            @Override
+            public Void handleRequest(Order order, Map<String, String> path, Map<String, String> query,
+                                      HandlerContext ctx) {
+                received.add(order);
+                contexts.add(ctx);
+                return null;
+            }
+        };
+        SpringBootEventHandler<Order, Void> events = new SpringBootEventHandler<>(handler,
+                new TypeReference<Order>() { }, "orders", EventSource.QUEUE, "orders") {
+        };
+
+        events.handleEvent("data:{\"item\":\"book\",\"quantity\":3}",
+                Map.of("Ce-Type", WrappedDeliveryDecoder.TYPE, "X-Id", "m-1"), "orders");
+
+        assertEquals(List.of(new Order("book", 3)), received);
+        var meta = ((EventHandlerContext) contexts.get(0)).getEventMetadata();
+        assertEquals("m-1", meta.getId());
+        assertEquals("orders", meta.getSource());
+        assertEquals(3, meta.getDeliveryAttempt());
+        assertEquals("yes", meta.getAttributes().get("wrapped"));
+    }
+
+    @Test
+    void aMalformedDeliveryIsAnError() {
+        SpringBootEventHandler<Order, Void> events = new SpringBootEventHandler<>((o, p, q, c) -> null,
+                new TypeReference<Order>() { }, "orders", EventSource.QUEUE, "orders") {
+        };
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> events.handleEvent("plain", Map.of("ce-type", WrappedDeliveryDecoder.TYPE), "orders"));
     }
 }

@@ -6,3 +6,4 @@ eu.cloudhopper.mc.provider.springboot.keyvalue.KeyValueStoreAutoConfiguration
 eu.cloudhopper.mc.provider.springboot.cors.CorsAutoConfiguration
 eu.cloudhopper.mc.provider.springboot.auth.AuthEmulatorAutoConfiguration
 eu.cloudhopper.mc.provider.springboot.push.PushAutoConfiguration
+eu.cloudhopper.mc.provider.springboot.endpoints.EndpointsAutoConfiguration

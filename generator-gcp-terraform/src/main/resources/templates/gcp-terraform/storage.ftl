@@ -35,8 +35,14 @@ resource "google_eventarc_trigger" "${fid}_storage" {
 
   destination {
     cloud_run_service {
+<#if tagTarget == "gcp-cloudrun">
+      # the service of the function's identity, at the function's event endpoint
+      service = google_cloud_run_v2_service.cloudhopper["${unit}"].name
+      path    = "/events/${fid}"
+<#else>
       # service_config[0].service is the full resource name; Eventarc wants the service name only
       service = element(reverse(split("/", google_cloudfunctions2_function.${fid}.service_config[0].service)), 0)
+</#if>
       region  = var.gcp_region
     }
   }

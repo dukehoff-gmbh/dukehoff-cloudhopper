@@ -36,6 +36,7 @@ shows how to override templates or add a target.
 | `generator-springboot` | [Spring Boot](../platforms/springboot.md) |
 | `generator-knative` | [Knative](../platforms/knative.md), on top of `generator-springboot` |
 | `generator-scaleway-terraform` | [Scaleway](../platforms/scaleway.md), on top of `generator-springboot` |
+| `generator-gcp-cloudrun` | [Google Cloud Run](../platforms/gcp-cloudrun.md), on top of `generator-springboot` |
 
 ## Runtime modules
 

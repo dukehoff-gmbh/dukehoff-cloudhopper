@@ -215,7 +215,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                 runPhase(processingEnv, GenerationPhase.IDENTITY, dataModel, handlerInfo, outputDir,
                         handlerInfo.getIdentity());
             }
-            functionUnits.put(handlerInfo.getFunctionId(), unit(handlerInfo));
+            functionUnits.put(handlerInfo.getFunctionId(), unitOf(handlerInfo));
             manifest.addFunction(handlerInfo);
             Set<String> properties = identityConfigProperties.computeIfAbsent(handlerInfo.getIdentity(),
                     identity -> new java.util.TreeSet<>());
@@ -225,7 +225,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                 queuePublishers.computeIfAbsent(queue.getName(), name -> new java.util.TreeSet<>())
                         .add(handlerInfo.getIdentity());
                 unitQueuePublishers.computeIfAbsent(queue.getName(), name -> new java.util.TreeSet<>())
-                        .add(unit(handlerInfo));
+                        .add(unitOf(handlerInfo));
             });
             handlerInfo.getPushChannels().forEach(channel -> pushIdentities
                     .computeIfAbsent(channel, name -> new java.util.TreeSet<>()).add(handlerInfo.getIdentity()));
@@ -235,7 +235,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                         .merge(handlerInfo.getIdentity(), bucket.getAccess(),
                                 (a, b) -> a.equals(b) ? a : "READ_WRITE");
                 unitBucketAccess.computeIfAbsent(bucket.getName(), name -> new java.util.TreeMap<>())
-                        .merge(unit(handlerInfo), bucket.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
+                        .merge(unitOf(handlerInfo), bucket.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
             });
             handlerInfo.getTables().forEach(table -> {
                 tables.putIfAbsent(table.getName(), table);
@@ -243,7 +243,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                         .merge(handlerInfo.getIdentity(), table.getAccess(),
                                 (a, b) -> a.equals(b) ? a : "READ_WRITE");
                 unitTableAccess.computeIfAbsent(table.getName(), name -> new java.util.TreeMap<>())
-                        .merge(unit(handlerInfo), table.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
+                        .merge(unitOf(handlerInfo), table.getAccess(), (a, b) -> a.equals(b) ? a : "READ_WRITE");
             });
             runPhase(processingEnv, GenerationPhase.FUNCTION, dataModel, handlerInfo, outputDir, handlerInfo.getFunctionId().toLowerCase());
         } catch (ConfigGenerationException e) {
@@ -407,7 +407,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("handlerInfo", handlerInfo);
         if (handlerInfo != null) {
             // targets with one deployment unit per identity: the unit of this function
-            dataModel.put("unit", unit(handlerInfo));
+            dataModel.put("unit", unitOf(handlerInfo));
         }
         putOptions(dataModel);
         return dataModel;
@@ -531,6 +531,15 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
      */
     public static String unit(HandlerInfo handlerInfo) {
         return handlerInfo.isSharedIdentity() ? handlerInfo.getIdentity() : "";
+    }
+
+    /**
+     * @param handlerInfo a function
+     * @return its deployment unit: its identity if every identity is a unit of its own
+     *         ({@link GeneratorConfig#isUnitPerIdentity()}), otherwise {@link #unit(HandlerInfo)}
+     */
+    protected String unitOf(HandlerInfo handlerInfo) {
+        return generatorConfig != null && generatorConfig.isUnitPerIdentity() ? handlerInfo.getIdentity() : unit(handlerInfo);
     }
 
     /** Writes META-INF/function-units.properties: function ID = unit, for the TCK bindings. */

@@ -54,6 +54,7 @@ You can specify one or more `generatorIds` (comma-separated) to activate support
 |--------------------|-------------------------------------|
 | `aws-terraform`     | AWS Lambda via Terraform             |
 | `gcp-terraform`     | GCP Cloud Functions via Terraform    |
+| `gcp-cloudrun`      | Google Cloud Run via Terraform, public and internal services per identity |
 | `azure-terraform`   | Azure Functions via Terraform        |
 | `springboot-http`   | Local Spring Boot HTTP runtime       |
 | `knative`           | Knative service on Kubernetes (Helm chart) |
@@ -204,6 +205,10 @@ For `scaleway-terraform` the project also uses this entry point and builds
 `<artifactId>-<version>-scaleway-terraform.jar`. `target/deployment/scaleway-terraform`
 contains the Dockerfile and the Terraform; see the
 [Scaleway setup guide](../setup/scaleway-prerequisites.md).
+
+For `gcp-cloudrun` the project also uses this entry point and builds
+`<artifactId>-<version>-gcp-cloudrun.jar`. `target/deployment/gcp-cloudrun` contains the
+Dockerfile and the Terraform; see [Google Cloud Run](../platforms/gcp-cloudrun.md).
 
 With the service running, the example smoke test calls it through the client
 that is generated from the functions; see [Smoke tests](../guides/smoke-tests.md):
