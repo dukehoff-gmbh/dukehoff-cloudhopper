@@ -122,7 +122,7 @@ final class JwtVerifier {
     }
 
     private final String issuer;
-    private final java.util.function.Predicate<String> audience;
+    private final String audience;
     private final KeySource keys;
     private final Clock clock;
     private final boolean acceptUnsigned;
@@ -136,14 +136,6 @@ final class JwtVerifier {
      *                       accepted: only for the Firebase Auth emulator, never in production
      */
     JwtVerifier(String issuer, String audience, KeySource keys, Clock clock, boolean acceptUnsigned) {
-        this(issuer, Objects.requireNonNull(audience)::equals, keys, clock, acceptUnsigned);
-    }
-
-    /**
-     * @param audience which values of {@code aud} (or {@code client_id}) are accepted
-     */
-    JwtVerifier(String issuer, java.util.function.Predicate<String> audience, KeySource keys, Clock clock,
-            boolean acceptUnsigned) {
         this.issuer = Objects.requireNonNull(issuer);
         this.audience = Objects.requireNonNull(audience);
         this.keys = Objects.requireNonNull(keys);
@@ -236,13 +228,13 @@ final class JwtVerifier {
     private boolean audienceMatches(Map<String, Object> claims) {
         Object aud = claims.get("aud");
         if (aud instanceof String s) {
-            return audience.test(s);
+            return audience.equals(s);
         }
         if (aud instanceof List<?> list) {
-            return list.stream().anyMatch(a -> a instanceof String s && audience.test(s));
+            return list.contains(audience);
         }
         // access tokens of Amazon Cognito carry the app client in client_id instead
-        return aud == null && claims.get("client_id") instanceof String clientId && audience.test(clientId);
+        return aud == null && audience.equals(claims.get("client_id"));
     }
 
     private static Instant time(Map<String, Object> claims, String name) throws InvalidTokenException {

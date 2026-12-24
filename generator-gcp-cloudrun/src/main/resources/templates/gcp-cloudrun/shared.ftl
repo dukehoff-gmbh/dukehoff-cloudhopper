@@ -50,11 +50,11 @@ variable "cloudhopper_concurrency" {
   default     = 80
 }
 
-# Callers that may call the endpoints only the platform calls (/events/, /schedules/,
-# /functions/) besides the triggers and the push gateway, by the e-mail of their service
-# account, e.g. a CI job that invokes functions directly with an ID token.
+# Callers that may invoke the internal services (/events/, /schedules/, /functions/) besides the
+# triggers and the push gateway, by the e-mail of their service account, e.g. a CI job that
+# invokes functions directly with an ID token (roles/run.invoker).
 variable "cloudhopper_internal_callers" {
-  description = "Further service accounts (e-mail) that may call /events/, /schedules/ and /functions/ of the services"
+  description = "Further service accounts (e-mail) that may invoke the internal services: /events/, /schedules/ and /functions/"
   type        = list(string)
   default     = []
 }

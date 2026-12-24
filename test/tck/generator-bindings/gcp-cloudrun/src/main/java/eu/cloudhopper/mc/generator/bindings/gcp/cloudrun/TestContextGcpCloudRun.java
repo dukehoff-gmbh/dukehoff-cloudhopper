@@ -133,22 +133,71 @@ public class TestContextGcpCloudRun extends TestContextGcp {
         return uri.getScheme() + "://" + uri.getRawAuthority();
     }
 
-    /** The service of the function's identity (META-INF/function-units.properties, output service_names). */
+    /** The services of the function's identity: the internal one and, with routes, the public one. */
     @Override
-    protected String serviceName(String functionName) {
+    protected List<String> serviceNames(String functionName) {
+        String unit = unit(functionName);
+        JsonNode outputs = outputs();
+        List<String> names = new java.util.ArrayList<>();
+        for (String output : List.of("service_names", "http_service_names")) {
+            JsonNode name = outputs.path(output).path("value").path(unit);
+            if (name.isTextual()) {
+                names.add(name.asText());
+            }
+        }
+        if (names.isEmpty()) {
+            throw new IllegalStateException("No service for function " + functionName);
+        }
+        return names;
+    }
+
+    /** The internal service of the function's identity: events, schedules and direct calls. */
+    @Override
+    public String getInternalUrl(String functionName) {
+        JsonNode url = outputs().path("service_urls").path("value").path(unit(functionName));
+        if (!url.isTextual()) {
+            throw new IllegalStateException("No internal service for function " + functionName);
+        }
+        return url.asText().replaceAll("/+$", "");
+    }
+
+    /** An ID token of the TCK's account, one of the callers the internal services accept. */
+    @Override
+    public String getInternalAuthorization(String internalUrl) {
         try {
-            Properties units = new Properties();
-            try (InputStream in = Files.newInputStream(terraformDir.resolve("META-INF").resolve("function-units.properties"))) {
-                units.load(in);
-            }
-            String unit = units.getProperty(functionName.toLowerCase(java.util.Locale.ROOT));
-            JsonNode names = TerraformUtil.readTerraformOutput(terraformDir).path("service_names").path("value");
-            if (unit == null || !names.has(unit)) {
-                throw new IllegalStateException("No service for function " + functionName);
-            }
-            return names.get(unit).asText();
+            return "Bearer " + fetchIdToken(idTokenAudience(internalUrl));
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot find the service of function " + functionName, e);
+            throw new IllegalStateException("Cannot get an ID token for " + internalUrl, e);
+        }
+    }
+
+    @Override
+    public java.util.Set<String> supportedCapabilities() {
+        java.util.Set<String> capabilities = new java.util.HashSet<>(super.supportedCapabilities());
+        capabilities.add(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.ENDPOINT_ISOLATION);
+        return capabilities;
+    }
+
+    /** The identity of a function (META-INF/function-units.properties). */
+    private String unit(String functionName) {
+        Properties units = new Properties();
+        try (InputStream in = Files.newInputStream(terraformDir.resolve("META-INF").resolve("function-units.properties"))) {
+            units.load(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read the identities of the functions", e);
+        }
+        String unit = units.getProperty(functionName.toLowerCase(java.util.Locale.ROOT));
+        if (unit == null) {
+            throw new IllegalStateException("No identity for function " + functionName);
+        }
+        return unit;
+    }
+
+    private JsonNode outputs() {
+        try {
+            return TerraformUtil.readTerraformOutput(terraformDir);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read the Terraform outputs", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);

@@ -37,8 +37,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.reflect.TypeToken;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import eu.cloudhopper.mc.runtime.EventHandlerContext;
 import eu.cloudhopper.mc.runtime.EventMetadata;
 import eu.cloudhopper.mc.runtime.StorageEvent;
@@ -46,7 +44,6 @@ import java.io.BufferedWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.Base64;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.Collections;
@@ -68,11 +65,8 @@ import java.util.logging.Logger;
  */
 public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFunction {
 
-    /** The CloudEvent type Eventarc sets for Pub/Sub messages. */
-    private static final String PUBSUB_MESSAGE_PUBLISHED = "google.cloud.pubsub.topic.v1.messagePublished";
-
-    /** The CloudEvent type Eventarc sets for objects created or overwritten in Cloud Storage. */
-    private static final String STORAGE_OBJECT_FINALIZED = "google.cloud.storage.object.v1.finalized";
+    private static final String PUBSUB_MESSAGE_PUBLISHED = EventarcEventDecoder.PUBSUB_MESSAGE_PUBLISHED;
+    private static final String STORAGE_OBJECT_FINALIZED = EventarcEventDecoder.STORAGE_OBJECT_FINALIZED;
 
     /**
      * The CloudEvent type the push gateway sets when a browser connects or disconnects
@@ -147,12 +141,9 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
     }
 
     private void serve(HttpRequest request, HttpResponse response) throws IOException {
-        if (PUBSUB_MESSAGE_PUBLISHED.equals(request.getFirstHeader("ce-type").orElse(null))) {
-            handlePubSubEvent(request, response);
-            return;
-        }
-        if (STORAGE_OBJECT_FINALIZED.equals(request.getFirstHeader("ce-type").orElse(null))) {
-            handleStorageEvent(request, response);
+        String type = request.getFirstHeader("ce-type").orElse(null);
+        if (PUBSUB_MESSAGE_PUBLISHED.equals(type) || STORAGE_OBJECT_FINALIZED.equals(type)) {
+            handleEventarcEvent(request, response);
             return;
         }
         if (PUSH_EVENT.equals(request.getFirstHeader("ce-type").orElse(null))) {
@@ -195,101 +186,44 @@ public abstract class GcpCloudFunctionRequestHandler<I, O> implements HttpFuncti
         write(response, reply);
     }
 
-    /**
-     * Handles a Pub/Sub message delivered by Eventarc (queue triggers). The body is the push
-     * envelope {@code {"message": {"data": <base64>, "attributes": {...}, "messageId": ...,
-     * "publishTime": ...}, "subscription": ...}}. An exception makes the framework answer with an
-     * error status, so that Pub/Sub delivers the message again.
-     */
-    private void handlePubSubEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = new String(body(request), StandardCharsets.UTF_8);
-        JsonObject envelope = JsonParser.parseString(body).getAsJsonObject();
-        JsonObject message = envelope.has("message") ? envelope.getAsJsonObject("message") : new JsonObject();
-
-        String data = message.has("data") && !message.get("data").isJsonNull()
-                ? new String(Base64.getDecoder().decode(message.get("data").getAsString()), StandardCharsets.UTF_8)
-                : null;
-
-        Map<String, String> attributes = new HashMap<>();
-        if (message.has("attributes") && message.get("attributes").isJsonObject()) {
-            message.getAsJsonObject("attributes").entrySet()
-                    .forEach(e -> attributes.put(e.getKey(), e.getValue().getAsString()));
-        }
-        String id = message.has("messageId") ? message.get("messageId").getAsString()
-                : request.getFirstHeader("ce-id").orElse(null);
-        Instant time = null;
-        String publishTime = message.has("publishTime") ? message.get("publishTime").getAsString()
-                : request.getFirstHeader("ce-time").orElse(null);
-        if (publishTime != null) {
-            try {
-                time = Instant.parse(publishTime);
-            } catch (DateTimeParseException ignored) {
-                // leave the time unknown
-            }
-        }
-        // only set when the subscription has a dead-letter policy
-        int attempt = envelope.has("deliveryAttempt") ? envelope.get("deliveryAttempt").getAsInt() : 0;
-        String source = request.getFirstHeader("ce-source").orElse(null);
-
-        EventMetadata meta = new EventMetadata(id, source, time, attempt, attributes);
-        handler.handleRequest(parseData(data), new EventHandlerContext(new GcpContextAdapter(request), meta));
-        response.setStatusCode(204);
-    }
+    /** Reads the events Eventarc delivers, as on Cloud Run. */
+    private static final EventarcEventDecoder EVENTARC = new EventarcEventDecoder();
 
     /**
-     * Handles an object-finalized event from Cloud Storage delivered by Eventarc (storage
-     * triggers). The body is the object resource {@code {"bucket": ..., "name": ...,
-     * "size": "123", "contentType": ...}}. An exception makes the framework answer with an error
-     * status, so that the event is delivered again.
+     * Handles an event Eventarc delivers: a Pub/Sub message (queue triggers) or an object
+     * created in Cloud Storage (storage triggers), read by {@link EventarcEventDecoder}. An
+     * exception makes the framework answer with an error status, so that the event is delivered
+     * again.
      */
-    /**
-     * The name of a resource without the name prefix of the deployment
-     * ({@code cloudhopper_name_prefix}); names without it, such as existing buckets, stay as
-     * they are.
-     */
-    static String withoutNamePrefix(String name, String prefix) {
-        return name != null && prefix != null && !prefix.isEmpty() && name.startsWith(prefix)
-                ? name.substring(prefix.length())
-                : name;
-    }
-
     @SuppressWarnings("unchecked")
-    private void handleStorageEvent(HttpRequest request, HttpResponse response) throws IOException {
-        String body = new String(body(request), StandardCharsets.UTF_8);
-        JsonObject object = JsonParser.parseString(body).getAsJsonObject();
-
-        String bucket = object.has("bucket") ? object.get("bucket").getAsString() : null;
-        String name = object.has("name") ? object.get("name").getAsString() : null;
-        long size = -1;
-        if (object.has("size")) {
-            try {
-                size = Long.parseLong(object.get("size").getAsString());
-            } catch (NumberFormatException ignored) {
-                // leave the size unknown
+    private void handleEventarcEvent(HttpRequest request, HttpResponse response) throws IOException {
+        Map<String, String> headers = new HashMap<>();
+        request.getHeaders().forEach((name, values) -> {
+            if (values != null && !values.isEmpty()) {
+                headers.put(name.toLowerCase(java.util.Locale.ROOT), values.get(0));
             }
+        });
+        EventarcEventDecoder.Event event = EVENTARC.decode(new String(body(request), StandardCharsets.UTF_8), headers);
+        I input;
+        if (STORAGE_OBJECT_FINALIZED.equals(headers.get("ce-type"))) {
+            input = inputType == StorageEvent.class ? (I) storageEvent(event.data()) : null;
+        } else {
+            input = parseData(event.data());
         }
-        // the function sees the bucket under its name in @EventTrigger, without the deployment's prefix
-        StorageEvent storageEvent = new StorageEvent(withoutNamePrefix(bucket, System.getenv("CLOUDHOPPER_NAME_PREFIX")),
-                name, size, StorageEvent.Kind.CREATED);
-
-        Instant time = null;
-        String eventTime = request.getFirstHeader("ce-time").orElse(null);
-        if (eventTime != null) {
-            try {
-                time = Instant.parse(eventTime);
-            } catch (DateTimeParseException ignored) {
-                // leave the time unknown
-            }
-        }
-        Map<String, String> attributes = new HashMap<>();
-        if (object.has("contentType") && !object.get("contentType").isJsonNull()) {
-            attributes.put("contentType", object.get("contentType").getAsString());
-        }
-        EventMetadata meta = new EventMetadata(request.getFirstHeader("ce-id").orElse(null),
-                request.getFirstHeader("ce-source").orElse(null), time, 0, attributes);
-        I input = inputType == StorageEvent.class ? (I) storageEvent : null;
-        handler.handleRequest(input, new EventHandlerContext(new GcpContextAdapter(request), meta));
+        handler.handleRequest(input, new EventHandlerContext(new GcpContextAdapter(request), event.metadata()));
         response.setStatusCode(204);
+    }
+
+    /** The storage event of the data {@code {"bucket": ..., "key": ..., "size": ...}}. */
+    private static StorageEvent storageEvent(String data) {
+        com.fasterxml.jackson.databind.JsonNode node;
+        try {
+            node = MAPPER.readTree(data);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Not a storage event", e);
+        }
+        return new StorageEvent(node.path("bucket").asText(null), node.path("key").asText(null),
+                node.path("size").asLong(-1), StorageEvent.Kind.CREATED);
     }
 
     /**

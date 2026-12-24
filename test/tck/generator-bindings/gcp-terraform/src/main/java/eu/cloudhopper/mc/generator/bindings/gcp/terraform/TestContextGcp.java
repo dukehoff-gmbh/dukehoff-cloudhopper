@@ -315,7 +315,7 @@ public class TestContextGcp implements TestContext {
         return url;
     }
 
-    private static String fetchIdToken(String targetUrl) throws IOException {
+    protected static String fetchIdToken(String targetUrl) throws IOException {
         IdTokenCredentials credentials = IdTokenCredentials.newBuilder()
                 .setIdTokenProvider((IdTokenProvider) GoogleCredentials.getApplicationDefault())
                 .setTargetAudience(targetUrl)
@@ -389,10 +389,11 @@ public class TestContextGcp implements TestContext {
     @Override
     public List<String> fetchLogs(String functionName, java.time.Instant since) {
         try (Logging logging = LoggingOptions.getDefaultInstance().getService()) {
-            String filter = String.format(
-                    "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"%s\"",
-                    serviceName(functionName)
-            ) + (since == null ? "" : " AND timestamp>=\"" + since + "\"");
+            String services = serviceNames(functionName).stream()
+                    .map(name -> "resource.labels.service_name=\"" + name + "\"")
+                    .collect(java.util.stream.Collectors.joining(" OR "));
+            String filter = "resource.type=\"cloud_run_revision\" AND (" + services + ")"
+                    + (since == null ? "" : " AND timestamp>=\"" + since + "\"");
 
             Page<LogEntry> entries = logging.listLogEntries(Logging.EntryListOption.filter(filter));
 
@@ -425,10 +426,10 @@ public class TestContextGcp implements TestContext {
 
     /**
      * @param functionName a function
-     * @return the name of the Cloud Run service it runs in, the one of its Cloud Function
+     * @return the names of the Cloud Run services it runs in: the one of its Cloud Function
      */
-    protected String serviceName(String functionName) {
-        return NAME_PREFIX + functionName;
+    protected List<String> serviceNames(String functionName) {
+        return List.of(NAME_PREFIX + functionName);
     }
 
     protected static String getAccessToken() throws IOException {

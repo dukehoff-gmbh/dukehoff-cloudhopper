@@ -120,6 +120,29 @@ public interface TestContext {
     }
 
     /**
+     * The address of the endpoints the platform calls for a function ({@code /events/},
+     * {@code /schedules/}, {@code /functions/}), where they are apart from the HTTP routes
+     * ({@link CapabilityAwareTest#ENDPOINT_ISOLATION}).
+     *
+     * @param functionName the name given in {@code @Function}
+     * @return scheme and host, without a path
+     */
+    default String getInternalUrl(String functionName) {
+        throw new UnsupportedOperationException("This binding has no separate internal endpoints");
+    }
+
+    /**
+     * The {@code Authorization} header with which the binding calls the endpoints at an internal
+     * address ({@link #getInternalUrl}).
+     *
+     * @param internalUrl the address
+     * @return the header value
+     */
+    default String getInternalAuthorization(String internalUrl) {
+        throw new UnsupportedOperationException("This binding has no separate internal endpoints");
+    }
+
+    /**
      * Whether the version a deployed function's triggers invoke runs with Lambda SnapStart, as the
      * platform reports it after the deployment ({@code x-aws-snapstart}).
      *

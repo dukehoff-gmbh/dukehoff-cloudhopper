@@ -24,7 +24,7 @@ const TARGETS = [
   {profile: 'aws-terraform', name: 'AWS Lambda', note: 'API Gateway, EventBridge, SQS, S3'},
   {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers'},
   {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage'},
-  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'A service per identity, Eventarc, Cloud Scheduler'},
+  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler'},
   {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers'},
   {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka'},
   {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers'},

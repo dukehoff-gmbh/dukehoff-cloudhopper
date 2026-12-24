@@ -184,7 +184,7 @@ Docs: https://cloudhopper.eu/docs/guides/writing-functions#identities-and-permis
 | `-Paws-terraform,aws-native` | AWS Lambda, native image (`provided.al2023`, arm64) | Terraform; the build needs Docker |
 | `-Pazure-terraform` | Azure Functions | Terraform |
 | `-Pgcp-terraform` | Google Cloud Functions | Terraform |
-| `-Pgcp-cloudrun` | Google Cloud Run, one service per identity | build and push the image, then Terraform |
+| `-Pgcp-cloudrun` | Google Cloud Run, public and internal services per identity | build and push the image, then Terraform |
 | `-Pscaleway-terraform` | Scaleway Serverless Containers | build and push the image, then Terraform |
 | `-Pknative` | Knative on Kubernetes | Helm chart in `target/deployment/knative/chart` |
 

@@ -54,7 +54,7 @@ You can specify one or more `generatorIds` (comma-separated) to activate support
 |--------------------|-------------------------------------|
 | `aws-terraform`     | AWS Lambda via Terraform             |
 | `gcp-terraform`     | GCP Cloud Functions via Terraform    |
-| `gcp-cloudrun`      | Google Cloud Run via Terraform, one service per identity |
+| `gcp-cloudrun`      | Google Cloud Run via Terraform, public and internal services per identity |
 | `azure-terraform`   | Azure Functions via Terraform        |
 | `springboot-http`   | Local Spring Boot HTTP runtime       |
 | `knative`           | Knative service on Kubernetes (Helm chart) |

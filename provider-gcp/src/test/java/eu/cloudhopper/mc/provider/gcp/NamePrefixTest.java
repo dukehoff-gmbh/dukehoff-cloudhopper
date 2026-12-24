@@ -34,18 +34,18 @@ class NamePrefixTest {
 
     @Test
     void removesThePrefix() {
-        assertEquals("uploads", GcpCloudFunctionRequestHandler.withoutNamePrefix("dev-uploads", "dev-"));
+        assertEquals("uploads", EventarcEventDecoder.withoutNamePrefix("dev-uploads", "dev-"));
     }
 
     @Test
     void keepsNamesWithoutThePrefix() {
-        assertEquals("shared-uploads", GcpCloudFunctionRequestHandler.withoutNamePrefix("shared-uploads", "dev-"));
+        assertEquals("shared-uploads", EventarcEventDecoder.withoutNamePrefix("shared-uploads", "dev-"));
     }
 
     @Test
     void keepsNamesWithoutAPrefix() {
-        assertEquals("dev-uploads", GcpCloudFunctionRequestHandler.withoutNamePrefix("dev-uploads", ""));
-        assertEquals("dev-uploads", GcpCloudFunctionRequestHandler.withoutNamePrefix("dev-uploads", null));
-        assertNull(GcpCloudFunctionRequestHandler.withoutNamePrefix(null, "dev-"));
+        assertEquals("dev-uploads", EventarcEventDecoder.withoutNamePrefix("dev-uploads", ""));
+        assertEquals("dev-uploads", EventarcEventDecoder.withoutNamePrefix("dev-uploads", null));
+        assertNull(EventarcEventDecoder.withoutNamePrefix(null, "dev-"));
     }
 }

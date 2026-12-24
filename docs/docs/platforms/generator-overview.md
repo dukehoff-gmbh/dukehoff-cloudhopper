@@ -12,7 +12,7 @@ call). You pick the target with a Maven profile:
 | `aws-terraform` | [AWS Lambda](aws.md) | `generator-aws-terraform` | `provider-aws` |
 | `azure-terraform` | [Azure Functions](azure.md) | `generator-azure-terraform` | `provider-azure` |
 | `gcp-terraform` | [Google Cloud Functions (2nd gen)](gcp.md) | `generator-gcp-terraform` | `provider-gcp` |
-| `gcp-cloudrun` | [Google Cloud Run](gcp-cloudrun.md), one service per identity | `generator-gcp-cloudrun` | `provider-springboot`, `provider-http`, `provider-gcp` |
+| `gcp-cloudrun` | [Google Cloud Run](gcp-cloudrun.md), public and internal services per identity | `generator-gcp-cloudrun` | `provider-springboot`, `provider-http`, `provider-gcp` |
 | `springboot-http` | [Spring Boot service](springboot.md) on any server | `generator-springboot` | `provider-springboot`, `provider-http` |
 | `knative` | [Knative service](knative.md) on Kubernetes (Helm chart) | `generator-knative` | `provider-springboot`, `provider-http` |
 | `scaleway-terraform` | [Scaleway Serverless Containers](scaleway.md) | `generator-scaleway-terraform` | `provider-springboot`, `provider-http` |
@@ -194,7 +194,7 @@ How each target writes them:
 - `gcp-terraform`: labels `cloudhopper-<name>` on every Cloud Function. Label
   values allow only lowercase letters, digits, `-` and `_`, so other characters
   become `-` (`1.11.0` becomes `1-11-0`).
-- `gcp-cloudrun`: the same labels on every Cloud Run service, with
+- `gcp-cloudrun`: the same labels on every Cloud Run service, internal and public, with
   `cloudhopper-identity` instead of `function`; the functions of a service are
   those of its identity in the [application manifest](#application-manifest).
 - `scaleway-terraform`: tags `cloudhopper:<name>=<value>` on every container,

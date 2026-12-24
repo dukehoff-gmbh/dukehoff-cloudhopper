@@ -178,4 +178,13 @@ public abstract class SpringBootRequestHandler<I, O> {
             throw new IllegalStateException("Cannot serialize the result as JSON", e);
         }
     }
+
+    /**
+     * @return the identity of the function: the unit of its deployment, empty for the default
+     *         unit; {@code null} where the generated code does not say (route and schedule
+     *         endpoints, code generated before)
+     */
+    public String identity() {
+        return null;
+    }
 }

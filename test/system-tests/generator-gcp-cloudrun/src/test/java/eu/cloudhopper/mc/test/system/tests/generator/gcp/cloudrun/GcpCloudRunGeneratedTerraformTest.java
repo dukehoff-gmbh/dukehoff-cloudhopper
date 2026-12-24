@@ -46,15 +46,34 @@ class GcpCloudRunGeneratedTerraformTest {
     }
 
     @Test
-    void oneServicePerIdentityRunsTheApplication() throws IOException {
+    void theServicesOfAnIdentityRunTheApplication() throws IOException {
         String services = read("services.tf");
         assertTrue(services.contains("resource \"google_cloud_run_v2_service\" \"cloudhopper\""), services);
         assertTrue(services.contains("image = var.image"), services);
         assertTrue(services.contains("--cloudhopper.schedules.in-process=false"), services);
-        assertTrue(services.contains("CLOUDHOPPER_INTERNAL_ISSUER    = \"https://accounts.google.com\""), services);
         // a function without an identity is an identity of its own
         assertTrue(services.contains("\"ping\" = \"ping\""), services);
         assertTrue(services.contains("\"ping\" = google_service_account.identity_ping.email"), services);
+    }
+
+    @Test
+    void theRoutesAndThePlatformEndpointsRunInSeparateServices() throws IOException {
+        String services = read("services.tf");
+        int internal = services.indexOf("resource \"google_cloud_run_v2_service\" \"cloudhopper\"");
+        int http = services.indexOf("resource \"google_cloud_run_v2_service\" \"cloudhopper_http\"");
+        assertTrue(internal >= 0 && http > internal, services);
+        String internalService = services.substring(internal, http);
+        String httpService = services.substring(http);
+        // the internal service only for its callers, the public one answers only the routes
+        assertTrue(internalService.contains("invoker_iam_disabled = false"), internalService);
+        assertTrue(internalService.contains("CLOUDHOPPER_ENDPOINTS = \"internal\""), internalService);
+        assertTrue(httpService.contains("invoker_iam_disabled = true"), httpService);
+        assertTrue(httpService.contains("CLOUDHOPPER_ENDPOINTS = \"public\""), httpService);
+        assertTrue(services.contains("google_cloud_run_v2_service_iam_member\" \"cloudhopper_invoker\""), services);
+        assertFalse(services.contains("CLOUDHOPPER_INTERNAL"), services);
+        // routes are paths of the public service, direct calls of the internal one
+        assertTrue(read("ping_api_route.tf").contains("google_cloud_run_v2_service.cloudhopper_http[\"ping\"].uri"));
+        assertTrue(read("ping_serviceFunction.tf").contains("google_cloud_run_v2_service.cloudhopper[\"ping\"].uri}/functions/ping"));
     }
 
     @Test

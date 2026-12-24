@@ -21,7 +21,7 @@ public String hello(@PathParam String name) {
 The same code builds for each target with a Maven profile:
 
 - **AWS Lambda**, **Azure Functions** and **Google Cloud Functions**, with Terraform
-- **Google Cloud Run**, one service per identity, with Terraform
+- **Google Cloud Run**, the services of each identity, with Terraform
 - **Spring Boot**, as a service on your own servers or a local machine
 - **Knative**, as a Helm chart for any Kubernetes cluster
 - **Scaleway Serverless Containers**, with Terraform

@@ -30,7 +30,8 @@ public class ${handlerInfo.handlerClassName}ScheduleController extends SpringBoo
 
     @PostMapping("/schedules/${handlerInfo.functionId}")
     public ResponseEntity<Void> trigger() {
-        if (!enabled || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
+        if (!enabled || !eu.cloudhopper.mc.provider.springboot.Endpoints.servesInternal()
+                || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")) {
             return eu.cloudhopper.mc.provider.springboot.Identities.notServed();
         }
         handle(null);

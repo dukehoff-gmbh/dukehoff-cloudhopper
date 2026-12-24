@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
  * (push channel "${eventName}"): called when a browser connects to the channel or disconnects. The
  * application's WebSocket endpoint reports these events; where a push gateway holds the
  * connections (gcp-cloudrun), it reports them to POST /events/${handlerInfo.functionId}, which
- * answers only when the callers are checked (cloudhopper.internal.issuer).
+ * answers only in an instance with CLOUDHOPPER_ENDPOINTS=internal, which only its callers may invoke.
 <#else>
  * (${eventSource?lower_case} "${eventName}"): POST the event data to /events/${handlerInfo.functionId}.
 </#if>
@@ -43,9 +43,9 @@ public class ${handlerInfo.handlerClassName}EventController extends SpringBootEv
     public ResponseEntity<Void> onEvent(
             @RequestBody(required = false) String body,
             @RequestHeader HttpHeaders headers) throws java.io.IOException {
-        if (!eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")<#if eventSource == "PUSH">
-                // only a push gateway reports connects, and only a checked one
-                || !eu.cloudhopper.mc.runtime.InternalCalls.checked()</#if>) {
+        if (!eu.cloudhopper.mc.provider.springboot.Endpoints.servesInternal() || !eu.cloudhopper.mc.provider.springboot.Identities.serves("${unit}")<#if eventSource == "PUSH">
+                // only a push gateway reports connects, to a service only its callers may invoke
+                || eu.cloudhopper.mc.provider.springboot.Endpoints.mode() != eu.cloudhopper.mc.provider.springboot.Endpoints.Mode.INTERNAL</#if>) {
             return eu.cloudhopper.mc.provider.springboot.Identities.notServed();
         }
         return handleEvent(body, headers.toSingleValueMap(), "${eventName}");
