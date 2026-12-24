@@ -31,9 +31,8 @@ import eu.cloudhopper.mc.annotations.Function;
 import eu.cloudhopper.mc.runtime.BlobAccessDeniedException;
 import eu.cloudhopper.mc.runtime.BlobStore;
 import eu.cloudhopper.mc.runtime.BlobStoreException;
-import eu.cloudhopper.mc.runtime.spi.BlobStoreFactory;
+import eu.cloudhopper.mc.runtime.BlobStores;
 import java.nio.charset.StandardCharsets;
-import java.util.ServiceLoader;
 
 /**
  * Two functions on one bucket: "blobwriter" may read and write it, "blobreader" only read. The
@@ -58,9 +57,8 @@ public class BlobStoreFunctions {
     @Function(name = "blobreader", memory = 256, identity = "tck-reader")
     public String read(BlobRequest request, @Bucket(name = BUCKET) BlobStore bucket) {
         if ("putUnchecked".equals(request.getOp())) {
-            BlobStoreFactory factory = ServiceLoader.load(BlobStoreFactory.class, BlobStoreFunctions.class.getClassLoader())
-                    .findFirst().orElseThrow();
-            return run(put(request), factory.bucket(BUCKET, false));
+            // the runtime's own factory, which a framework such as Spring Boot may have replaced
+            return run(put(request), BlobStores.bucket(BUCKET, Access.READ_WRITE, false));
         }
         return run(request, bucket);
     }
