@@ -596,8 +596,10 @@ jobs:
   # builds the image from the executable jar with jib and pushes it to Artifact Registry
   tck-gcp-cloudrun:
     name: TCK gcp-cloudrun
-    needs: [changes, build-and-validate]
-    if: needs.changes.outputs.cloudrun == 'true'
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-gcp]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.cloudrun == 'true' }}
     runs-on: ubuntu-latest
     # gcp-terraform and gcp-cloudrun share fixed names in the TCK project (existing topics and
     # buckets, the secret): one GCP run at a time
@@ -670,8 +672,10 @@ jobs:
   # runner (linux/amd64, as Cloud Run runs it); the binding pushes the saved image
   tck-gcp-cloudrun-native:
     name: TCK gcp-cloudrun (native image)
-    needs: [changes, build-and-validate]
-    if: needs.changes.outputs.cloudrunnative == 'true'
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-gcp, tck-gcp-cloudrun]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.cloudrunnative == 'true' }}
     runs-on: ubuntu-latest
     # gcp-terraform and gcp-cloudrun share fixed names in the TCK project (existing topics and
     # buckets, the secret): one GCP run at a time
@@ -844,8 +848,10 @@ jobs:
   # under fixed names.
   tck-aws-native:
     name: TCK aws-terraform (native image)
-    needs: [changes, build-and-validate]
-    if: needs.changes.outputs.awsnative == 'true'
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-aws]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.awsnative == 'true' }}
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
