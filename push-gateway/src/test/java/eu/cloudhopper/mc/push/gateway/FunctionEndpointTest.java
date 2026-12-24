@@ -53,6 +53,13 @@ class FunctionEndpointTest {
     }
 
     @Test
+    void theTokenIsForTheService() {
+        assertEquals("https://app-1.europe-west1.run.app",
+                FunctionEndpoint.audience("https://app-1.europe-west1.run.app/events/presence"));
+        assertEquals("https://f-1.europe-west1.run.app", FunctionEndpoint.audience("https://f-1.europe-west1.run.app"));
+    }
+
+    @Test
     void repeatsWhileTheFunctionStarts() throws IOException {
         answers.addAll(List.of(429, 503, 204));
         endpoint().deliver("{}", Map.of("ce-id", "e1"), 1);

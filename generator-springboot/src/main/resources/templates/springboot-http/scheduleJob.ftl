@@ -1,4 +1,4 @@
-<#assign unit = handlerInfo.sharedIdentity?then(handlerInfo.identity, "")>
+<#-- unit: the deployment unit of the function (data model), "" for the default unit -->
 package ${handlerInfo.handlerPackage};
 
 import eu.cloudhopper.mc.provider.springboot.SpringBootRequestHandler;

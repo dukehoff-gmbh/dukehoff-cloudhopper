@@ -50,14 +50,27 @@ import java.util.*;
 
 public class TestContextGcp implements TestContext {
 
-    private final Path terraformDir = Path.of(System.getProperty("user.dir"), "target", "deployment", "gcp-terraform");
+    /** The generated Terraform, target/deployment/&lt;generator&gt;. */
+    protected final Path terraformDir;
+
+    public TestContextGcp() {
+        this("gcp-terraform");
+    }
+
+    /**
+     * @param generatorId the target whose Terraform is deployed; gcp-cloudrun shares the data
+     *                    resources and their outputs with gcp-terraform
+     */
+    protected TestContextGcp(String generatorId) {
+        terraformDir = Path.of(System.getProperty("user.dir"), "target", "deployment", generatorId);
+    }
     private final Set<String> usedFunctions = new HashSet<>();
 
     /**
      * The name prefix the TCK deploys with (var.cloudhopper_name_prefix), so that the generated
      * Terraform is tested with one; the functions, topics and buckets it creates carry it.
      */
-    private static final String NAME_PREFIX = System.getenv().getOrDefault("TF_VAR_cloudhopper_name_prefix", "tck-");
+    protected static final String NAME_PREFIX = System.getenv().getOrDefault("TF_VAR_cloudhopper_name_prefix", "tck-");
 
     @Override
     public void deployTestFunctions() {
@@ -66,6 +79,7 @@ public class TestContextGcp implements TestContext {
             System.out.println("📁 Terraform dir: " + terraformDir.toAbsolutePath());
             createExistingResources();
             pushGatewayImage();
+            beforeApply();
             TerraformDeployer deployer = new TerraformDeployer(terraformDir, terraformEnvironment());
             deployer.init();
             // the secret first: the generated access grant refers to it by name
@@ -84,6 +98,15 @@ public class TestContextGcp implements TestContext {
         } catch (Exception e) {
             throw new RuntimeException("Failed to deploy functions via Terraform", e);
         }
+    }
+
+    /**
+     * Runs before the Terraform is applied, after the push gateway's image is pushed; e.g. pushes
+     * the image of the application.
+     *
+     * @throws Exception if it fails
+     */
+    protected void beforeApply() throws Exception {
     }
 
     @Override
@@ -124,7 +147,7 @@ public class TestContextGcp implements TestContext {
     }
 
     /** The Artifact Registry repository of the gateway images; its cleanup policy deletes them after 7 days. */
-    private static final String REPOSITORY = "cloudhopper-tck";
+    protected static final String REPOSITORY = "cloudhopper-tck";
     /** The image of the push gateway this run deploys, {@code null} without push channels. */
     private static volatile String gatewayImage;
 
@@ -159,7 +182,7 @@ public class TestContextGcp implements TestContext {
     }
 
     /** Creates the Docker repository of the gateway images, if it does not exist, and waits for it. */
-    private void createRepository(String project, String region) throws Exception {
+    protected void createRepository(String project, String region) throws Exception {
         String repositories = "https://artifactregistry.googleapis.com/v1/projects/" + project + "/locations/" + region
                 + "/repositories";
         if (googleApi("GET", repositories + "/" + REPOSITORY, null).statusCode() == 200) {
@@ -205,7 +228,7 @@ public class TestContextGcp implements TestContext {
         }
     }
 
-    private HttpResponse<String> googleApi(String method, String url, String body) throws Exception {
+    protected HttpResponse<String> googleApi(String method, String url, String body) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
                 .header("Authorization", "Bearer " + getAccessToken());
         if (body != null) {
@@ -282,6 +305,16 @@ public class TestContextGcp implements TestContext {
         }
     }
 
+    /**
+     * The audience of the ID token for a direct call: the function's URL.
+     *
+     * @param url the URL that is called
+     * @return the audience
+     */
+    protected String idTokenAudience(String url) {
+        return url;
+    }
+
     private static String fetchIdToken(String targetUrl) throws IOException {
         IdTokenCredentials credentials = IdTokenCredentials.newBuilder()
                 .setIdTokenProvider((IdTokenProvider) GoogleCredentials.getApplicationDefault())
@@ -304,7 +337,7 @@ public class TestContextGcp implements TestContext {
                 throw new IllegalStateException("No function URL found in Terraform output for " + outputKey);
             }
 
-            String idToken = fetchIdToken(functionUrl);
+            String idToken = fetchIdToken(idTokenAudience(functionUrl));
 
             System.out.println("Calling " + functionUrl);
 
@@ -358,7 +391,7 @@ public class TestContextGcp implements TestContext {
         try (Logging logging = LoggingOptions.getDefaultInstance().getService()) {
             String filter = String.format(
                     "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"%s\"",
-                    NAME_PREFIX + functionName
+                    serviceName(functionName)
             ) + (since == null ? "" : " AND timestamp>=\"" + since + "\"");
 
             Page<LogEntry> entries = logging.listLogEntries(Logging.EntryListOption.filter(filter));
@@ -390,7 +423,15 @@ public class TestContextGcp implements TestContext {
         }
     }
 
-    private String getAccessToken() throws IOException {
+    /**
+     * @param functionName a function
+     * @return the name of the Cloud Run service it runs in, the one of its Cloud Function
+     */
+    protected String serviceName(String functionName) {
+        return NAME_PREFIX + functionName;
+    }
+
+    protected static String getAccessToken() throws IOException {
         GoogleCredentials credentials = GoogleCredentials.getApplicationDefault()
                 .createScoped(List.of("https://www.googleapis.com/auth/cloud-platform"));
         credentials.refreshIfExpired();
@@ -489,7 +530,7 @@ public class TestContextGcp implements TestContext {
      * The TCK's configuration, and fewer parallel operations: deploying and destroying all test
      * functions at once exceeded Cloud Run's quota of write requests per minute and region.
      */
-    private static java.util.Map<String, String> terraformEnvironment() {
+    protected java.util.Map<String, String> terraformEnvironment() {
         java.util.Map<String, String> environment = new java.util.HashMap<>(
                 eu.cloudhopper.mc.test.tck.api.TckConfiguration.terraformEnvironment());
         environment.put("TF_CLI_ARGS_apply", "-parallelism=4");

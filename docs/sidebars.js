@@ -64,6 +64,7 @@ const sidebars = {
                     items: [
                         {type: 'doc', id: 'setup/gcp-prerequisites', label: 'Setup'},
                         'platforms/gcp',
+                        'platforms/gcp-cloudrun',
                     ],
                 },
                 'platforms/springboot',

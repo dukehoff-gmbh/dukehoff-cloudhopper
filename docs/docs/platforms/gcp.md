@@ -9,7 +9,9 @@ The profile `gcp-terraform` deploys every function as a Cloud Function (2nd gen)
 with Terraform for the infrastructure: API Gateway for HTTP triggers, Cloud
 Scheduler for schedules, Pub/Sub and Cloud Storage with Eventarc for events. Set up
 the project and the tools with the
-[Google Cloud setup guide](../setup/gcp-prerequisites.md).
+[Google Cloud setup guide](../setup/gcp-prerequisites.md). To run the functions on
+Cloud Run instead, one service per identity and also as a native image, see
+[Google Cloud Run](gcp-cloudrun.md).
 
 ## What is generated
 

@@ -1,0 +1,3 @@
+# files copied into target/deployment/gcp-cloudrun
+README.md
+main.tf.disabled

@@ -24,6 +24,7 @@ const TARGETS = [
   {profile: 'aws-terraform', name: 'AWS Lambda', note: 'API Gateway, EventBridge, SQS, S3'},
   {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers'},
   {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage'},
+  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'A service per identity, Eventarc, Cloud Scheduler'},
   {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers'},
   {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka'},
   {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers'},
@@ -112,7 +113,7 @@ function Targets() {
   return (
     <section className={styles.targets} aria-labelledby="targets-title">
       <div className="container">
-        <p id="targets-title" className={styles.kicker}>One codebase, six targets</p>
+        <p id="targets-title" className={styles.kicker}>One codebase, seven targets</p>
         <ul className={styles.targetList}>
           {TARGETS.map((t) => (
             <li key={t.profile} className={styles.target}>
@@ -123,7 +124,7 @@ function Targets() {
           ))}
         </ul>
         <p className={styles.targetFootnote}>
-          On AWS Lambda, Scaleway, Knative and Spring Boot the functions run as a{' '}
+          On AWS Lambda, Cloud Run, Scaleway, Knative and Spring Boot the functions run as a{' '}
           <Link to="/docs/guides/native-images">GraalVM native image</Link>: cold starts
           in milliseconds instead of seconds, with a fraction of the memory.
         </p>

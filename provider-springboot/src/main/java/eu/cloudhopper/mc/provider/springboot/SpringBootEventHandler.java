@@ -40,6 +40,8 @@ import tools.jackson.databind.JsonNode;
 import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -58,7 +60,10 @@ import java.util.UUID;
  * (for a queue, the message as JSON; for a bucket, {@code {"bucket": ..., "key": ..., "size": ...}},
  * where {@code bucket} defaults to the name in the annotation), and the optional headers {@code ce-id}, {@code ce-source}
  * and {@code ce-time} fill the {@link EventMetadata}; other {@code ce-*} headers become its
- * attributes. A successful invocation answers {@code 204 No Content}; an exception answers with
+ * attributes. Events Eventarc delivers (Cloud Run) are recognized by their {@code ce-type}: a
+ * Pub/Sub message ({@value #PUBSUB_MESSAGE_PUBLISHED}) arrives in its push envelope, whose data
+ * is the message; a Cloud Storage object ({@value #STORAGE_OBJECT_FINALIZED}) as the object
+ * resource with {@code bucket}, {@code name} and {@code size}. A successful invocation answers {@code 204 No Content}; an exception answers with
  * an error status, so that the caller can deliver the event again.
  *
  * @param <I> input type
@@ -67,6 +72,12 @@ import java.util.UUID;
 public abstract class SpringBootEventHandler<I, O> implements EventEndpoint {
 
     private static final Set<String> CORE_ATTRIBUTES = Set.of("ce-id", "ce-source", "ce-time", "ce-type", "ce-specversion");
+
+    /** The CloudEvent type Eventarc sets for Pub/Sub messages. */
+    static final String PUBSUB_MESSAGE_PUBLISHED = "google.cloud.pubsub.topic.v1.messagePublished";
+
+    /** The CloudEvent type Eventarc sets for objects created or overwritten in Cloud Storage. */
+    static final String STORAGE_OBJECT_FINALIZED = "google.cloud.storage.object.v1.finalized";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final CloudRequestHandler<I, O> handler;
@@ -149,16 +160,75 @@ public abstract class SpringBootEventHandler<I, O> implements EventEndpoint {
                 attributes.put(key.substring(3), value);
             }
         });
+        String id = h.get("ce-id");
+        String time = h.get("ce-time");
+        int attempt = deliveryAttempt;
+        I input;
+        String type = h.get("ce-type");
+        if (PUBSUB_MESSAGE_PUBLISHED.equals(type)) {
+            // Eventarc delivers a Pub/Sub message in the push envelope
+            JsonNode envelope = tree(body);
+            JsonNode message = envelope.path("message");
+            String data = message.hasNonNull("data")
+                    ? new String(Base64.getDecoder().decode(message.get("data").asText()), StandardCharsets.UTF_8)
+                    : null;
+            message.path("attributes").properties().forEach(e -> attributes.put(e.getKey(), e.getValue().asText()));
+            id = message.hasNonNull("messageId") ? message.get("messageId").asText() : id;
+            time = message.hasNonNull("publishTime") ? message.get("publishTime").asText() : time;
+            // only set when the subscription has a dead-letter policy
+            attempt = envelope.hasNonNull("deliveryAttempt") ? envelope.get("deliveryAttempt").asInt() : attempt;
+            input = parseBody(data, defaultSource);
+        } else if (STORAGE_OBJECT_FINALIZED.equals(type)) {
+            // Eventarc delivers the Cloud Storage object resource
+            JsonNode object = tree(body);
+            if (object.hasNonNull("contentType")) {
+                attributes.put("contentType", object.get("contentType").asText());
+            }
+            input = storageEvent(object.path("bucket").asText(defaultSource), object.path("name").asText(null),
+                    object.path("size").asLong(-1));
+        } else {
+            input = parseBody(body, defaultSource);
+        }
         EventMetadata meta = new EventMetadata(
-                h.getOrDefault("ce-id", UUID.randomUUID().toString()),
+                id != null ? id : UUID.randomUUID().toString(),
                 h.getOrDefault("ce-source", defaultSource),
-                parseTime(h.get("ce-time")),
-                deliveryAttempt,
+                parseTime(time),
+                attempt,
                 attributes);
-        I input = parseBody(body, defaultSource);
         try (eu.cloudhopper.mc.runtime.Invocations.Invocation invocation = eu.cloudhopper.mc.runtime.Invocations.start(functionId)) {
             handler.handleRequest(input, new EventHandlerContext(new LocalHandlerContext(UUID.randomUUID().toString(), functionId), meta));
         }
+    }
+
+    private JsonNode tree(String body) throws IOException {
+        try {
+            return body == null || body.isBlank() ? objectMapper.createObjectNode() : objectMapper.readTree(body);
+        } catch (JacksonException e) {
+            throw new IOException(e.getOriginalMessage(), e);
+        }
+    }
+
+    /**
+     * A storage event for the input type, or {@code null} for another type. The bucket is the
+     * name in the annotation: without the name prefix of the deployment
+     * ({@code CLOUDHOPPER_NAME_PREFIX}), which a platform's event carries.
+     */
+    @SuppressWarnings("unchecked")
+    private I storageEvent(String bucket, String key, long size) {
+        if (inputType.getRawClass() != StorageEvent.class) {
+            return null;
+        }
+        if (key == null) {
+            throw new IllegalArgumentException("A storage event needs the name of the object");
+        }
+        return (I) new StorageEvent(withoutNamePrefix(bucket, System.getenv("CLOUDHOPPER_NAME_PREFIX")), key, size,
+                StorageEvent.Kind.CREATED);
+    }
+
+    static String withoutNamePrefix(String name, String prefix) {
+        return name != null && prefix != null && !prefix.isEmpty() && name.startsWith(prefix)
+                ? name.substring(prefix.length())
+                : name;
     }
 
     private static Instant parseTime(String time) {

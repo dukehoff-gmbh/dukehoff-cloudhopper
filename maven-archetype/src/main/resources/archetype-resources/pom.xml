@@ -198,8 +198,8 @@
                     <version>${cloudhopper.version}</version>
                 </dependency>
 #end
-## knative and scaleway-terraform run the springboot-http application: same dependencies, same executable jar
-#if($generator == "springboot-http" || $generator == "knative" || $generator == "scaleway-terraform")
+## knative, scaleway-terraform and gcp-cloudrun run the springboot-http application: same dependencies, same executable jar
+#if($generator == "springboot-http" || $generator == "knative" || $generator == "scaleway-terraform" || $generator == "gcp-cloudrun")
                 <dependency>
                     <groupId>eu.cloudhopper.mc</groupId>
                     <artifactId>provider-springboot</artifactId>
@@ -222,6 +222,15 @@
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-starter-webmvc</artifactId>
                     <version>${spring-boot.version}</version>
+                </dependency>
+#end
+#if($generator == "gcp-cloudrun")
+                <!-- @Queue publishers send to Pub/Sub, @Bucket stores use Cloud Storage, @Table stores
+                     Firestore, @Push the push gateway: the runtime of gcp-terraform -->
+                <dependency>
+                    <groupId>eu.cloudhopper.mc</groupId>
+                    <artifactId>provider-gcp</artifactId>
+                    <version>${cloudhopper.version}</version>
                 </dependency>
 #end
 #if($generator == "knative")
@@ -253,7 +262,7 @@
                 </dependency>
 #end
             </dependencies>
-#if($generator == "springboot-http" || $generator == "knative" || $generator == "scaleway-terraform")
+#if($generator == "springboot-http" || $generator == "knative" || $generator == "scaleway-terraform" || $generator == "gcp-cloudrun")
             <build>
                 <plugins>
                     <plugin>
@@ -292,7 +301,7 @@
                             </execution>
                         </executions>
                     </plugin>
-#if($generator == "scaleway-terraform")
+#if($generator == "scaleway-terraform" || $generator == "gcp-cloudrun")
                     <!-- Terraform runs in target/deployment/<generator>: the hand-written files from
                          src/main/resources/deployment/<generator> (provider, backend, variables) go next to the generated ones -->
                     <plugin>
@@ -490,8 +499,8 @@
 #end
         </profile>
 #end
-#if($generatorIds.contains("springboot-http") || $generatorIds.contains("knative") || $generatorIds.contains("scaleway-terraform"))
-        <!-- The Spring Boot application (springboot-http, knative, scaleway-terraform) as a native image,
+#if($generatorIds.contains("springboot-http") || $generatorIds.contains("knative") || $generatorIds.contains("scaleway-terraform") || $generatorIds.contains("gcp-cloudrun"))
+        <!-- The Spring Boot application (springboot-http, knative, scaleway-terraform, gcp-cloudrun) as a native image,
              together with the target's profile, e.g. -Pknative,springboot-native: starts in well under a
              second and needs a fraction of the memory. Runs Spring AOT on the build; the generated
              Dockerfile then compiles the native image with GraalVM in its first stage (docker build). -->

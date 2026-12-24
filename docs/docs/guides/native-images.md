@@ -10,6 +10,7 @@ build is one more Maven profile next to the target's profile.
 | AWS Lambda | `-Paws-terraform,aws-native` | executable `bootstrap` on the custom runtime `provided.al2023` | [AWS: Native image](../platforms/aws.md#native-image) |
 | Spring Boot | `-Pspringboot-http,springboot-native` | container image from the generated Dockerfile | [Spring Boot: Native image](../platforms/springboot.md#native-image) |
 | Knative | `-Pknative,springboot-native` | the same container image, in the Helm chart | [Knative: Native image](../platforms/knative.md#native-image) |
+| Google Cloud Run | `-Pgcp-cloudrun,springboot-native` | the container image, `linux/amd64` | [Cloud Run: Native image](../platforms/gcp-cloudrun.md#native-image) |
 | Scaleway | `-Pscaleway-terraform,springboot-native` | the same container image, `linux/amd64` | [Scaleway: Native image](../platforms/scaleway.md#native-image) |
 | Google Cloud Functions, Azure Functions | not available | the JVM | |
 

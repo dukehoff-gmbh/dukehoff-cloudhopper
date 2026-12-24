@@ -21,7 +21,7 @@ public class HelloFunction {
 
 ```bash
 mvn clean install -Pspringboot-http   # run locally: java -jar target/*-springboot-http.jar
-mvn clean install -Paws-terraform     # or -Pazure-terraform, -Pgcp-terraform, -Pknative, -Pscaleway-terraform
+mvn clean install -Paws-terraform     # or -Pazure-terraform, -Pgcp-terraform, -Pgcp-cloudrun, -Pknative, -Pscaleway-terraform
 ```
 
 Every target declares what it supports, the build warns about anything a target would

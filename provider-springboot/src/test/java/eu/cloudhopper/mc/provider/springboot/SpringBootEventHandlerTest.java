@@ -30,7 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import eu.cloudhopper.mc.annotations.EventSource;
 import eu.cloudhopper.mc.runtime.CloudRequestHandler;
+import eu.cloudhopper.mc.runtime.EventHandlerContext;
 import eu.cloudhopper.mc.runtime.HandlerContext;
+import eu.cloudhopper.mc.runtime.StorageEvent;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,5 +65,64 @@ class SpringBootEventHandlerTest {
         events.deliver("{\"item\":\"book\",\"quantity\":2,\"gift\":true,\"note\":{\"text\":\"x\"}}", Map.of(), 0);
 
         assertEquals(List.of(new Order("book", 2)), received);
+    }
+
+    @Test
+    void readsAPubSubMessageEventarcDelivers() throws Exception {
+        List<Order> received = new ArrayList<>();
+        List<HandlerContext> contexts = new ArrayList<>();
+        CloudRequestHandler<Order, Void> handler = new CloudRequestHandler<>() {
+            @Override
+            public Void handleRequest(Order order, Map<String, String> path, Map<String, String> query,
+                                      HandlerContext ctx) {
+                received.add(order);
+                contexts.add(ctx);
+                return null;
+            }
+        };
+        SpringBootEventHandler<Order, Void> events = new SpringBootEventHandler<>(handler,
+                new TypeReference<Order>() { }, "orders", EventSource.QUEUE, "orders") {
+        };
+        String data = Base64.getEncoder().encodeToString("{\"item\":\"book\",\"quantity\":3}".getBytes(StandardCharsets.UTF_8));
+        String envelope = "{\"message\":{\"data\":\"" + data + "\",\"attributes\":{\"origin\":\"shop\"},"
+                + "\"messageId\":\"m-1\",\"publishTime\":\"2026-12-24T08:00:00Z\"},\"subscription\":\"s\",\"deliveryAttempt\":2}";
+
+        events.handleEvent(envelope, Map.of("ce-type", SpringBootEventHandler.PUBSUB_MESSAGE_PUBLISHED, "ce-id", "c-1",
+                "ce-source", "//pubsub.googleapis.com/projects/p/topics/orders"), "orders");
+
+        assertEquals(List.of(new Order("book", 3)), received);
+        var meta = ((EventHandlerContext) contexts.get(0)).getEventMetadata();
+        assertEquals("m-1", meta.getId());
+        assertEquals(2, meta.getDeliveryAttempt());
+        assertEquals("shop", meta.getAttributes().get("origin"));
+        assertEquals(java.time.Instant.parse("2026-12-24T08:00:00Z"), meta.getTime());
+    }
+
+    @Test
+    void readsAStorageObjectEventarcDelivers() throws Exception {
+        List<StorageEvent> received = new ArrayList<>();
+        CloudRequestHandler<StorageEvent, Void> handler = new CloudRequestHandler<>() {
+            @Override
+            public Void handleRequest(StorageEvent event, Map<String, String> path, Map<String, String> query,
+                                      HandlerContext ctx) {
+                received.add(event);
+                return null;
+            }
+        };
+        SpringBootEventHandler<StorageEvent, Void> events = new SpringBootEventHandler<>(handler,
+                new TypeReference<StorageEvent>() { }, "uploads", EventSource.STORAGE, "uploads") {
+        };
+
+        events.handleEvent("{\"bucket\":\"uploads\",\"name\":\"a/b.txt\",\"size\":\"42\",\"contentType\":\"text/plain\"}",
+                Map.of("ce-type", SpringBootEventHandler.STORAGE_OBJECT_FINALIZED), "uploads");
+
+        assertEquals(List.of(new StorageEvent("uploads", "a/b.txt", 42, StorageEvent.Kind.CREATED)), received);
+    }
+
+    @Test
+    void theNamePrefixIsRemovedFromTheBucket() {
+        assertEquals("uploads", SpringBootEventHandler.withoutNamePrefix("dev-uploads", "dev-"));
+        assertEquals("other", SpringBootEventHandler.withoutNamePrefix("other", "dev-"));
+        assertEquals("uploads", SpringBootEventHandler.withoutNamePrefix("uploads", null));
     }
 }

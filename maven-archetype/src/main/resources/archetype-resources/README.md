@@ -15,8 +15,8 @@ $h$h Build for a target
 #end
 
 The build writes the deployment to `target/deployment/<target>/`, next to the artifact it uploads
-(`target/${artifactId}-${version}-<target>.jar` or `.zip`; for `springboot-http`, `knative` and
-`scaleway-terraform` the executable Spring Boot jar).
+(`target/${artifactId}-${version}-<target>.jar` or `.zip`; for `springboot-http`, `knative`,
+`scaleway-terraform` and `gcp-cloudrun` the executable Spring Boot jar).
 
 For the Terraform targets the files from `src/main/resources/deployment/<target>/` (provider, backend,
 variables) are copied there as well, so you can run Terraform in that folder:

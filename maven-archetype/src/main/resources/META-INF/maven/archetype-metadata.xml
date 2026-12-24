@@ -41,7 +41,7 @@
             <defaultValue>aws-terraform</defaultValue>
             <description>
                 Comma-separated list of target clouds.  
-                Options: aws-terraform, gcp-terraform, azure-terraform, springboot-http, knative, scaleway-terraform
+                Options: aws-terraform, gcp-terraform, gcp-cloudrun, azure-terraform, springboot-http, knative, scaleway-terraform
             </description>
         </requiredProperty>
         <requiredProperty key="exitTest">
@@ -95,7 +95,7 @@
                 <include>**/*.java</include>
             </includes>
         </fileSet>
-        <!-- the Spring Boot entry point; compiled only by the springboot-http, knative and scaleway-terraform profiles -->
+        <!-- the Spring Boot entry point; compiled only by the springboot-http, knative, scaleway-terraform and gcp-cloudrun profiles -->
         <fileSet filtered="true" packaged="true">
             <directory>src/main/springboot-http</directory>
             <includes>

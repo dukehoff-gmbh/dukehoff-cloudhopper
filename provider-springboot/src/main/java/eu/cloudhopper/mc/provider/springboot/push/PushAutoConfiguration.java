@@ -31,6 +31,7 @@ import eu.cloudhopper.mc.runtime.spi.PushChannelFactory;
 import eu.cloudhopper.mc.runtime.spi.PushTokens;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.util.ServiceLoader;
 import java.util.logging.Logger;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -50,6 +51,9 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
  * application creates a key when it starts, and tickets are valid only for this instance until
  * it stops. {@code cloudhopper.push.url} sets the URL in the tickets. Messages reach the browsers
  * connected to this instance only.</p>
+ *
+ * <p>A {@link PushChannelFactory} of another runtime module on the classpath replaces the
+ * connections in memory, e.g. the push gateway of {@code provider-gcp} (gcp-cloudrun).</p>
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -97,11 +101,30 @@ public class PushAutoConfiguration implements WebSocketConfigurer {
 
     @Bean
     PushChannelFactory cloudhopperPushChannelFactory() {
+        PushChannelFactory discovered = discovered();
+        if (discovered != null) {
+            LOG.info("@Push channels: " + discovered.getClass().getSimpleName());
+            return discovered;
+        }
         return factory;
     }
 
     @Bean
-    SmartInitializingSingleton cloudhopperPushChannelRegistration() {
-        return () -> PushChannels.setFactory(factory);
+    SmartInitializingSingleton cloudhopperPushChannelRegistration(PushChannelFactory cloudhopperPushChannelFactory) {
+        return () -> PushChannels.setFactory(cloudhopperPushChannelFactory);
+    }
+
+    /**
+     * The factory of another runtime module on the classpath, or {@code null}: e.g. the push
+     * gateway of {@code provider-gcp} on Cloud Run, where instances do not share connections.
+     */
+    static PushChannelFactory discovered() {
+        for (PushChannelFactory candidate : ServiceLoader.load(PushChannelFactory.class,
+                PushAutoConfiguration.class.getClassLoader())) {
+            if (!(candidate instanceof SpringPushChannelFactory)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 }
