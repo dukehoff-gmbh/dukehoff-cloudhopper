@@ -107,6 +107,14 @@ class GcpCloudRunGeneratedTerraformTest {
     }
 
     @Test
+    void theTckCreatesTheSecretItsFunctionsRead() throws IOException {
+        // the binding applies google_secret_manager_secret_version.tck first (TestContextGcp)
+        String main = Files.readString(Path.of("src", "main", "resources", "deployment", "gcp-cloudrun", "main.tf"));
+        assertTrue(main.contains("resource \"google_secret_manager_secret_version\" \"tck\""), main);
+        assertTrue(main.contains("secret_id = \"cloudhopper-tck-secret\""), main);
+    }
+
+    @Test
     void theDocumentationIsCopied() throws IOException {
         assertTrue(read("README.md").contains("Google Cloud Run"));
         assertTrue(read("main.tf.disabled").contains("provider \"google\""));

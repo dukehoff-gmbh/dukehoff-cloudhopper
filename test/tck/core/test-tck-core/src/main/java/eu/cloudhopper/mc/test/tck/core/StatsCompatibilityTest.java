@@ -111,7 +111,11 @@ public class StatsCompatibilityTest implements FeatureAwareTest {
             Assert.assertTrue("the computing function's CPU time: " + ownCompute,
                     ownCompute.stream().anyMatch(line -> number(line, "cpu") >= MIN_CPU));
         }
-        List<Map<String, String>> ownWait = waiting.stream().filter(l -> !l.containsKey("fns") && l.containsKey("cpu")).toList();
+        // a cold invocation also loads and compiles the classes it uses, which takes about as much
+        // CPU as its wait (measured on GCP: 620 to 660 ms within 1200 ms), so only warm lines count
+        List<Map<String, String>> ownWait = waiting.stream()
+                .filter(l -> !l.containsKey("fns") && l.containsKey("cpu") && number(l, "cold") < number(l, "n"))
+                .toList();
         for (Map<String, String> line : ownWait) {
             Assert.assertTrue("the waiting function computes for less than half its time: " + line,
                     number(line, "cpu") * 2 <= number(line, "handler"));

@@ -205,6 +205,16 @@
                         </goals>
                         <configuration>
                             <classifier>${jar.classifier}</classifier>
+                            <!-- Spring Boot packs provided dependencies too; the push gateway's own
+                                 executable jar is no part of the application, and its jar launcher
+                                 breaks the native image -->
+                            <excludes>
+                                <exclude>
+                                    <groupId>eu.cloudhopper.mc</groupId>
+                                    <artifactId>push-gateway</artifactId>
+                                    <classifier>exec</classifier>
+                                </exclude>
+                            </excludes>
                         </configuration>
                     </execution>
                 </executions>

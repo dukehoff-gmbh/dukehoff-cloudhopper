@@ -28,6 +28,8 @@ jobs:
       aws: ${{ steps.diff.outputs.aws }}
       azure: ${{ steps.diff.outputs.azure }}
       gcp: ${{ steps.diff.outputs.gcp }}
+      cloudrun: ${{ steps.diff.outputs.cloudrun }}
+      cloudrunnative: ${{ steps.diff.outputs.cloudrunnative }}
       springboot: ${{ steps.diff.outputs.springboot }}
       knative: ${{ steps.diff.outputs.knative }}
       scaleway: ${{ steps.diff.outputs.scaleway }}
@@ -55,7 +57,7 @@ jobs:
           cat changed.txt
           .github/scripts/affected-targets.sh < changed.txt > result.txt
         else
-          printf 'code=true\naws=true\nazure=true\ngcp=true\nspringboot=true\nknative=true\nscaleway=true\nawsnative=true\nspringnative=true\nexittest=true\n' > result.txt
+          printf 'code=true\naws=true\nazure=true\ngcp=true\ncloudrun=true\nspringboot=true\nknative=true\nscaleway=true\nawsnative=true\nspringnative=true\ncloudrunnative=true\nexittest=true\n' > result.txt
         fi
         cat result.txt
         cat result.txt >> "$GITHUB_OUTPUT"
@@ -590,6 +592,171 @@ jobs:
             -Dexec.mainClass=eu.cloudhopper.mc.test.system.tests.generator.gcp.terraform.TckLauncher \
             -Dexec.classpathScope=test
 
+  # gcp-cloudrun: the Spring Boot application in Cloud Run services per identity; the binding
+  # builds the image from the executable jar with jib and pushes it to Artifact Registry
+  tck-gcp-cloudrun:
+    name: TCK gcp-cloudrun
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-gcp]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.cloudrun == 'true' }}
+    runs-on: ubuntu-latest
+    # gcp-terraform and gcp-cloudrun share fixed names in the TCK project (existing topics and
+    # buckets, the secret): one GCP run at a time
+    concurrency:
+      group: cloud-tck-gcp
+      cancel-in-progress: false
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Set up Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Maven settings for CI (Maven Central fallback)
+      run: cp .github/maven/ci-settings.xml ~/.m2/settings.xml
+
+    - name: Cache Maven packages
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+        key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          ${{ runner.os }}-maven-
+
+    # the TCK container builds only the system test; install what it depends on
+    - name: Install the modules the TCK needs
+      run: mvn -B -ntp install -DskipTests -pl test/system-tests/generator-gcp-cloudrun -am
+
+    - name: Build TCK image for GCP
+      uses: docker/build-push-action@v7.4.0
+      with:
+        file: test/system-tests/generator-gcp-terraform/Dockerfile.dockerfile
+        build-args: TERRAFORM_VERSION=${{ env.TERRAFORM_VERSION }}
+        tags: cloudhopper-tck-gcp
+
+    - name: Set up GCP credentials
+      env:
+        GOOGLE_APPLICATION_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+      run: echo "$GOOGLE_APPLICATION_CREDENTIALS" > "/home/runner/gcp-key.json"
+
+    - name: Run TCK for Cloud Run
+      uses: addnab/docker-run-action@v3
+      with:
+        image: cloudhopper-tck-gcp:latest
+        options: |
+          -v ${{ github.workspace }}:/workspace
+          -v /home/runner/.m2:/root/.m2
+          -v /home/runner/gcp-key.json:/root/gcp-key.json
+          -w /workspace
+          -e GOOGLE_APPLICATION_CREDENTIALS=/root/gcp-key.json
+          -e GOOGLE_CLOUD_PROJECT=cloudhopper-tck
+          -e GCP_PROJECT_ID=cloudhopper-tck
+          -e GCP_REGION=us-central1
+          -e TF_VAR_cloudscheduler_service_account_email=${{ secrets.CLOUDSCHEDULER_SERVICE_ACCOUNT_EMAIL }}
+        run: |
+          echo '🔍 Recompiling only system tests...'
+          mvn -f /workspace/pom.xml install -DskipTests -pl test/system-tests/generator-gcp-cloudrun &&
+          echo '▶ Running TCK...'
+          cd /workspace/test/system-tests/generator-gcp-cloudrun/
+          mvn exec:java \
+            -Dexec.mainClass=eu.cloudhopper.mc.test.system.tests.generator.gcp.cloudrun.TckLauncher \
+            -Dexec.classpathScope=test
+
+  # the same with the application as a native image: the generated Dockerfile compiles it on the
+  # runner (linux/amd64, as Cloud Run runs it); the binding pushes the saved image
+  tck-gcp-cloudrun-native:
+    name: TCK gcp-cloudrun (native image)
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-gcp, tck-gcp-cloudrun]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.cloudrunnative == 'true' }}
+    runs-on: ubuntu-latest
+    # gcp-terraform and gcp-cloudrun share fixed names in the TCK project (existing topics and
+    # buckets, the secret): one GCP run at a time
+    concurrency:
+      group: cloud-tck-gcp
+      cancel-in-progress: false
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Set up Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Maven settings for CI (Maven Central fallback)
+      run: cp .github/maven/ci-settings.xml ~/.m2/settings.xml
+
+    - name: Cache Maven packages
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+        key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          ${{ runner.os }}-maven-
+
+    # the TCK container builds only the system test; install what it depends on
+    - name: Install the modules the TCK needs
+      run: mvn -B -ntp install -DskipTests -pl test/system-tests/generator-gcp-cloudrun -am
+
+    # clean: the annotation processor runs again with -Aruntime=native; Spring AOT
+    - name: Build the system test for the native image
+      run: mvn -B -ntp clean install -DskipTests -Pnative -pl test/system-tests/generator-gcp-cloudrun
+
+    - name: Build the native image
+      working-directory: test/system-tests/generator-gcp-cloudrun
+      run: |
+        docker build --platform linux/amd64 -t cloudhopper-tck-cloudrun-app \
+          -f target/deployment/gcp-cloudrun/shared-resources_dockerfile..dockerfile .
+        docker save cloudhopper-tck-cloudrun-app -o /home/runner/cloudrun-app.tar
+
+    - name: Build TCK image for GCP
+      uses: docker/build-push-action@v7.4.0
+      with:
+        file: test/system-tests/generator-gcp-terraform/Dockerfile.dockerfile
+        build-args: TERRAFORM_VERSION=${{ env.TERRAFORM_VERSION }}
+        tags: cloudhopper-tck-gcp
+
+    - name: Set up GCP credentials
+      env:
+        GOOGLE_APPLICATION_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+      run: echo "$GOOGLE_APPLICATION_CREDENTIALS" > "/home/runner/gcp-key.json"
+
+    - name: Run TCK for Cloud Run (native image)
+      uses: addnab/docker-run-action@v3
+      with:
+        image: cloudhopper-tck-gcp:latest
+        options: |
+          -v ${{ github.workspace }}:/workspace
+          -v /home/runner/.m2:/root/.m2
+          -v /home/runner/gcp-key.json:/root/gcp-key.json
+          -w /workspace
+          -e GOOGLE_APPLICATION_CREDENTIALS=/root/gcp-key.json
+          -e GOOGLE_CLOUD_PROJECT=cloudhopper-tck
+          -e GCP_PROJECT_ID=cloudhopper-tck
+          -e GCP_REGION=us-central1
+          -e TF_VAR_cloudscheduler_service_account_email=${{ secrets.CLOUDSCHEDULER_SERVICE_ACCOUNT_EMAIL }}
+          -v /home/runner/cloudrun-app.tar:/root/cloudrun-app.tar
+          -e CLOUDHOPPER_TCK_IMAGE_TAR=/root/cloudrun-app.tar
+        run: |
+          echo '🔍 Recompiling only system tests...'
+          mvn -f /workspace/pom.xml install -DskipTests -Pnative -pl test/system-tests/generator-gcp-cloudrun &&
+          echo '▶ Running TCK...'
+          cd /workspace/test/system-tests/generator-gcp-cloudrun/
+          mvn exec:java \
+            -Dexec.mainClass=eu.cloudhopper.mc.test.system.tests.generator.gcp.cloudrun.TckLauncher \
+            -Dexec.classpathScope=test
+
   # The cloud TCKs deploy into shared cloud accounts, partly with fixed resource
   # names: at most one run per cloud at a time (a newer run waits), but different
   # clouds run in parallel.
@@ -681,8 +848,10 @@ jobs:
   # under fixed names.
   tck-aws-native:
     name: TCK aws-terraform (native image)
-    needs: [changes, build-and-validate]
-    if: needs.changes.outputs.awsnative == 'true'
+    # after the other jobs of its concurrency group in this run: a group holds only one waiting
+    # job, and a second one would cancel it; !cancelled() also runs it when they failed or skipped
+    needs: [changes, build-and-validate, tck-aws]
+    if: ${{ !cancelled() && needs.build-and-validate.result == 'success' && needs.changes.outputs.awsnative == 'true' }}
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

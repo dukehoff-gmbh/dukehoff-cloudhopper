@@ -35,12 +35,11 @@ import eu.cloudhopper.mc.runtime.KeyValueStore.Item;
 import eu.cloudhopper.mc.runtime.KeyValueStore.Key;
 import eu.cloudhopper.mc.runtime.KeyValueStore.Page;
 import eu.cloudhopper.mc.runtime.KeyValueStoreException;
-import eu.cloudhopper.mc.runtime.spi.KeyValueStoreFactory;
+import eu.cloudhopper.mc.runtime.KeyValueStores;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -70,10 +69,9 @@ public class KeyValueFunctions {
     @Function(name = "kvreader", memory = 256, identity = "tck-reader")
     public String read(KeyValueRequest request, @Table(name = TABLE) KeyValueStore table) {
         if ("putUnchecked".equals(request.getOp())) {
-            KeyValueStoreFactory factory = ServiceLoader.load(KeyValueStoreFactory.class, KeyValueFunctions.class.getClassLoader())
-                    .findFirst().orElseThrow();
+            // the runtime's own factory, which a framework such as Spring Boot may have replaced
             request.setOp("put");
-            return run(request, factory.table(TABLE, false));
+            return run(request, KeyValueStores.table(TABLE, Access.READ_WRITE, false));
         }
         return run(request, table);
     }
