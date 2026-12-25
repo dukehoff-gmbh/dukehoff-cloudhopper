@@ -1,6 +1,6 @@
 ---
 name: cloudhopper
-description: Write, change, build and deploy serverless Java functions with Cloudhopper. Use when code has or needs @Function, @HttpTrigger, @ScheduledTrigger, @EventTrigger, @Queue, @Bucket, @Table, @ConfigProperty or @Function(identity), when building with the Maven profiles -Paws-terraform, -Pazure-terraform, -Pgcp-terraform, -Pspringboot-http, -Pknative or -Pscaleway-terraform, or when a function is deployed to AWS Lambda, Azure Functions, Google Cloud Functions, Knative, Scaleway or Spring Boot.
+description: Write, change, build and deploy serverless Java functions with Cloudhopper. Use when code has or needs @Function, @HttpTrigger, @ScheduledTrigger, @EventTrigger, @Queue, @Bucket, @Table, @ConfigProperty or @Function(identity), when building with the Maven profiles -Paws-terraform, -Pazure-terraform, -Pgcp-terraform, -Pgcp-cloudrun, -Pspringboot-http, -Pknative or -Pscaleway-terraform, or when a function is deployed to AWS Lambda, Azure Functions, Google Cloud Functions, Google Cloud Run, Knative, Scaleway or Spring Boot.
 ---
 
 # Cloudhopper
@@ -179,11 +179,12 @@ Docs: https://cloudhopper.eu/docs/guides/writing-functions#identities-and-permis
 | Profile | Target | Deploy |
 |---|---|---|
 | `-Pspringboot-http` | Spring Boot application | `java -jar target/<artifactId>-<version>-springboot-http.jar`; no cloud needed |
-| `-P<springboot-http\|knative\|scaleway-terraform>,springboot-native` | the same, as a native image | the generated Dockerfile compiles it (minutes, needs Docker) |
+| `-P<springboot-http\|knative\|scaleway-terraform\|gcp-cloudrun>,springboot-native` | the same, as a native image | the generated Dockerfile compiles it (minutes, needs Docker) |
 | `-Paws-terraform` | AWS Lambda | Terraform |
 | `-Paws-terraform,aws-native` | AWS Lambda, native image (`provided.al2023`, arm64) | Terraform; the build needs Docker |
 | `-Pazure-terraform` | Azure Functions | Terraform |
 | `-Pgcp-terraform` | Google Cloud Functions | Terraform |
+| `-Pgcp-cloudrun` | Google Cloud Run, public and internal services per identity | build and push the image, then Terraform |
 | `-Pscaleway-terraform` | Scaleway Serverless Containers | build and push the image, then Terraform |
 | `-Pknative` | Knative on Kubernetes | Helm chart in `target/deployment/knative/chart` |
 

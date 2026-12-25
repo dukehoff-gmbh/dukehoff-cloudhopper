@@ -3,6 +3,7 @@ eu.cloudhopper.mc.deployment.config.generator
 eu.cloudhopper.mc.generator.api
 eu.cloudhopper.mc.generator.api.annotations
 eu.cloudhopper.mc.generator.api.spi
+eu.cloudhopper.mc.generator.gcp.cloudrun
 eu.cloudhopper.mc.generator.generic
 eu.cloudhopper.mc.generator.generic.annotations
 eu.cloudhopper.mc.generator.generic.internal
@@ -35,6 +36,7 @@ eu.cloudhopper.mc.provider.springboot
 eu.cloudhopper.mc.provider.springboot.auth
 eu.cloudhopper.mc.provider.springboot.blobstore
 eu.cloudhopper.mc.provider.springboot.cors
+eu.cloudhopper.mc.provider.springboot.endpoints
 eu.cloudhopper.mc.provider.springboot.kafka
 eu.cloudhopper.mc.provider.springboot.keyvalue
 eu.cloudhopper.mc.provider.springboot.publisher
