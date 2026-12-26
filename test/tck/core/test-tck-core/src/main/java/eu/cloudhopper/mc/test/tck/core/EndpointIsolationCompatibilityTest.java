@@ -68,7 +68,7 @@ public class EndpointIsolationCompatibilityTest implements CapabilityAwareTest {
 
         // the internal address: its own functions, for accepted callers only
         String internal = context.getInternalUrl("plainping");
-        Map<String, String> auth = Map.of("Authorization", context.getInternalAuthorization(internal));
+        Map<String, String> auth = context.getInternalHeaders(internal);
         HttpClientHelper.HttpResponse own = HttpClientHelper.send("POST", new URI(internal + "/functions/plainping"), auth);
         Assert.assertEquals("the direct call of plainping: " + own.getBody(), 200, own.getStatusCode());
         Assert.assertTrue(own.getBody(), own.getBody().contains("pong"));
@@ -78,7 +78,7 @@ public class EndpointIsolationCompatibilityTest implements CapabilityAwareTest {
 
         String pingInternal = context.getInternalUrl("ping");
         HttpClientHelper.HttpResponse routeInternally = HttpClientHelper.get(URI.create(pingInternal + route.getRawPath()),
-                Map.of("Authorization", context.getInternalAuthorization(pingInternal)));
+                context.getInternalHeaders(pingInternal));
         Assert.assertEquals("the route of ping at its internal address", 404, routeInternally.getStatusCode());
 
         HttpClientHelper.HttpResponse anonymous = HttpClientHelper.send("POST", new URI(internal + "/functions/plainping"), Map.of());

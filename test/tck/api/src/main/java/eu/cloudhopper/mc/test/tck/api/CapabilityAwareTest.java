@@ -91,7 +91,7 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
      * of a route, {@code /functions/}, {@code /events/} and {@code /schedules/} answer 404; the
      * address of these endpoints ({@link TestContext#getInternalUrl}) answers only the
      * functions of its identity, and only callers the deployment accepts
-     * ({@link TestContext#getInternalAuthorization}).
+     * ({@link TestContext#getInternalHeaders}).
      */
     String ENDPOINT_ISOLATION = "endpoint-isolation";
 

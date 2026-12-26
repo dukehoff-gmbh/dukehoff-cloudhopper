@@ -132,13 +132,14 @@ public interface TestContext {
     }
 
     /**
-     * The {@code Authorization} header with which the binding calls the endpoints at an internal
-     * address ({@link #getInternalUrl}).
+     * The headers with which the binding calls the endpoints at an internal address
+     * ({@link #getInternalUrl}), e.g. {@code Authorization} with an ID token on GCP or
+     * {@code X-Auth-Token} with an IAM API key on Scaleway.
      *
      * @param internalUrl the address
-     * @return the header value
+     * @return the header names and values
      */
-    default String getInternalAuthorization(String internalUrl) {
+    default java.util.Map<String, String> getInternalHeaders(String internalUrl) {
         throw new UnsupportedOperationException("This binding has no separate internal endpoints");
     }
 
