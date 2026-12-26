@@ -73,7 +73,7 @@ The variables in `container.tf` set the container:
 | `min_scale`, `max_scale` | `0`, `5` | Instances; `0` scales to zero when idle |
 | `memory_limit_bytes`, `cpu_limit` | 1 GiB, 560 mVCPU | Size of an instance; Scaleway allows fixed pairs of memory and CPU |
 | `timeout` | `300` | Maximum duration of a request in seconds |
-| `privacy` | `public` | `private` requires a token for HTTP calls |
+| `privacy` | `public` | Of the HTTP routes; `private` requires an IAM API key (`X-Auth-Token`) for them too. The endpoints the platform calls are always private |
 | `environment_variables`, `secret_environment_variables` | `{}` | Environment of the application |
 | `cloudhopper_name_prefix` | `""` | Prefix for the queue names |
 | `queue_max_receive_count` | `1` | Receives before a failed message moves to the dead-letter queue |

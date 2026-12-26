@@ -145,7 +145,32 @@ Every identity (`@Function(identity = "...")`) gets a container of its own,
 All containers run the same image, and each answers only the endpoints of the functions of
 its identity (`CLOUDHOPPER_IDENTITY`); the cron and queue triggers call the container of the
 function's identity. The outputs `urls` and `container_ids` map each identity to its
-container (`""` for the default one). The credentials of the object storage, the database
+container (`""` for the default one).
+
+## Public routes and private endpoints
+
+Scaleway sets the privacy per container, not per path. So that the endpoints the platform
+calls (`POST /events/<function>`, `POST /schedules/<function>` and the direct calls
+`/functions/<function>`) are never public, an identity with HTTP routes gets two containers
+from the same image when `privacy` is `public` (the default):
+
+- `<container_name>[-<identity>]`, public, serves only the HTTP routes
+  (`CLOUDHOPPER_ENDPOINTS=public`); the other endpoints answer 404 there.
+- `<container_name>[-<identity>]-internal`, private, serves only the other endpoints
+  (`CLOUDHOPPER_ENDPOINTS=internal`); the cron and queue triggers call it.
+
+An identity without HTTP routes has only its one container, private. With `privacy = "private"`
+every identity has one private container for everything. A private container answers only
+requests with the secret key of an IAM API key whose policy grants `ContainersPrivateAccess` in
+the project, in the header `X-Auth-Token`; the triggers need none. The output `internal_urls`
+maps each identity to its private container. An identity named `internal`, or
+`<identity>-internal` next to `<identity>`, would collide with these names and is refused at
+plan time.
+
+The two containers of an identity scale and start independently: with `min_scale = 0` each
+has its own cold starts.
+
+The credentials of the object storage, the database
 and the queues (`cloudhopper_*_credentials`) are those of the project and are passed to all
 containers.
 
