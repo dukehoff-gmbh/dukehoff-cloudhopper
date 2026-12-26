@@ -163,9 +163,9 @@ public class TestContextGcpCloudRun extends TestContextGcp {
 
     /** An ID token of the TCK's account, one of the callers the internal services accept. */
     @Override
-    public String getInternalAuthorization(String internalUrl) {
+    public java.util.Map<String, String> getInternalHeaders(String internalUrl) {
         try {
-            return "Bearer " + fetchIdToken(idTokenAudience(internalUrl));
+            return java.util.Map.of("Authorization", "Bearer " + fetchIdToken(idTokenAudience(internalUrl)));
         } catch (IOException e) {
             throw new IllegalStateException("Cannot get an ID token for " + internalUrl, e);
         }
