@@ -62,10 +62,19 @@ variable "timeout" {
   default     = 300
 }
 
+# The endpoints the platform calls (/events/, /schedules/, /functions/) are always private. With
+# "public", the HTTP routes of an identity run in a public container of their own and the other
+# endpoints in a private one, from the same image; with "private", one private container per
+# identity serves everything.
 variable "privacy" {
-  description = "public, or private to require a token for HTTP calls"
+  description = "public, or private to require an IAM API key (X-Auth-Token) for the HTTP routes as well"
   type        = string
   default     = "public"
+
+  validation {
+    condition     = contains(["public", "private"], var.privacy)
+    error_message = "privacy is public or private."
+  }
 }
 
 # Values of the configuration properties the functions read with @ConfigProperty, by property
@@ -193,13 +202,35 @@ resource "scaleway_container_namespace" "app" {
   name = "${var.cloudhopper_name_prefix}${var.container_name}"
 }
 
+locals {
+  # the units whose HTTP routes are public: their routes and their other endpoints run in two
+  # containers (CLOUDHOPPER_ENDPOINTS public and internal)
+  cloudhopper_public_units = var.privacy == "public" ? local.cloudhopper_http_units : []
+  # what every container of a unit gets, whichever endpoints it serves
+  cloudhopper_container_environment = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, local.cloudhopper_cors_environment, var.environment_variables, { CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_STATS = var.cloudhopper_stats ? "on" : "off", CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window), CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
+  cloudhopper_container_secrets     = merge(local.cloudhopper_publisher_secrets, local.cloudhopper_blobstore_secrets, local.cloudhopper_keyvalue_secrets, { for name, value in local.cloudhopper_secrets : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, var.secret_environment_variables)
+  # Scaleway allows container names of at most 34 characters: a longer name keeps its start and
+  # gets six characters of a hash of the whole name (before "-internal" for the private ones)
+  cloudhopper_container_bases = { for u in local.cloudhopper_units : u => u == "" ? var.container_name : "${var.container_name}-${u}" }
+  cloudhopper_container_names = { for u, n in local.cloudhopper_container_bases : u => {
+    app      = length(n) <= 34 ? n : "${trimsuffix(substr(n, 0, 27), "-")}-${substr(sha1(n), 0, 6)}"
+    internal = length("${n}-internal") <= 34 ? "${n}-internal" : "${trimsuffix(substr(n, 0, 18), "-")}-${substr(sha1(n), 0, 6)}-internal"
+  } }
+  # the container a trigger or a direct call reaches for each unit
+  cloudhopper_internal_containers = { for u in local.cloudhopper_units : u => contains(local.cloudhopper_public_units, u) ? scaleway_container.internal[u] : scaleway_container.app[u] }
+}
+
 # One container per identity (@Function(identity)), all from the same image: a container
 # answers only the endpoints of the functions of its identity (CLOUDHOPPER_IDENTITY). The
 # functions without an identity run in the container named container_name ("" in
-# local.cloudhopper_units, see units.tf); the others in container_name-<identity>.
+# local.cloudhopper_units, see units.tf); the others in container_name-<identity> (names over 34
+# characters are shortened, see cloudhopper_container_names). With
+# privacy = "public" this container serves only the HTTP routes of an identity that has some,
+# and the private container container_name[-<identity>]-internal the rest; an identity without
+# routes has only this container, private.
 resource "scaleway_container" "app" {
   for_each                     = toset(local.cloudhopper_units)
-  name                         = each.key == "" ? var.container_name : "${var.container_name}-${each.key}"
+  name                         = local.cloudhopper_container_names[each.key].app
   namespace_id                 = scaleway_container_namespace.app.id
   image                        = var.image
   port                         = 8080
@@ -208,11 +239,11 @@ resource "scaleway_container" "app" {
   memory_limit_bytes           = var.memory_limit_bytes
   cpu_limit                    = var.cpu_limit
   timeout                      = var.timeout
-  privacy                      = var.privacy
+  privacy                      = contains(local.cloudhopper_public_units, each.key) ? "public" : "private"
   # cloudhopper:function: the IDs of the functions the container runs, the same on every target
   tags = concat(local.cloudhopper_tags, ["cloudhopper:identity=${each.key}"], [for f, u in local.cloudhopper_function_units : "cloudhopper:function=${f}" if u == each.key])
-  environment_variables        = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, local.cloudhopper_cors_environment, var.environment_variables, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_STATS = var.cloudhopper_stats ? "on" : "off", CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window), CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
-  secret_environment_variables = merge(local.cloudhopper_publisher_secrets, local.cloudhopper_blobstore_secrets, local.cloudhopper_keyvalue_secrets, { for name, value in local.cloudhopper_secrets : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, var.secret_environment_variables)
+  environment_variables        = merge(local.cloudhopper_container_environment, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_ENDPOINTS = contains(local.cloudhopper_public_units, each.key) ? "public" : "all" })
+  secret_environment_variables = local.cloudhopper_container_secrets
   # the cron triggers call the schedules; an in-process schedule would run in every instance
   args = ["--cloudhopper.schedules.in-process=false"]
 
@@ -232,6 +263,34 @@ resource "scaleway_container" "app" {
   }
 }
 
+# The endpoints the platform calls (/events/, /schedules/, /functions/) of an identity with public
+# HTTP routes: private, so that only the triggers and callers with an IAM API key that has
+# ContainersPrivateAccess (X-Auth-Token) reach them.
+resource "scaleway_container" "internal" {
+  for_each                     = toset(local.cloudhopper_public_units)
+  name                         = local.cloudhopper_container_names[each.key].internal
+  namespace_id                 = scaleway_container_namespace.app.id
+  image                        = var.image
+  port                         = 8080
+  min_scale                    = var.min_scale
+  max_scale                    = var.max_scale
+  memory_limit_bytes           = var.memory_limit_bytes
+  cpu_limit                    = var.cpu_limit
+  timeout                      = var.timeout
+  privacy                      = "private"
+  tags = concat(local.cloudhopper_tags, ["cloudhopper:identity=${each.key}"], [for f, u in local.cloudhopper_function_units : "cloudhopper:function=${f}" if u == each.key])
+  environment_variables        = merge(local.cloudhopper_container_environment, { CLOUDHOPPER_IDENTITY = each.key, CLOUDHOPPER_ENDPOINTS = "internal" })
+  secret_environment_variables = local.cloudhopper_container_secrets
+  args = ["--cloudhopper.schedules.in-process=false"]
+
+  lifecycle {
+    precondition {
+      condition     = !contains(local.cloudhopper_units, each.key == "" ? "internal" : "${each.key}-internal")
+      error_message = "The identity ${each.key == "" ? "internal" : "${each.key}-internal"} would get the name of the private container of ${each.key == "" ? "the functions without an identity" : "the identity ${each.key}"}: rename it"
+    }
+  }
+}
+
 # deployments made before the containers per identity keep their container as the default unit
 moved {
   from = scaleway_container.app
@@ -244,8 +303,13 @@ output "url" {
 }
 
 output "urls" {
-  description = "Base URL of each identity's container; \"\" for the functions without an identity"
+  description = "Base URL of each identity's container, the one of its HTTP routes; \"\" for the functions without an identity"
   value       = { for unit, container in scaleway_container.app : unit => container.public_endpoint }
+}
+
+output "internal_urls" {
+  description = "Base URL of the private container of each identity that serves /events/, /schedules/ and /functions/; calls need an IAM API key with ContainersPrivateAccess in X-Auth-Token"
+  value       = { for unit, container in local.cloudhopper_internal_containers : unit => container.public_endpoint }
 }
 
 output "container_id" {

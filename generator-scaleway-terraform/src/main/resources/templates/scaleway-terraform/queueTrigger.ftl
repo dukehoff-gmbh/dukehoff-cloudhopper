@@ -26,8 +26,8 @@ resource "scaleway_mnq_sqs_queue" "${fid}_queue" {
 }
 
 resource "scaleway_container_trigger" "${fid}_queue" {
-  # the container of the function's identity
-  container_id = scaleway_container.app["${unit}"].id
+  # the container of the endpoints of the function's identity, private with privacy = "public"
+  container_id = local.cloudhopper_internal_containers["${unit}"].id
   name         = "${fn}-queue"
 
   sqs {

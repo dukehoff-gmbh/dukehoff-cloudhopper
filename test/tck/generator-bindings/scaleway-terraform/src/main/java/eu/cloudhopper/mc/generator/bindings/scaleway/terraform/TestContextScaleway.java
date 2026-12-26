@@ -79,6 +79,9 @@ import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
  *       (required): the IAM application and its secret key the container connects to the Serverless
  *       SQL Database with, passed to the Terraform variable {@code cloudhopper_keyvalue_credentials};
  *       never printed</li>
+ *   <li>{@code CLOUDHOPPER_TCK_SCW_INVOKE_SECRET_KEY} (the secret key above): an IAM API key with
+ *       {@code ContainersPrivateAccess}, sent as {@code X-Auth-Token} to the private containers of
+ *       the events, schedules and direct calls; never printed</li>
  * </ul>
  */
 public class TestContextScaleway implements TestContext {
@@ -101,6 +104,8 @@ public class TestContextScaleway implements TestContext {
 
     /** The URL of each deployment unit's container: "" for the default unit, else the identity. */
     private final java.util.Map<String, String> unitUrls = new java.util.HashMap<>();
+    /** The URL of each unit's private container of /events/, /schedules/ and /functions/. */
+    private final java.util.Map<String, String> internalUrls = new java.util.HashMap<>();
     private JsonNode outputs;
 
     @Override
@@ -109,7 +114,8 @@ public class TestContextScaleway implements TestContext {
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.BINARY_REQUEST_BODIES,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.SECRETS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.ENDPOINT_ISOLATION);
     }
 
     @Override
@@ -136,14 +142,28 @@ public class TestContextScaleway implements TestContext {
             // one container per identity (@Function(identity)); "" is the one of the functions without one
             outputNode("urls").fields().forEachRemaining(unit ->
                     unitUrls.put(unit.getKey(), unit.getValue().asText().replaceAll("/+$", "")));
-            for (java.util.Map.Entry<String, String> unit : unitUrls.entrySet()) {
+            outputNode("internal_urls").fields().forEachRemaining(unit ->
+                    internalUrls.put(unit.getKey(), unit.getValue().asText().replaceAll("/+$", "")));
+            // the containers of the HTTP routes, then the private ones of the other endpoints; a unit
+            // without its own private container has the same URL in both
+            List<String[]> containers = new ArrayList<>();
+            unitUrls.forEach((unit, url) -> containers.add(new String[] {unit, "app", url}));
+            internalUrls.forEach((unit, url) -> {
+                if (!url.equals(unitUrls.get(unit))) {
+                    containers.add(new String[] {unit, "internal", url});
+                }
+            });
+            for (String[] container : containers) {
+                String unit = container[0];
+                String resource = container[1];
                 try {
-                    waitUntilUp(unit.getValue());
+                    // private: the internal containers, and the only container of a unit without routes
+                    waitUntilUp(container[2], container[2].equals(internalUrls.get(unit)));
                 } catch (IllegalStateException notUp) {
                     // the container's status and error message, before the deployment is destroyed
                     try {
                         terraform(variables(image, "apply", "-refresh-only", "-auto-approve", "-input=false"));
-                        terraform("state", "show", "scaleway_container.app[\"" + unit.getKey() + "\"]").lines()
+                        terraform("state", "show", "scaleway_container." + resource + "[\"" + unit + "\"]").lines()
                                 .filter(line -> line.contains("status") || line.contains("error_message"))
                                 .forEach(line -> System.out.println("🩺 " + line.trim()));
                     } catch (IOException | RuntimeException diagnosis) {
@@ -151,8 +171,8 @@ public class TestContextScaleway implements TestContext {
                     }
                     throw notUp;
                 }
-                System.out.println("✅ Container " + (unit.getKey().isEmpty() ? "(default)" : unit.getKey())
-                        + " is up at " + unit.getValue());
+                System.out.println("✅ Container " + (unit.isEmpty() ? "(default)" : unit)
+                        + ("internal".equals(resource) ? " (internal)" : "") + " is up at " + container[2]);
             }
         } catch (IOException e) {
             throw new RuntimeException("Failed to deploy the Scaleway container", e);
@@ -171,6 +191,7 @@ public class TestContextScaleway implements TestContext {
         } finally {
             deleteDockerConfig();
             unitUrls.clear();
+            internalUrls.clear();
             outputs = null;
         }
     }
@@ -190,10 +211,12 @@ public class TestContextScaleway implements TestContext {
     @Override
     public Object invokeFunctionDirect(String functionName, Object input) {
         try {
-            URI uri = URI.create(baseUrl(functionName) + "/functions/" + functionName.toLowerCase());
+            String internal = getInternalUrl(functionName);
+            URI uri = URI.create(internal + "/functions/" + functionName.toLowerCase());
             HttpRequest request = input == null
-                    ? HttpRequest.newBuilder(uri).GET().build()
+                    ? HttpRequest.newBuilder(uri).header("X-Auth-Token", invokeKey()).GET().build()
                     : HttpRequest.newBuilder(uri)
+                            .header("X-Auth-Token", invokeKey())
                             .header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(input)))
                             .build();
@@ -326,6 +349,32 @@ public class TestContextScaleway implements TestContext {
         return url;
     }
 
+    /** The private container of the function's identity, or its only container. */
+    @Override
+    public String getInternalUrl(String functionName) {
+        String url = internalUrls.get(units().getProperty(functionName.toLowerCase(), ""));
+        if (url == null) {
+            throw new IllegalStateException("The container of function " + functionName + " is not deployed");
+        }
+        return url;
+    }
+
+    /** Private containers take an IAM API key with ContainersPrivateAccess. */
+    @Override
+    public Map<String, String> getInternalHeaders(String internalUrl) {
+        try {
+            return Map.of("X-Auth-Token", invokeKey());
+        } catch (IOException e) {
+            throw new IllegalStateException("No Scaleway key for " + internalUrl, e);
+        }
+    }
+
+    /** The key for the private containers: CLOUDHOPPER_TCK_SCW_INVOKE_SECRET_KEY, else the deployer's; never printed. */
+    private static String invokeKey() throws IOException {
+        String key = System.getenv("CLOUDHOPPER_TCK_SCW_INVOKE_SECRET_KEY");
+        return key != null && !key.isBlank() ? key.trim() : secretKey();
+    }
+
     @Override
     public String getDeployedIdentity(String functionName) {
         // the container of the function's identity: one per identity
@@ -347,14 +396,18 @@ public class TestContextScaleway implements TestContext {
         return value.asText();
     }
 
-    private void waitUntilUp(String baseUrl) {
+    /** @param internal whether the container is private and needs the key */
+    private void waitUntilUp(String baseUrl, boolean internal) throws IOException {
         Instant deadline = Instant.now().plus(STARTUP_TIMEOUT);
         int last = -1;
         String lastError = null;
         while (Instant.now().isBefore(deadline)) {
             try {
-                HttpResponse<Void> response = http.send(HttpRequest.newBuilder(URI.create(baseUrl + "/"))
-                        .timeout(Duration.ofSeconds(30)).GET().build(), HttpResponse.BodyHandlers.discarding());
+                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + "/")).timeout(Duration.ofSeconds(30)).GET();
+                if (internal) {
+                    request.header("X-Auth-Token", invokeKey());
+                }
+                HttpResponse<Void> response = http.send(request.build(), HttpResponse.BodyHandlers.discarding());
                 last = response.statusCode();
                 if (last < 500) {
                     return; // Spring Boot answers, even if with 404
@@ -471,7 +524,8 @@ public class TestContextScaleway implements TestContext {
 
     private void postEvent(String path, String body) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl(path.substring(path.lastIndexOf('/') + 1)) + path))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(getInternalUrl(path.substring(path.lastIndexOf('/') + 1)) + path))
+                    .header("X-Auth-Token", invokeKey())
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();

@@ -23,7 +23,10 @@ terraform init
 terraform apply -var image=rg.fr-par.scw.cloud/<namespace>/<app>:<version>
 ```
 
-`terraform output url` prints the base URL. See the variables in `container.tf` for scaling,
+`terraform output url` prints the base URL of the HTTP routes. The endpoints the triggers call
+(`/events/`, `/schedules/`) and the direct calls (`/functions/`) run in private containers
+(`terraform output internal_urls`); call them with the secret key of an IAM API key that has
+`ContainersPrivateAccess` in the header `X-Auth-Token`. See the variables in `container.tf` for scaling,
 memory, environment variables and the queue settings. A failing queue message is delivered up to
 4 times per receive; after `queue_max_receive_count` receives (default 1) it moves to the
 dead-letter queue.

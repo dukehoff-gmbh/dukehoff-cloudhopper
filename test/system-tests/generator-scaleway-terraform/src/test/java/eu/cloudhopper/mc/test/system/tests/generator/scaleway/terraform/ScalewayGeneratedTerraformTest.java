@@ -55,6 +55,23 @@ class ScalewayGeneratedTerraformTest {
     }
 
     @Test
+    void thePlatformsEndpointsRunInPrivateContainers() throws IOException {
+        String container = read("container.tf");
+        assertTrue(container.contains("resource \"scaleway_container\" \"internal\""), container);
+        assertTrue(container.contains("privacy                      = \"private\""), container);
+        assertTrue(container.contains("CLOUDHOPPER_ENDPOINTS = \"internal\""), container);
+        assertTrue(container.contains("output \"internal_urls\""), container);
+        // the units with routes: the default one (ping) and tck-shared (whoAmI), not tck-reader (blobreader)
+        String units = read("units.tf");
+        assertTrue(units.matches("(?s).*cloudhopper_http_units = \\[[^]]*\"\"[^]]*].*"), units);
+        assertTrue(units.matches("(?s).*cloudhopper_http_units = \\[[^]]*\"tck-shared\"[^]]*].*"), units);
+        assertFalse(units.matches("(?s).*cloudhopper_http_units = \\[[^]]*\"tck-reader\"[^]]*].*"), units);
+        // the triggers call the private container
+        assertTrue(read("scheduled_schedule_cronTrigger.tf").contains("local.cloudhopper_internal_containers["), "cron trigger");
+        assertTrue(read("queuemessage_event_queueTrigger.tf").contains("local.cloudhopper_internal_containers["), "queue trigger");
+    }
+
+    @Test
     void theApplicationComesFromTheSpringBootTemplates() throws IOException {
         String dockerfile = read("shared-resources_dockerfile..dockerfile");
         assertTrue(dockerfile.matches("(?s).*target/system-tests-generator-scaleway-terraform-[^ /]+-scaleway\\.jar app\\.jar.*"), dockerfile);
