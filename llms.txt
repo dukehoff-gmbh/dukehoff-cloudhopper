@@ -36,7 +36,7 @@ messages are sent through `@Queue` publishers.
 
 ## Cloud Providers
 
-- [Targets and What They Support](https://cloudhopper.eu/docs/platforms/generator-overview): Cloudhopper deploys the same annotated functions to seven targets.
+- [Targets and What They Support](https://cloudhopper.eu/docs/platforms/generator-overview): Cloudhopper deploys the same annotated functions to six targets, plus Google Cloud Run as a preview that is not in a release yet.
 - [AWS: Setup](https://cloudhopper.eu/docs/setup/aws-prerequisites): This guide helps you prepare your environment for deploying Cloudhopper functions to AWS Lambda using the `aws-terraform` generator.
 - [AWS Lambda](https://cloudhopper.eu/docs/platforms/aws): The profile `aws-terraform` deploys every function as an AWS Lambda function, with Terraform for the infrastructure.
 - [Azure: Setup](https://cloudhopper.eu/docs/setup/azure-prerequisites): This guide prepares your environment for deploying Cloudhopper functions to Azure Functions with the `azure-terraform` generator.
