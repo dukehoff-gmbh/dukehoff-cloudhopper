@@ -17,6 +17,17 @@ On the main branch, in the next release:
 - New target **`gcp-cloudrun`** (preview): the Spring Boot application on
   [Google Cloud Run](platforms/gcp-cloudrun.md), a public service for the HTTP routes and
   an internal one for the other endpoints per identity, also as a native image.
+- `scaleway-terraform`, **breaking** for deployments with `privacy = "public"`: the
+  endpoints the platform calls (`/events/`, `/schedules/`, `/functions/`) run in private
+  containers. An identity with HTTP routes gets a second container
+  `<name>[-<identity>]-internal`; one without routes keeps its container, now private.
+  Direct calls need an IAM API key with `ContainersPrivateAccess` in `X-Auth-Token`
+  (output `internal_urls`).
+- `gcp-terraform`, **breaking**: the bucket of the function archives is named
+  `<prefix><project_name>-<environment>-functions-<GCP project ID>`, since bucket names
+  are global. The next `terraform apply` replaces the bucket and uploads the archive
+  again; to keep the old name, set `function_bucket_name` to
+  `<prefix><project_name>-<environment>-functions`.
 
 ## 1.15
 
