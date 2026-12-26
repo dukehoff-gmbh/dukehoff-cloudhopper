@@ -24,7 +24,8 @@ const TARGETS = [
   {profile: 'aws-terraform', name: 'AWS Lambda', note: 'API Gateway, EventBridge, SQS, S3'},
   {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers'},
   {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage'},
-  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler'},
+  // preview: on main, not in the release VERSION; remove `preview` with the release that contains it
+  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler', preview: true},
   {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers'},
   {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka'},
   {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers'},
@@ -109,22 +110,35 @@ function Hero() {
   );
 }
 
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** "One codebase, six targets" from TARGETS, with the previews apart from the released ones. */
+function targetsKicker() {
+  const released = TARGETS.filter((t) => !t.preview).length;
+  const previews = TARGETS.length - released;
+  return `One codebase, ${NUMBERS[released] ?? released} targets`
+    + (previews === 0 ? '' : previews === 1 ? ' and a preview' : ` and ${NUMBERS[previews] ?? previews} previews`);
+}
+
 function Targets() {
   return (
     <section className={styles.targets} aria-labelledby="targets-title">
       <div className="container">
-        <p id="targets-title" className={styles.kicker}>One codebase, seven targets</p>
+        <p id="targets-title" className={styles.kicker}>{targetsKicker()}</p>
         <ul className={styles.targetList}>
           {TARGETS.map((t) => (
             <li key={t.profile} className={styles.target}>
-              <span className={styles.targetName}>{t.name}</span>
+              <span className={styles.targetName}>
+                {t.name}
+                {t.preview && <span className={styles.targetPreview}>Preview</span>}
+              </span>
               <code className={styles.targetProfile}>-P{t.profile}</code>
               <span className={styles.targetNote}>{t.note}</span>
             </li>
           ))}
         </ul>
         <p className={styles.targetFootnote}>
-          On AWS Lambda, Cloud Run, Scaleway, Knative and Spring Boot the functions run as a{' '}
+          On AWS Lambda, Scaleway, Knative and Spring Boot (and the Cloud Run preview) the functions run as a{' '}
           <Link to="/docs/guides/native-images">GraalVM native image</Link>: cold starts
           in milliseconds instead of seconds, with a fraction of the memory.
         </p>

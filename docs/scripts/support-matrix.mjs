@@ -17,7 +17,8 @@ const TARGETS = [
   {id: 'aws-terraform', label: 'AWS', module: 'generator-aws-terraform'},
   {id: 'azure-terraform', label: 'Azure', module: 'generator-azure-terraform'},
   {id: 'gcp-terraform', label: 'GCP', module: 'generator-gcp-terraform'},
-  {id: 'gcp-cloudrun', label: 'Cloud Run', module: 'generator-gcp-cloudrun'},
+  // preview until the release that contains it; label 'Cloud Run' then
+  {id: 'gcp-cloudrun', label: 'Cloud Run (preview)', module: 'generator-gcp-cloudrun'},
   {id: 'springboot-http', label: 'Spring Boot', module: 'generator-springboot'},
   {id: 'knative', label: 'Knative', module: 'generator-knative'},
   {id: 'scaleway-terraform', label: 'Scaleway', module: 'generator-scaleway-terraform'},

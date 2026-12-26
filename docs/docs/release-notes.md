@@ -10,6 +10,14 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## Unreleased
+
+On the main branch, in the next release:
+
+- New target **`gcp-cloudrun`** (preview): the Spring Boot application on
+  [Google Cloud Run](platforms/gcp-cloudrun.md), a public service for the HTTP routes and
+  an internal one for the other endpoints per identity, also as a native image.
+
 ## 1.15
 
 **Before upgrading**, check these changes:

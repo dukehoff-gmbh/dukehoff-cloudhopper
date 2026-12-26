@@ -11,7 +11,7 @@ Scheduler for schedules, Pub/Sub and Cloud Storage with Eventarc for events. Set
 the project and the tools with the
 [Google Cloud setup guide](../setup/gcp-prerequisites.md). To run the functions on
 Cloud Run instead, with services per identity and also as a native image, see
-[Google Cloud Run](gcp-cloudrun.md).
+[Google Cloud Run](gcp-cloudrun.md) (preview, not in a release yet).
 
 ## What is generated
 

@@ -16,12 +16,12 @@ public String hello(@PathParam String name) {
 }
 ```
 
-## One code base, seven targets
+## One code base, six targets and a preview
 
 The same code builds for each target with a Maven profile:
 
 - **AWS Lambda**, **Azure Functions** and **Google Cloud Functions**, with Terraform
-- **Google Cloud Run**, the services of each identity, with Terraform
+- **Google Cloud Run** (preview, not in a release yet), the services of each identity, with Terraform
 - **Spring Boot**, as a service on your own servers or a local machine
 - **Knative**, as a Helm chart for any Kubernetes cluster
 - **Scaleway Serverless Containers**, with Terraform
@@ -33,7 +33,7 @@ own permissions per identity. What each target generates is described on its pag
 
 ## Native images first
 
-On AWS Lambda, Google Cloud Run, Spring Boot, Knative and Scaleway the functions build as a GraalVM native
+On AWS Lambda, Spring Boot, Knative and Scaleway (and on the Google Cloud Run preview) the functions build as a GraalVM native
 image with one more Maven profile: a cold start takes milliseconds instead of seconds, with
 a fraction of the memory. This is the recommended build for these targets; see
 [Native images](guides/native-images.md).
