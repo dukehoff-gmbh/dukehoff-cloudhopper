@@ -92,6 +92,12 @@ project contains a
 [`@ScheduledTrigger`](../guides/writing-functions.md#scheduledtrigger) or an
 [`@EventTrigger`](../guides/writing-functions.md#eventtrigger).
 
+The function archives go into the bucket
+`<cloudhopper_name_prefix><project_name>-<environment>-functions-<GCP project ID>`. Bucket
+names are global across all GCP projects; the project ID keeps two projects with the same
+`project_name` and `environment` apart. To choose the name yourself, set
+`function_bucket_name`.
+
 Set the variables in the generated `gcp.auto.tfvars`, which Terraform loads
 automatically, or as environment variables (`TF_VAR_gcp_project_id`, …).
 
