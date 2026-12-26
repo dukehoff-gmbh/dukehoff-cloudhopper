@@ -73,8 +73,10 @@ public class EndpointIsolationCompatibilityTest implements CapabilityAwareTest {
         Assert.assertEquals("the direct call of plainping: " + own.getBody(), 200, own.getStatusCode());
         Assert.assertTrue(own.getBody(), own.getBody().contains("pong"));
 
-        HttpClientHelper.HttpResponse other = HttpClientHelper.send("POST", new URI(internal + "/functions/ping"), auth);
-        Assert.assertEquals("the direct call of ping (another identity) at the address of plainping", 404, other.getStatusCode());
+        // whoAmI has a declared identity of its own; ping, without one, may share the unit of
+        // plainping on targets that run the functions without an identity together
+        HttpClientHelper.HttpResponse other = HttpClientHelper.send("POST", new URI(internal + "/functions/whoami"), auth);
+        Assert.assertEquals("the direct call of whoAmI (another identity) at the address of plainping", 404, other.getStatusCode());
 
         String pingInternal = context.getInternalUrl("ping");
         HttpClientHelper.HttpResponse routeInternally = HttpClientHelper.get(URI.create(pingInternal + route.getRawPath()),
