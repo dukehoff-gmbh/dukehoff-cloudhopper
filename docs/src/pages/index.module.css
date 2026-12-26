@@ -196,6 +196,21 @@
   color: var(--ifm-heading-color);
 }
 
+/* a target on main that is not in the release yet; the word carries the meaning, not the colour */
+.targetPreview {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--ch-muted);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: var(--ch-muted);
+}
+
 .targetProfile {
   align-self: flex-start;
   font-size: 0.8rem;

@@ -5,6 +5,12 @@ sidebar_label: Google Cloud Run
 
 # Google Cloud Run
 
+:::info Preview
+`gcp-cloudrun` is on the main branch but not in a release yet: the current release on
+Maven Central does not contain the profile. It comes with the next release; until
+then, build Cloudhopper from source to try it.
+:::
+
 The `gcp-cloudrun` generator builds on `springboot-http`: it generates the same
 Spring Boot application and adds Terraform under `target/deployment/gcp-cloudrun`
 that runs it on Cloud Run with the services of each identity: a public one for

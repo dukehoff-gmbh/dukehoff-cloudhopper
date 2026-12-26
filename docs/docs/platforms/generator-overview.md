@@ -2,7 +2,8 @@
 
 import SupportMatrix from './_support-matrix.md';
 
-Cloudhopper deploys the same annotated functions to seven targets. Each target is
+Cloudhopper deploys the same annotated functions to six targets, plus Google Cloud
+Run as a preview that is not in a release yet. Each target is
 a **generator** (it writes handler classes, Terraform and API descriptions at
 compile time) plus a **provider** (the runtime library the generated handlers
 call). You pick the target with a Maven profile:
@@ -12,7 +13,7 @@ call). You pick the target with a Maven profile:
 | `aws-terraform` | [AWS Lambda](aws.md) | `generator-aws-terraform` | `provider-aws` |
 | `azure-terraform` | [Azure Functions](azure.md) | `generator-azure-terraform` | `provider-azure` |
 | `gcp-terraform` | [Google Cloud Functions (2nd gen)](gcp.md) | `generator-gcp-terraform` | `provider-gcp` |
-| `gcp-cloudrun` | [Google Cloud Run](gcp-cloudrun.md), public and internal services per identity | `generator-gcp-cloudrun` | `provider-springboot`, `provider-http`, `provider-gcp` |
+| `gcp-cloudrun` | Preview, not in a release yet: [Google Cloud Run](gcp-cloudrun.md), public and internal services per identity | `generator-gcp-cloudrun` | `provider-springboot`, `provider-http`, `provider-gcp` |
 | `springboot-http` | [Spring Boot service](springboot.md) on any server | `generator-springboot` | `provider-springboot`, `provider-http` |
 | `knative` | [Knative service](knative.md) on Kubernetes (Helm chart) | `generator-knative` | `provider-springboot`, `provider-http` |
 | `scaleway-terraform` | [Scaleway Serverless Containers](scaleway.md) | `generator-scaleway-terraform` | `provider-springboot`, `provider-http` |
