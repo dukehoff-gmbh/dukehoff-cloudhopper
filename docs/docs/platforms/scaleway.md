@@ -167,6 +167,9 @@ maps each identity to its private container. An identity named `internal`, or
 `<identity>-internal` next to `<identity>`, would collide with these names and is refused at
 plan time.
 
+Scaleway allows container names of up to 34 characters; a longer name keeps its start and
+gets six characters of a hash of the full name, for the private container before `-internal`.
+
 The two containers of an identity scale and start independently: with `min_scale = 0` each
 has its own cold starts.
 

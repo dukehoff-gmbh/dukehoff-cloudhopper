@@ -209,6 +209,13 @@ locals {
   # what every container of a unit gets, whichever endpoints it serves
   cloudhopper_container_environment = merge({ for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, local.cloudhopper_publisher_environment, local.cloudhopper_blobstore_environment, local.cloudhopper_keyvalue_environment, local.cloudhopper_cors_environment, var.environment_variables, { CLOUDHOPPER_PROJECT = local.cloudhopper_project, CLOUDHOPPER_TARGET = "scaleway-terraform", CLOUDHOPPER_STATS = var.cloudhopper_stats ? "on" : "off", CLOUDHOPPER_STATS_WINDOW = tostring(var.cloudhopper_stats_window), CLOUDHOPPER_REGION = scaleway_container_namespace.app.region })
   cloudhopper_container_secrets     = merge(local.cloudhopper_publisher_secrets, local.cloudhopper_blobstore_secrets, local.cloudhopper_keyvalue_secrets, { for name, value in local.cloudhopper_secrets : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value }, var.secret_environment_variables)
+  # Scaleway allows container names of at most 34 characters: a longer name keeps its start and
+  # gets six characters of a hash of the whole name (before "-internal" for the private ones)
+  cloudhopper_container_bases = { for u in local.cloudhopper_units : u => u == "" ? var.container_name : "${var.container_name}-${u}" }
+  cloudhopper_container_names = { for u, n in local.cloudhopper_container_bases : u => {
+    app      = length(n) <= 34 ? n : "${trimsuffix(substr(n, 0, 27), "-")}-${substr(sha1(n), 0, 6)}"
+    internal = length("${n}-internal") <= 34 ? "${n}-internal" : "${trimsuffix(substr(n, 0, 18), "-")}-${substr(sha1(n), 0, 6)}-internal"
+  } }
   # the container a trigger or a direct call reaches for each unit
   cloudhopper_internal_containers = { for u in local.cloudhopper_units : u => contains(local.cloudhopper_public_units, u) ? scaleway_container.internal[u] : scaleway_container.app[u] }
 }
@@ -216,13 +223,14 @@ locals {
 # One container per identity (@Function(identity)), all from the same image: a container
 # answers only the endpoints of the functions of its identity (CLOUDHOPPER_IDENTITY). The
 # functions without an identity run in the container named container_name ("" in
-# local.cloudhopper_units, see units.tf); the others in container_name-<identity>. With
+# local.cloudhopper_units, see units.tf); the others in container_name-<identity> (names over 34
+# characters are shortened, see cloudhopper_container_names). With
 # privacy = "public" this container serves only the HTTP routes of an identity that has some,
 # and the private container container_name[-<identity>]-internal the rest; an identity without
 # routes has only this container, private.
 resource "scaleway_container" "app" {
   for_each                     = toset(local.cloudhopper_units)
-  name                         = each.key == "" ? var.container_name : "${var.container_name}-${each.key}"
+  name                         = local.cloudhopper_container_names[each.key].app
   namespace_id                 = scaleway_container_namespace.app.id
   image                        = var.image
   port                         = 8080
@@ -260,7 +268,7 @@ resource "scaleway_container" "app" {
 # ContainersPrivateAccess (X-Auth-Token) reach them.
 resource "scaleway_container" "internal" {
   for_each                     = toset(local.cloudhopper_public_units)
-  name                         = each.key == "" ? "${var.container_name}-internal" : "${var.container_name}-${each.key}-internal"
+  name                         = local.cloudhopper_container_names[each.key].internal
   namespace_id                 = scaleway_container_namespace.app.id
   image                        = var.image
   port                         = 8080
