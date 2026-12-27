@@ -52,8 +52,10 @@ alone do not keep two environments apart on GCP (function, topic and bucket name
 contain them), the prefix does.
 
 Some names are global across all customers of a provider: S3 and Cloud Storage buckets,
-Azure storage accounts and function apps. Choose a prefix (or `project_name`) that is
-unlikely to be taken. Names have length limits; on Azure, the storage account names are
+Azure storage accounts and function apps, Scaleway Object Storage buckets. The buckets of
+the function archives contain the account ID on AWS and the project ID on GCP; the
+buckets of `@Bucket` parameters, the Azure storage accounts and the Azure function apps
+do not. For those, choose a prefix (or `project_name`) that is unlikely to be taken. Names have length limits; on Azure, the storage account names are
 shortened to 24 characters, and `terraform plan` fails if a function app name exceeds 60
 characters.
 

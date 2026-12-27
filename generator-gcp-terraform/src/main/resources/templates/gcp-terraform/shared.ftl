@@ -141,11 +141,29 @@ locals {
 }
 
 
+<#noparse>
+# Cloud Storage bucket names are global across all GCP projects. The default ends with the ID of
+# the provider's project, shortened to 63 characters at the front part, so that two projects with
+# the same project_name and environment do not collide.
+variable "function_bucket_name" {
+  description = "Name of the bucket of the function archives; null: <cloudhopper_name_prefix><project_name>-<environment>-functions-<GCP project ID>"
+  type        = string
+  default     = null
+}
+
+data "google_client_config" "cloudhopper_function_bucket" {}
+
+locals {
+  cloudhopper_function_bucket_suffix = "-${data.google_client_config.cloudhopper_function_bucket.project}"
+  cloudhopper_function_bucket_name = coalesce(var.function_bucket_name, "${trimsuffix(substr("${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}-functions", 0, 63 - length(local.cloudhopper_function_bucket_suffix)), "-")}${local.cloudhopper_function_bucket_suffix}")
+}
+
 # Shared storage bucket for all function JARs
 resource "google_storage_bucket" "function_bucket" {
-  name     = "${r"${var.cloudhopper_name_prefix}${var.project_name}-${var.environment}-functions"}"
+  name     = local.cloudhopper_function_bucket_name
   location = var.gcp_region
 }
+</#noparse>
 
 locals {
   cloudhopper_archive_file = "${"$"}{local.cloudhopper_artifact_dir}/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.classifier}.zip"
