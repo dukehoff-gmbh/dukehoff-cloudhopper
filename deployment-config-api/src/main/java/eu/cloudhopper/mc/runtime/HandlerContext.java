@@ -121,7 +121,11 @@ public interface HandlerContext {
     long getRemainingTimeInMillis();
 
     /**
-     * @return the memory limit for the function in megabytes
+     * The memory of the instance that runs the function. Where several functions share an
+     * instance (Spring Boot, Knative, Scaleway, Cloud Run), it is the memory of the instance, not
+     * the one a function declares.
+     *
+     * @return the memory limit in megabytes, or -1 if the target does not know it
      */
     int getMemoryLimitInMB();
 

@@ -28,6 +28,9 @@ On the main branch, in the next release:
   are global. The next `terraform apply` replaces the bucket and uploads the archive
   again; to keep the old name, set `function_bucket_name` to
   `<prefix><project_name>-<environment>-functions`.
+- `HandlerContext.getMemoryLimitInMB()` on the Spring Boot based targets (Spring Boot,
+  Knative, Scaleway, Cloud Run): the memory of the container instead of a fixed 256, from
+  `CLOUDHOPPER_MEMORY_MB` or the cgroup limit; `-1` if neither is known.
 
 ## 1.15
 

@@ -26,9 +26,19 @@ package eu.cloudhopper.mc.provider.http;
  */
 
 import eu.cloudhopper.mc.runtime.HandlerContext;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 import java.util.UUID;
 
 public class LocalHandlerContext implements HandlerContext {
+
+    /** The memory of the container in MB, set by the generated deployment where it knows it. */
+    static final String MEMORY_VARIABLE = "CLOUDHOPPER_MEMORY_MB";
+    /** cgroup limits from here up mean "no limit" (v1 reports about 2^63 rounded to pages). */
+    private static final long NO_LIMIT = 1L << 50;
+    private static final int MEMORY_LIMIT_MB = memoryLimitInMB(System.getenv(), Path.of("/sys/fs/cgroup"));
 
     private final String requestId;
     private final String functionId;
@@ -88,8 +98,48 @@ public class LocalHandlerContext implements HandlerContext {
         return 0;
     }
 
+    /**
+     * The memory of the container: {@value #MEMORY_VARIABLE}, else the cgroup limit, else -1.
+     * Where several functions share a container, it is the memory of the container, not the one
+     * a function declares.
+     */
     @Override
     public int getMemoryLimitInMB() {
-        return 256;
+        return MEMORY_LIMIT_MB;
+    }
+
+    /**
+     * @param environment the environment variables
+     * @param cgroup      the cgroup file system, {@code /sys/fs/cgroup}
+     * @return the limit in MB, or -1 if none is known
+     */
+    static int memoryLimitInMB(Map<String, String> environment, Path cgroup) {
+        String configured = environment.get(MEMORY_VARIABLE);
+        if (configured != null && !configured.isBlank()) {
+            try {
+                int mb = Integer.parseInt(configured.trim());
+                if (mb > 0) {
+                    return mb;
+                }
+            } catch (NumberFormatException e) {
+                // fall back to the cgroup
+            }
+        }
+        // cgroup v2, then v1
+        for (Path file : new Path[] {cgroup.resolve("memory.max"), cgroup.resolve("memory").resolve("memory.limit_in_bytes")}) {
+            try {
+                if (Files.isRegularFile(file)) {
+                    String value = Files.readString(file).trim();
+                    if (value.equals("max")) {
+                        return -1;
+                    }
+                    long bytes = Long.parseLong(value);
+                    return bytes <= 0 || bytes >= NO_LIMIT ? -1 : (int) (bytes / (1024 * 1024));
+                }
+            } catch (IOException | NumberFormatException e) {
+                // try the next one
+            }
+        }
+        return -1;
     }
 }

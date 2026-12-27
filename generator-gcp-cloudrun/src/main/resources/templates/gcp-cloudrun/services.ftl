@@ -171,6 +171,8 @@ resource "google_cloud_run_v2_service" "${resource}" {
             CLOUDHOPPER_NAME_PREFIX = var.cloudhopper_name_prefix
             # the endpoints this service answers; the others answer 404
             CLOUDHOPPER_ENDPOINTS = "<#if kind == "http">public<#else>internal</#if>"
+            # HandlerContext.getMemoryLimitInMB(): the memory of the service, the largest of its functions
+            CLOUDHOPPER_MEMORY_MB = tostring(max(var.cloudhopper_memory_mb, [for f in local.cloudhopper_service_functions.${kind}[each.key] : local.cloudhopper_functions[f].memory_mb]...))
         })
         content {
           name  = env.key

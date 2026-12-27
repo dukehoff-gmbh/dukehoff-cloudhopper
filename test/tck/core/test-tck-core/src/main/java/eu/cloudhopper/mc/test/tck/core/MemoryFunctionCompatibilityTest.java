@@ -41,7 +41,10 @@ public class MemoryFunctionCompatibilityTest implements FeatureAwareTest {
         Object result = context.invokeFunctionDirect(FUNCTION_NAME, null);
         System.out.println("📩 Raw result: " + result);
 
-        Assert.assertEquals("256", result);
+        // The function declares 256 MB. Where the platform gives the instance more (Cloud Run
+        // services get at least cloudhopper_memory_mb), getMemoryLimitInMB() reports that.
+        int memory = Integer.parseInt(String.valueOf(result).trim());
+        Assert.assertTrue("expected at least 256 MB, was " + memory, memory >= 256);
     }
 
     @Override
