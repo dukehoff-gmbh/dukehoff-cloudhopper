@@ -14,22 +14,27 @@ const VERSION = '1.15.0';
 const EXAMPLE = `public class HelloFunction {
 
     @Function(name = "hello")
-    @HttpTrigger(method = "GET", path = "/hello/{name}")
-    public String hello(@PathParam String name) {
+    @HttpTrigger(method = "GET",
+            path = "/hello/{name}")
+    public String hello(
+            @PathParam String name) {
         return "hello " + name;
     }
 }`;
 
+// doc: the platform page; native: a GraalVM native image is supported (docs/guides/native-images.md)
 const TARGETS = [
-  {profile: 'aws-terraform', name: 'AWS Lambda', note: 'API Gateway, EventBridge, SQS, S3'},
-  {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers'},
-  {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage'},
+  {profile: 'aws-terraform', name: 'AWS Lambda', note: 'API Gateway, EventBridge, SQS, S3', doc: '/docs/platforms/aws', native: true},
+  {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers', doc: '/docs/platforms/azure'},
+  {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage', doc: '/docs/platforms/gcp'},
   // preview: on main, not in the release VERSION; remove `preview` with the release that contains it
-  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler', preview: true},
-  {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers'},
-  {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka'},
-  {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers'},
+  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler', doc: '/docs/platforms/gcp-cloudrun', native: true, preview: true},
+  {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers', doc: '/docs/platforms/scaleway', native: true},
+  {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka', doc: '/docs/platforms/knative', native: true},
+  {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers', doc: '/docs/platforms/springboot', native: true},
 ];
+
+const MATRIX = '/docs/platforms/generator-overview#support-matrix';
 
 const STEPS = [
   {
@@ -82,18 +87,21 @@ function Hero() {
             Write once, run anywhere. <span className={styles.accent}>Revisited.</span>
           </Heading>
           <p className={styles.heroLead}>
-            Serverless Java that doesn't know which cloud it runs on. Too
-            expensive? Data has to stay in the EU? The customer wants it
-            on-premise? Change the target in your build, not your code.
+            Write plain Java methods. Cloudhopper generates the handlers and
+            deployment files for your target. Change a Maven profile to build
+            for another cloud or run on your own servers.
           </p>
           <div className={styles.buttons}>
             <Link className={clsx('button button--lg', styles.buttonPrimary)} to="/docs/guides/quickstart">
-              Get started
+              Get started locally
             </Link>
-            <Link className={clsx('button button--lg', styles.buttonGhost)} to="/docs/intro">
-              How it works
+            <Link className={clsx('button button--lg', styles.buttonGhost)} to={MATRIX}>
+              Compare platforms
             </Link>
           </div>
+          <p className={styles.heroHint}>
+            About 2 minutes · Java 21+ and Maven 3.8+ · No cloud account required
+          </p>
         </div>
         <div className={styles.heroVisual}>
           <HopSvg className={styles.mascot} role="img" aria-label="The Cloudhopper grasshopper jumping between clouds" />
@@ -127,25 +135,42 @@ function Targets() {
         <p id="targets-title" className={styles.kicker}>{targetsKicker()}</p>
         <ul className={styles.targetList}>
           {TARGETS.map((t) => (
-            <li key={t.profile} className={styles.target}>
-              <span className={styles.targetName}>
-                {t.name}
-                {t.preview && <span className={styles.targetPreview}>Preview</span>}
-              </span>
-              <code className={styles.targetProfile}>-P{t.profile}</code>
-              <span className={styles.targetNote}>{t.note}</span>
+            <li key={t.profile}>
+              <Link to={t.doc} className={styles.target}>
+                <span className={styles.targetName}>
+                  {t.name}
+                  {t.preview && <span className={styles.targetPreview}>Preview</span>}
+                </span>
+                <code className={styles.targetProfile}>-P{t.profile}</code>
+                <span className={styles.targetNote}>{t.note}</span>
+                <span className={styles.targetRuntime}>{t.native ? 'JVM · native image' : 'JVM'}</span>
+              </Link>
             </li>
           ))}
+          {/* not a target: not counted in the kicker */}
+          <li>
+            <Link to="/docs/guides/customizing-targets" className={clsx(styles.target, styles.targetOwn)}>
+              <span className={styles.targetName}>Build your own target</span>
+              <span className={styles.targetNote}>
+                Change what a target generates, or write a generator for another platform.
+              </span>
+            </Link>
+          </li>
         </ul>
-        <p className={styles.targetFootnote}>
-          On AWS Lambda, Scaleway, Knative and Spring Boot (and the Cloud Run preview) the functions run as a{' '}
-          <Link to="/docs/guides/native-images">GraalVM native image</Link>: cold starts
-          in milliseconds instead of seconds, with a fraction of the memory.
+        <p className={styles.targetCompare}>
+          <Link className={clsx('button', styles.buttonOutline)} to={MATRIX}>
+            Compare supported platforms
+          </Link>
         </p>
         <p className={styles.targetFootnote}>
-          Not every trigger exists on every target yet. The{' '}
-          <Link to="/docs/platforms/generator-overview">provider overview</Link> lists
-          the differences, and the build warns you about anything a target ignores.
+          Every target declares which annotations and attributes it supports. The
+          same declarations produce the comparison table, the build warnings for
+          anything a target ignores, and the choice of compatibility tests (TCK)
+          each target runs.
+        </p>
+        <p className={styles.targetFootnote}>
+          A <Link to="/docs/guides/native-images">GraalVM native image</Link> starts
+          in milliseconds instead of seconds, with a fraction of the memory.
         </p>
       </div>
     </section>
@@ -232,7 +257,7 @@ function LicenseAndMaker() {
 export default function Home() {
   const {siteConfig} = useDocusaurusContext();
   return (
-    <Layout title="Write once, run anywhere. Revisited." description={siteConfig.customFields.description}>
+    <Layout title="Open Source Serverless Java Framework" description={siteConfig.customFields.description}>
       <Hero />
       <main>
         <Targets />

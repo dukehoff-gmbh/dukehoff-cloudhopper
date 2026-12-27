@@ -34,7 +34,10 @@ and the TCK certifies each target against the tests whose features it claims.
 The table below is generated from these declarations on every build of this
 site.
 
-<SupportMatrix />
+<div className="support-matrix">
+  <p className="support-matrix__hint">Scroll sideways for all targets.</p>
+  <SupportMatrix />
+</div>
 
 Notes on the event and trigger columns:
 

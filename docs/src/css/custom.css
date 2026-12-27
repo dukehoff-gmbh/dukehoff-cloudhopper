@@ -121,3 +121,39 @@ h1, h2, h3 {
     animation-duration: 0ms !important;
   }
 }
+
+/* ---------- support matrix (docs/platforms/generator-overview.md) ---------- */
+
+/* the annotation column stays in view while the targets scroll sideways */
+.support-matrix table th:first-child,
+.support-matrix table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  /* opaque, so the scrolled columns do not show through; light: the page is white */
+  background-color: #ffffff;
+  box-shadow: inset -1px 0 0 var(--ch-border), 6px 0 8px -6px rgba(9, 2, 49, 0.35);
+}
+
+html[data-theme='dark'] .support-matrix table th:first-child,
+html[data-theme='dark'] .support-matrix table td:first-child {
+  background-color: var(--ifm-background-color);
+}
+
+.support-matrix__hint {
+  display: none;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--ch-muted);
+}
+
+@media screen and (max-width: 996px) {
+  html[data-theme='dark'] .support-matrix table th:first-child,
+html[data-theme='dark'] .support-matrix table td:first-child {
+  background-color: var(--ifm-background-color);
+}
+
+.support-matrix__hint {
+    display: block;
+  }
+}
