@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Release notes | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/release-notes"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, AWS Lambda, Azure Functions, Google Cloud Functions, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Release notes | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="What changed in each release. Releases are published on Maven Central and"><meta data-rh="true" property="og:description" content="What changed in each release. Releases are published on Maven Central and"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/release-notes"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Release notes","item":"https://cloudhopper.eu/docs/release-notes"}]}</script><link rel="stylesheet" href="/assets/css/styles.02449d89.css">
-<script src="/assets/js/runtime~main.08d9ce0f.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.2dcb0ec9.js" defer="defer"></script>
 <script src="/assets/js/main.80ce7e36.js" defer="defer"></script>
 </head>
 <body>
@@ -22,6 +22,17 @@ together with the full list of changes. What is being worked on is tracked in th
 <li class="">New target <strong><code>gcp-cloudrun</code></strong> (preview): the Spring Boot application on
 <a class="" href="/docs/platforms/gcp-cloudrun">Google Cloud Run</a>, a public service for the HTTP routes and
 an internal one for the other endpoints per identity, also as a native image.</li>
+<li class=""><code>scaleway-terraform</code>, <strong>breaking</strong> for deployments with <code>privacy = &quot;public&quot;</code>: the
+endpoints the platform calls (<code>/events/</code>, <code>/schedules/</code>, <code>/functions/</code>) run in private
+containers. An identity with HTTP routes gets a second container
+<code>&lt;name&gt;[-&lt;identity&gt;]-internal</code>; one without routes keeps its container, now private.
+Direct calls need an IAM API key with <code>ContainersPrivateAccess</code> in <code>X-Auth-Token</code>
+(output <code>internal_urls</code>).</li>
+<li class=""><code>gcp-terraform</code>, <strong>breaking</strong>: the bucket of the function archives is named
+<code>&lt;prefix&gt;&lt;project_name&gt;-&lt;environment&gt;-functions-&lt;GCP project ID&gt;</code>, since bucket names
+are global. The next <code>terraform apply</code> replaces the bucket and uploads the archive
+again; to keep the old name, set <code>function_bucket_name</code> to
+<code>&lt;prefix&gt;&lt;project_name&gt;-&lt;environment&gt;-functions</code>.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="115">1.15<a href="#115" class="hash-link" aria-label="Direct link to 1.15" title="Direct link to 1.15" translate="no">​</a></h2>
 <p><strong>Before upgrading</strong>, check these changes:</p>
