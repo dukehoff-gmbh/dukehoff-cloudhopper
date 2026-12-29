@@ -29,6 +29,7 @@ COPY target/${handlerInfo.artifactId}-${handlerInfo.version}-${handlerInfo.class
 # With a memory limit on the container, the heap starts at half of it and grows to three
 # quarters: the JVM's defaults (a quarter, starting small) leave most of a small container
 # unused and collect garbage constantly. Without a limit the JVM keeps its defaults.
-# JAVA_OPTS adds options for java and overrides these.
-ENTRYPOINT ["sh", "-c", "limit=$(cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null | head -n 1); heap='-XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=75'; case \"$limit\" in ''|max|922337203685*) heap= ;; esac; exec java $heap $JAVA_OPTS -jar app.jar"]
+# JAVA_OPTS adds options for java and overrides these; the container's arguments go to the
+# application.
+ENTRYPOINT ["sh", "-c", "limit=$(cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null | head -n 1); heap='-XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=75'; case \"$limit\" in ''|max|922337203685*) heap= ;; esac; exec java $heap $JAVA_OPTS -jar app.jar \"$@\"", "sh"]
 </#if>
