@@ -93,6 +93,7 @@ identity of their own.
 | `cloudhopper_memory_mb` | `512` | Memory of an instance in MiB, at least |
 | `cloudhopper_max_instances` | `null` | Maximum instances of each service; `null` is the Cloud Run default |
 | `cloudhopper_concurrency` | `80` | Requests an instance serves at the same time, the Cloud Run default |
+| `cloudhopper_cpu_idle` | `false` | `true`: CPU only while a request runs, billed per request; `false`: CPU allocated for the whole instance, billed per instance |
 | `cloudhopper_internal_callers` | `[]` | Further service accounts that may invoke the internal services |
 
 `terraform output http_service_urls` and `http_service_names` list the public
@@ -101,6 +102,33 @@ services by identity, `service_urls` and `service_names` the internal ones.
 The functions of an identity run in the same instances and handle up to
 `cloudhopper_concurrency` requests at once, as on Spring Boot and Knative: keep
 state in the functions thread-safe, or set `cloudhopper_concurrency = 1`.
+
+## Sizing the services
+
+These recommendations come from measurements on Cloud Run with 1 vCPU and 512 MiB, startup
+CPU boost on, and a JVM and a native image of the same application.
+
+- **Concurrency:** the default of 80 suits functions that mostly wait for other services. A
+  function that waited 200 ms answered in about 350 ms (p50) at concurrency 8 and at 80. A
+  function that is mostly CPU work queues behind its own requests on one vCPU. At
+  concurrency 80 it reached several seconds at p99, and the JVM ran into timeouts while
+  instances warmed up. Give such functions an identity of their own, so that they get
+  instances of their own, and lower `cloudhopper_concurrency` if they carry most of the load.
+- **Memory:** keep at least 512 MiB. With the CPU allocated (`cloudhopper_cpu_idle = false`),
+  Cloud Run refuses less. With `cloudhopper_cpu_idle = true` it allows 256 MiB, but the
+  native image started in about 9.5 s instead of under a second, and the JVM timed out under
+  CPU load. The generated Dockerfile sizes the JVM heap from the memory limit; see
+  [JVM heap in the container](springboot.md#jvm-heap-in-the-container).
+- **CPU between requests:** with `cloudhopper_cpu_idle = true`, an instance costs nothing
+  between requests, but the JIT compiler and the garbage collector of the JVM wait for the
+  next request, and some instances took up to 19 s to start. Keep the default where latency
+  matters, and use `true` for functions that are called rarely.
+- **JVM or native image:** the native image is ready in under a second (the JVM in 6–10 s
+  with startup CPU boost, about 13 s without) and needs less memory. A warm JVM is faster for
+  long computations, 4–5 times faster where it uses dedicated CPU instructions for the work
+  (such as SHA-256). It only gets warm after many requests per instance: the first calls of a new
+  instance were 2–4 times slower. Where requests spread over many instances, or instances
+  scale to zero often, the native image is usually the better choice.
 
 ## Who may call what
 

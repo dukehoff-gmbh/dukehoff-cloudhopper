@@ -138,6 +138,12 @@ functions run in one container, so these are set for the whole container with
 the variables `memory_limit_bytes`, `cpu_limit`, `timeout`, `min_scale` and
 `max_scale`.
 
+The JVM image sizes its heap from `memory_limit_bytes`
+([JVM heap in the container](springboot.md#jvm-heap-in-the-container)). For CPU-heavy
+functions, startup and memory, see
+[Sizing the services](gcp-cloudrun.md#sizing-the-services) on Cloud Run, which runs the
+same application.
+
 ## Identities
 
 Every identity (`@Function(identity = "...")`) gets a container of its own,

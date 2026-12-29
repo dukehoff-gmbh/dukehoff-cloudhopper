@@ -151,6 +151,8 @@ resource "google_cloud_run_v2_service" "${resource}" {
           cpu    = var.cloudhopper_cpu
           memory = "${"$"}{max(var.cloudhopper_memory_mb, [for f in local.cloudhopper_service_functions.${kind}[each.key] : local.cloudhopper_functions[f].memory_mb]...)}Mi"
         }
+        # CPU only while a request runs (cloudhopper_cpu_idle)
+        cpu_idle = var.cloudhopper_cpu_idle
         # more CPU while the application starts
         startup_cpu_boost = true
       }

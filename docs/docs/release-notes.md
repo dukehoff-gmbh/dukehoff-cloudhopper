@@ -31,6 +31,9 @@ On the main branch, in the next release:
 - `HandlerContext.getMemoryLimitInMB()` on the Spring Boot based targets (Spring Boot,
   Knative, Scaleway, Cloud Run): the memory of the container instead of a fixed 256, from
   `CLOUDHOPPER_MEMORY_MB` or the cgroup limit; `-1` if neither is known.
+- `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
+  only during requests, billed per request; see
+  [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
 
 ## 1.15
 
