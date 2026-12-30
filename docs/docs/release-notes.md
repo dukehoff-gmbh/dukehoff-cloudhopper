@@ -31,6 +31,10 @@ On the main branch, in the next release:
 - `HandlerContext.getMemoryLimitInMB()` on the Spring Boot based targets (Spring Boot,
   Knative, Scaleway, Cloud Run): the memory of the container instead of a fixed 256, from
   `CLOUDHOPPER_MEMORY_MB` or the cgroup limit; `-1` if neither is known.
+- Generated Dockerfile (JVM): with a memory limit on the container, the heap starts at
+  half of it and grows to three quarters instead of the JVM's default quarter, which
+  left small containers collecting garbage constantly. `JAVA_OPTS` adds options to `java`;
+  see [JVM heap in the container](platforms/springboot.md#jvm-heap-in-the-container).
 - `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
   only during requests, billed per request; see
   [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
