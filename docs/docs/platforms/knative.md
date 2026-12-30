@@ -127,6 +127,13 @@ service with the next revision. Do not set the same property in `env` as well.
 functions run in one container, so these are set for the whole service in
 `values.yaml` (`resources`, `timeoutSeconds`, `scaling`).
 
+Set a memory limit, e.g. `resources: {limits: {memory: 512Mi}}`. The JVM image sizes its
+heap from it ([JVM heap in the container](springboot.md#jvm-heap-in-the-container)); without
+a limit, the JVM takes a quarter of the node's memory as its maximum. For CPU-heavy
+functions, startup and memory, see
+[Sizing the services](gcp-cloudrun.md#sizing-the-services) on Cloud Run, which runs the
+same application.
+
 ## Identities
 
 Every identity (`@Function(identity = "...")`) gets a Knative service of its own,

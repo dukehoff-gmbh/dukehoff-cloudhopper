@@ -35,6 +35,9 @@ On the main branch, in the next release:
   half of it and grows to three quarters instead of the JVM's default quarter, which
   left small containers collecting garbage constantly. `JAVA_OPTS` adds options to `java`;
   see [JVM heap in the container](platforms/springboot.md#jvm-heap-in-the-container).
+- `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
+  only during requests, billed per request; see
+  [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
 
 ## 1.15
 

@@ -32,6 +32,16 @@ variable "cloudhopper_cpu" {
   default     = "1"
 }
 
+# false: the CPU stays allocated for the whole life of an instance, billed per instance;
+# background work such as JIT compilation and garbage collection runs between requests.
+# true: CPU only while a request runs, billed per request; Cloud Run then also allows less
+# than 512 MiB, but instances start more slowly.
+variable "cloudhopper_cpu_idle" {
+  description = "Throttle the CPU between requests and bill per request (true), or keep it allocated and bill per instance (false)"
+  type        = bool
+  default     = false
+}
+
 variable "cloudhopper_memory_mb" {
   description = "Memory of an instance in MiB, at least: a service gets the largest @Function(memory) of its functions if that is more"
   type        = number
