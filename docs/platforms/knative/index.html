@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Knative | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/platforms/knative"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, Maven, AWS Lambda, Azure Functions, Google Cloud Functions, Scaleway, Knative, Spring Boot, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Knative | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="The knative generator builds on springboot-http: it generates the same"><meta data-rh="true" property="og:description" content="The knative generator builds on springboot-http: it generates the same"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/platforms/knative"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/platforms/knative" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/platforms/knative" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Knative","item":"https://cloudhopper.eu/docs/platforms/knative"}]}</script><link rel="stylesheet" href="/assets/css/styles.e6db628c.css">
-<script src="/assets/js/runtime~main.18c6d1fe.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.eefce78f.js" defer="defer"></script>
 <script src="/assets/js/main.e02946fe.js" defer="defer"></script>
 </head>
 <body>
@@ -89,6 +89,12 @@ service with the next revision. Do not set the same property in <code>env</code>
 <p><code>@Function</code> settings for memory, timeout and instances are not claimed: all
 functions run in one container, so these are set for the whole service in
 <code>values.yaml</code> (<code>resources</code>, <code>timeoutSeconds</code>, <code>scaling</code>).</p>
+<p>Set a memory limit, e.g. <code>resources: {limits: {memory: 512Mi}}</code>. The JVM image sizes its
+heap from it (<a class="" href="/docs/platforms/springboot#jvm-heap-in-the-container">JVM heap in the container</a>); without
+a limit, the JVM takes a quarter of the node&#x27;s memory as its maximum. For CPU-heavy
+functions, startup and memory, see
+<a class="" href="/docs/platforms/gcp-cloudrun#sizing-the-services">Sizing the services</a> on Cloud Run, which runs the
+same application.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="identities">Identities<a href="#identities" class="hash-link" aria-label="Direct link to Identities" title="Direct link to Identities" translate="no">​</a></h2>
 <p>Every identity (<code>@Function(identity = &quot;...&quot;)</code>) gets a Knative service of its own,
 <code>&lt;release&gt;-&lt;identity&gt;</code>, running with a Kubernetes service account of the same name; the

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Release notes | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/release-notes"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, Maven, AWS Lambda, Azure Functions, Google Cloud Functions, Scaleway, Knative, Spring Boot, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Release notes | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="What changed in each release. Releases are published on Maven Central and"><meta data-rh="true" property="og:description" content="What changed in each release. Releases are published on Maven Central and"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/release-notes"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Release notes","item":"https://cloudhopper.eu/docs/release-notes"}]}</script><link rel="stylesheet" href="/assets/css/styles.e6db628c.css">
-<script src="/assets/js/runtime~main.18c6d1fe.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.eefce78f.js" defer="defer"></script>
 <script src="/assets/js/main.e02946fe.js" defer="defer"></script>
 </head>
 <body>
@@ -40,6 +40,9 @@ Knative, Scaleway, Cloud Run): the memory of the container instead of a fixed 25
 half of it and grows to three quarters instead of the JVM&#x27;s default quarter, which
 left small containers collecting garbage constantly. <code>JAVA_OPTS</code> adds options to <code>java</code>;
 see <a class="" href="/docs/platforms/springboot#jvm-heap-in-the-container">JVM heap in the container</a>.</li>
+<li class=""><code>gcp-cloudrun</code>: new variable <code>cloudhopper_cpu_idle</code> (default <code>false</code>, as before) for CPU
+only during requests, billed per request; see
+<a class="" href="/docs/platforms/gcp-cloudrun#sizing-the-services">Sizing the services</a>.</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="115">1.15<a href="#115" class="hash-link" aria-label="Direct link to 1.15" title="Direct link to 1.15" translate="no">​</a></h2>
 <p><strong>Before upgrading</strong>, check these changes:</p>
