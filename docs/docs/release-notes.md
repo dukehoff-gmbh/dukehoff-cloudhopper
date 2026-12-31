@@ -38,6 +38,11 @@ On the main branch, in the next release:
 - `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
   only during requests, billed per request; see
   [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
+- `@HttpTrigger` without `operationId`: the operation in the generated OpenAPI description
+  gets the function's name in lower case instead of an empty ID. On `gcp-terraform`, API
+  Gateway refused an API with two such routes at `terraform apply` ("Cannot convert to
+  service config"). **Breaking** for projects with two routes of the same operation ID:
+  they now fail the build on every target.
 
 ## 1.15
 

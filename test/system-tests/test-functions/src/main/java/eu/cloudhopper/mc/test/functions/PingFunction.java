@@ -30,7 +30,7 @@ import eu.cloudhopper.mc.annotations.HttpTrigger;
 public class PingFunction {
     @HttpTrigger(
                     description = "Ping",
-                    operationId = "ping",
+                    // no operationId: the generated OpenAPI description uses the function ID
                     method = "GET",
                     // not "/ping": API Gateway reserves /ping and /sping on its $default stage
                     path = "/pingpong",

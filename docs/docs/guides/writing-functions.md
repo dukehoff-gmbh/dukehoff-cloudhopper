@@ -65,7 +65,7 @@ Exposes the function through an HTTP API gateway.
 |-----------|-------------|
 | `method` | HTTP method, e.g. `"GET"`, `"POST"` |
 | `path` | Route, may contain path variables, e.g. `/player/{id}` |
-| `operationId` | Operation id used in the generated OpenAPI document |
+| `operationId` | Operation id used in the generated OpenAPI document; the function's name in lower case if empty. Two routes of a project must not share it |
 | `summary` / `description` | Human-readable API metadata; written into the OpenAPI description of the API Gateway on GCP, ignored by the other targets |
 
 ### `@ScheduledTrigger`

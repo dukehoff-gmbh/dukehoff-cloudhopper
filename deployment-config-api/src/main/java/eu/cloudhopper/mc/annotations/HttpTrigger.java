@@ -83,8 +83,9 @@ public @interface HttpTrigger {
     String description() default "";
 
     /**
-     * A unique identifier for the operation.
-     * <p>This may be used for client SDK generation or route mapping.</p>
+     * A unique identifier for the operation in the generated OpenAPI description.
+     * <p>This may be used for client SDK generation or route mapping. Without it, the operation
+     * gets the function's name in lower case; two routes of a project must not share an operation ID.</p>
      *
      * @return operation ID
      */
