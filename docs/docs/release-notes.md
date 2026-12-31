@@ -49,6 +49,11 @@ New:
 
 Fixed:
 
+- `gcp-terraform`: the `<function>-api` functions behind the API Gateway answered 403 in
+  a new project, through the gateway, directly and through Firebase Hosting rewrites.
+  They get `roles/run.invoker` for `allUsers` on their Cloud Run service instead of
+  `roles/cloudfunctions.invoker` on the function; the next `terraform apply` replaces
+  the binding
 - `gcp-terraform`: with two or more `@HttpTrigger` without `operationId`, API Gateway
   refused the API at `terraform apply` ("Cannot convert to service config"); the
   operations had an empty ID
