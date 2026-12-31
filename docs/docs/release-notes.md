@@ -10,39 +10,56 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
-## Unreleased
+## 1.16
 
-On the main branch, in the next release:
+**Before upgrading**, check these changes:
 
-- New target **`gcp-cloudrun`** (preview): the Spring Boot application on
-  [Google Cloud Run](platforms/gcp-cloudrun.md), a public service for the HTTP routes and
-  an internal one for the other endpoints per identity, also as a native image.
 - `scaleway-terraform`, **breaking** for deployments with `privacy = "public"`: the
   endpoints the platform calls (`/events/`, `/schedules/`, `/functions/`) run in private
   containers. An identity with HTTP routes gets a second container
   `<name>[-<identity>]-internal`; one without routes keeps its container, now private.
   Direct calls need an IAM API key with `ContainersPrivateAccess` in `X-Auth-Token`
-  (output `internal_urls`).
+  (output `internal_urls`)
 - `gcp-terraform`, **breaking**: the bucket of the function archives is named
   `<prefix><project_name>-<environment>-functions-<GCP project ID>`, since bucket names
   are global. The next `terraform apply` replaces the bucket and uploads the archive
   again; to keep the old name, set `function_bucket_name` to
-  `<prefix><project_name>-<environment>-functions`.
-- `HandlerContext.getMemoryLimitInMB()` on the Spring Boot based targets (Spring Boot,
-  Knative, Scaleway, Cloud Run): the memory of the container instead of a fixed 256, from
-  `CLOUDHOPPER_MEMORY_MB` or the cgroup limit; `-1` if neither is known.
+  `<prefix><project_name>-<environment>-functions`
+- `@HttpTrigger`, **breaking** for projects with two routes of the same operation ID:
+  they now fail the build on every target. Without `operationId`, the operation gets the
+  function's name in lower case
+- `gcp-terraform` and `azure-terraform`: the name of the archive object (GCP) or blob
+  (Azure) contains the MD5 of its content. The next `terraform apply` replaces it once
+  and deploys the functions again
+
+New:
+
+- Target **`gcp-cloudrun`**: the Spring Boot application on
+  [Google Cloud Run](platforms/gcp-cloudrun.md), a public service for the HTTP routes and
+  an internal one for the other endpoints per identity, also as a native image. The
+  variable `cloudhopper_cpu_idle` allocates the CPU only during requests, billed per
+  request; see [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services)
+- Push to browsers on `aws-terraform`: an API Gateway WebSocket API, a connection
+  function and a DynamoDB table hold the connections. See
+  [AWS](platforms/aws.md#push-to-browsers)
 - Generated Dockerfile (JVM): with a memory limit on the container, the heap starts at
   half of it and grows to three quarters instead of the JVM's default quarter, which
-  left small containers collecting garbage constantly. `JAVA_OPTS` adds options to `java`;
-  see [JVM heap in the container](platforms/springboot.md#jvm-heap-in-the-container).
-- `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
-  only during requests, billed per request; see
-  [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
-- `@HttpTrigger` without `operationId`: the operation in the generated OpenAPI description
-  gets the function's name in lower case instead of an empty ID. On `gcp-terraform`, API
-  Gateway refused an API with two such routes at `terraform apply` ("Cannot convert to
-  service config"). **Breaking** for projects with two routes of the same operation ID:
-  they now fail the build on every target.
+  left small containers collecting garbage constantly. `JAVA_OPTS` adds options to
+  `java`; see [JVM heap in the container](platforms/springboot.md#jvm-heap-in-the-container)
+
+Fixed:
+
+- `gcp-terraform`: with two or more `@HttpTrigger` without `operationId`, API Gateway
+  refused the API at `terraform apply` ("Cannot convert to service config"); the
+  operations had an empty ID
+- `gcp-terraform` and `azure-terraform`: a rebuilt archive with an unchanged version
+  (e.g. `1.0-SNAPSHOT`) was not deployed
+- `HandlerContext.getMemoryLimitInMB()` on the Spring Boot based targets (Spring Boot,
+  Knative, Scaleway, Cloud Run) returned a fixed 256; it is the memory of the container,
+  from `CLOUDHOPPER_MEMORY_MB` or the cgroup limit, `-1` if neither is known
+- Authenticated routes fetch the issuer's keys while the function instance starts, not
+  on the first request. On AWS Lambda with 128 MB the first request could time out
+  fetching them; the connect timeout to the issuer is 10 s instead of 5 s
 
 ## 1.15
 

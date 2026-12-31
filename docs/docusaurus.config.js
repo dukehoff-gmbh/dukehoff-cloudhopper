@@ -11,7 +11,7 @@ const config = {
     customFields: {
         description:
             'Open source serverless Java framework: Dukehoff Cloudhopper builds the same annotated Java functions ' +
-            'with Maven for AWS Lambda, Azure Functions, Google Cloud Functions, Scaleway Serverless Containers, ' +
+            'with Maven for AWS Lambda, Azure Functions, Google Cloud Functions, Google Cloud Run, Scaleway Serverless Containers, ' +
             'Knative or a Spring Boot service on your own servers. Switching targets is a Maven profile. ' +
             'Open source by Dukehoff GmbH.',
     },
@@ -85,7 +85,7 @@ const config = {
                         // Replace with your project's social card
                         image: 'img/social-card.png',
                         metadata: [
-                            {name: 'keywords', content: 'Java, serverless, multi-cloud, Maven, AWS Lambda, Azure Functions, Google Cloud Functions, Scaleway, Knative, Spring Boot, Terraform, OpenAPI, annotation processor'},
+                            {name: 'keywords', content: 'Java, serverless, multi-cloud, Maven, AWS Lambda, Azure Functions, Google Cloud Functions, Google Cloud Run, Scaleway, Knative, Spring Boot, Terraform, OpenAPI, annotation processor'},
                         ],
                         navbar: {
                             title: 'Dukehoff Cloudhopper',

@@ -9,7 +9,7 @@ import HopSvg from '@site/static/img/hop.svg';
 
 import styles from './index.module.css';
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 
 const EXAMPLE = `public class HelloFunction {
 
@@ -28,7 +28,7 @@ const TARGETS = [
   {profile: 'azure-terraform', name: 'Azure Functions', note: 'HTTP, timer, queue and blob triggers', doc: '/docs/platforms/azure'},
   {profile: 'gcp-terraform', name: 'Google Cloud Functions', note: 'API Gateway, Cloud Scheduler, Pub/Sub, Cloud Storage', doc: '/docs/platforms/gcp'},
   // preview: on main, not in the release VERSION; remove `preview` with the release that contains it
-  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler', doc: '/docs/platforms/gcp-cloudrun', native: true, preview: true},
+  {profile: 'gcp-cloudrun', name: 'Google Cloud Run', note: 'Services per identity, Eventarc, Cloud Scheduler', doc: '/docs/platforms/gcp-cloudrun', native: true},
   {profile: 'scaleway-terraform', name: 'Scaleway', note: 'Serverless Containers, cron and SQS triggers', doc: '/docs/platforms/scaleway', native: true},
   {profile: 'knative', name: 'Knative', note: 'Helm chart, PingSource, Kafka', doc: '/docs/platforms/knative', native: true},
   {profile: 'springboot-http', name: 'Spring Boot', note: 'Your own servers', doc: '/docs/platforms/springboot', native: true},
