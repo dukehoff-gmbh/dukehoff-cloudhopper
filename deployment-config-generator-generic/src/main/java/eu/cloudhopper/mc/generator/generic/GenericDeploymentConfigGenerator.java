@@ -475,7 +475,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("methodName", handlerInfo.getHandlerMethod());
         dataModel.put("summary", apiOp.summary());
         dataModel.put("description", apiOp.description());
-        dataModel.put("operationId", apiOp.operationId());
+        dataModel.put("operationId", operationId(handlerInfo, apiOp));
         dataModel.put("path", apiOp.path());
         dataModel.put("httpMethod", apiOp.method().toUpperCase());
         // scopes imply authentication
@@ -577,8 +577,13 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         properties.setProperty(handlerInfo.getHandlerClassName() + "_functionId", handlerInfo.getFunctionId());
         properties.setProperty(handlerInfo.getHandlerClassName() + "_path", httpTrigger.path());
         properties.setProperty(handlerInfo.getHandlerClassName() + "_method", httpTrigger.method().toUpperCase());
-        properties.setProperty(handlerInfo.getHandlerClassName() + "_operationId", httpTrigger.operationId());
+        properties.setProperty(handlerInfo.getHandlerClassName() + "_operationId", operationId(handlerInfo, httpTrigger));
         saveProperties(properties, configOutputDir);
+    }
+
+    /** The trigger's {@code operationId}, or the function ID (the lowercase name) if it has none. */
+    static String operationId(HandlerInfo handlerInfo, HttpTrigger httpTrigger) {
+        return httpTrigger.operationId().isEmpty() ? handlerInfo.getFunctionId() : httpTrigger.operationId();
     }
 
     protected void copyDocumentationResources(String generatorId, String outputDir) {

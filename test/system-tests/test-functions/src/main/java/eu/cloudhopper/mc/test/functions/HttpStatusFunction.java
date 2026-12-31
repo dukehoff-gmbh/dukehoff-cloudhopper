@@ -39,7 +39,6 @@ public class HttpStatusFunction {
     @HttpTrigger(
             summary = "Answer with a status",
             description = "Answers with the status, headers and body the case names.",
-            operationId = "httpStatus",
             path = "/http-status/{case}",
             method = "GET"
     )

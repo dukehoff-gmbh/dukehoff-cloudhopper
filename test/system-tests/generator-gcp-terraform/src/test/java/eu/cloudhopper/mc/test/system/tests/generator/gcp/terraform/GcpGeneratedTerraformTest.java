@@ -63,6 +63,15 @@ class GcpGeneratedTerraformTest {
     }
 
     @Test
+    void anOperationWithoutOperationIdGetsTheFunctionId() throws IOException {
+        // API Gateway refuses an API config whose operations share an ID, also an empty one
+        String ping = read("ping_api_apiIntegration.json");
+        assertTrue(ping.contains("\"operationId\": \"ping\""), ping);
+        String status = read("httpstatus_api_apiIntegration.json");
+        assertTrue(status.contains("\"operationId\": \"httpstatus\""), status);
+    }
+
+    @Test
     void theApiFunctionIsPublicOnItsCloudRunService() throws IOException {
         // a 2nd gen function is a Cloud Run service: Cloud Run checks roles/run.invoker there,
         // roles/cloudfunctions.invoker on the function does not let anyone call it

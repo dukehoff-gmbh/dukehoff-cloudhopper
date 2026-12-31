@@ -761,6 +761,45 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void twoRoutesMustNotShareAnOperationId() {
+        // explicitly, and without operationId, where the function's name is the operation ID
+        String[][] cases = {
+            {"operationId=\"list\", ", "operationId=\"list\", ", "'list' is already the operationId of com.example.Routes.daily"},
+            {"operationId=\"weekly\", ", "", "'weekly' is already the operationId of com.example.Routes.daily (without operationId"},
+        };
+        for (String[] c : cases) {
+            Compilation compilation = javac()
+                    .withProcessors(new ServerlessFunctionProcessor())
+                    .compile(JavaFileObjects.forSourceString("com.example.Routes", ""
+                            + "package com.example;\n"
+                            + "import eu.cloudhopper.mc.annotations.*;\n"
+                            + "public class Routes {\n"
+                            + "  @Function(name=\"daily\")\n  @HttpTrigger(" + c[0] + "method=\"GET\", path=\"/daily\")\n"
+                            + "  public String daily() { return \"\"; }\n"
+                            + "  @Function(name=\"weekly\")\n  @HttpTrigger(" + c[1] + "method=\"GET\", path=\"/weekly\")\n"
+                            + "  public String weekly() { return \"\"; }\n"
+                            + "}\n"));
+            assertThat(compilation).hadErrorContaining("@HttpTrigger operationId " + c[2]);
+        }
+    }
+
+    @Test
+    public void routesWithoutOperationIdCompile() {
+        Compilation compilation = javac()
+                .withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.Plain", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "public class Plain {\n"
+                        + "  @Function(name=\"daily\")\n  @HttpTrigger(method=\"GET\", path=\"/daily\")\n"
+                        + "  public String daily() { return \"\"; }\n"
+                        + "  @Function(name=\"weekly\")\n  @HttpTrigger(method=\"GET\", path=\"/weekly\")\n"
+                        + "  public String weekly() { return \"\"; }\n"
+                        + "}\n"));
+        assertThat(compilation).succeeded();
+    }
+
+    @Test
     public void twoFunctionsMustNotShareAName() {
         for (String second : new String[]{"report", "Report"}) {
             Compilation compilation = javac()
