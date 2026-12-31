@@ -136,6 +136,8 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
 
     /** The functions of the project, by their ID (the lowercase function name). */
     private final java.util.Map<String, String> functionIds = new java.util.HashMap<>();
+    /** The operation IDs of the HTTP functions, with the method that has them. */
+    private final java.util.Map<String, String> operationIds = new java.util.HashMap<>();
 
     /** Functions without {@code identity}, by their implicit identity (the lowercase function name). */
     private final java.util.Map<String, String> implicitIdentities = new java.util.HashMap<>();
@@ -289,7 +291,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
 
         boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
-        if (!validateFunctionName(m, fn) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
+        if (!validateFunctionName(m, fn) || !validateOperationId(m, fn, http) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
                 || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
                 || !validateNativeImage(m, fn) || !validateProvisionedConcurrency(m, fn)) {
             return;
@@ -673,6 +675,27 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             processingEnv.getMessager().printMessage(ERROR,
                     "@Function name '" + fn.name() + "' is already the name of the function " + other
                     + " (function names are compared without case)", method);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The operation ID names the route in the generated OpenAPI description (on GCP, the API
+     * Gateway's): without {@code operationId} it is the function ID (the lowercase name), and two routes of a
+     * project must not share it.
+     */
+    private boolean validateOperationId(ExecutableElement method, Function fn, HttpTrigger http) {
+        if (http == null) {
+            return true;
+        }
+        String id = http.operationId().isEmpty() ? fn.name().toLowerCase() : http.operationId();
+        String where = ((TypeElement) method.getEnclosingElement()).getQualifiedName() + "." + method.getSimpleName();
+        String other = operationIds.putIfAbsent(id, where);
+        if (other != null && !other.equals(where)) {
+            processingEnv.getMessager().printMessage(ERROR,
+                    "@HttpTrigger operationId '" + id + "' is already the operationId of " + other
+                    + (http.operationId().isEmpty() ? " (without operationId, the function's name in lower case is used)" : ""), method);
             return false;
         }
         return true;
