@@ -70,4 +70,16 @@ class GcpGeneratedTerraformTest {
         String status = read("httpstatus_api_apiIntegration.json");
         assertTrue(status.contains("\"operationId\": \"httpstatus\""), status);
     }
+
+    @Test
+    void theApiFunctionIsPublicOnItsCloudRunService() throws IOException {
+        // a 2nd gen function is a Cloud Run service: Cloud Run checks roles/run.invoker there,
+        // roles/cloudfunctions.invoker on the function does not let anyone call it
+        Path path = Path.of("target", "deployment", "gcp-terraform", "ping_api_apiRegistration.tf");
+        String api = Files.readString(path);
+        assertTrue(api.contains("resource \"google_cloud_run_v2_service_iam_member\" \"ping_api_invoker\""), api);
+        assertTrue(api.contains("name     = google_cloudfunctions2_function.ping_api.service_config[0].service"), api);
+        assertTrue(api.contains("role   = \"roles/run.invoker\"\n  member = \"allUsers\""), api);
+        assertTrue(!api.contains("google_cloudfunctions2_function_iam_member"), api);
+    }
 }

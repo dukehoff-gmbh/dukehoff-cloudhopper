@@ -22,7 +22,7 @@ Cloud Run instead, with services per identity and also as a native image, see
 | `shared.ftl` | Terraform | Source bucket and archive; the archive's object name contains the MD5 of its content, so that a rebuilt archive is deployed also with an unchanged version |
 | `function.ftl` | Terraform | Cloud Function and invoker permission |
 | `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function; the backend `deadline` is the function's `@Function(timeout)`, at most 600 seconds |
-| `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway |
+| `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway, public (`roles/run.invoker` for `allUsers` on its Cloud Run service) |
 | `api.ftl` | Terraform | API Gateway API, config and gateway built from the operations |
 | `schedule.ftl` | Terraform | Cloud Scheduler job |
 | `queue.ftl` | Terraform | Pub/Sub topic and Eventarc trigger |
