@@ -43,6 +43,12 @@ On the main branch, in the next release:
   Gateway refused an API with two such routes at `terraform apply` ("Cannot convert to
   service config"). **Breaking** for projects with two routes of the same operation ID:
   they now fail the build on every target.
+- `gcp-terraform`: the `<function>-api` functions behind the API Gateway get
+  `roles/run.invoker` for `allUsers` on their Cloud Run service, instead of
+  `roles/cloudfunctions.invoker` on the function. A 2nd gen function is a Cloud Run
+  service, which checks `run.invoker`. In a new project, every call through the gateway,
+  directly or through a Firebase Hosting rewrite answered 403. The next `terraform apply`
+  replaces the binding.
 
 ## 1.15
 
