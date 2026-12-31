@@ -95,9 +95,36 @@ public class TestContextGcp implements TestContext {
                 Thread.sleep(70_000);
                 deployer.apply();
             }
+            afterApply();
         } catch (Exception e) {
             throw new RuntimeException("Failed to deploy functions via Terraform", e);
         }
+    }
+
+    /**
+     * Runs after the Terraform is applied: the API function of "ping" answers without a token.
+     * The API Gateway, Firebase Hosting rewrites and browsers call the API functions that way;
+     * the gateway's own tests do not show it where the gateway's service account may invoke
+     * every function of the project.
+     *
+     * @throws Exception if the function does not answer
+     */
+    protected void afterApply() throws Exception {
+        String url = "https://" + System.getenv().getOrDefault("GCP_REGION", "us-central1") + "-"
+                + ServiceOptions.getDefaultProjectId() + ".cloudfunctions.net/" + NAME_PREFIX + "ping-api/pingpong";
+        HttpResponse<String> response = null;
+        // a new IAM binding takes up to a few minutes to apply
+        for (int attempt = 1; attempt <= 12; attempt++) {
+            response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                System.out.println("🔓 The API function answers without a token: " + url);
+                return;
+            }
+            Thread.sleep(15_000);
+        }
+        throw new IllegalStateException("The API function " + url + " answers " + response.statusCode()
+                + " without a token: " + response.body());
     }
 
     /**

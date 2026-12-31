@@ -38,6 +38,12 @@ On the main branch, in the next release:
 - `gcp-cloudrun`: new variable `cloudhopper_cpu_idle` (default `false`, as before) for CPU
   only during requests, billed per request; see
   [Sizing the services](platforms/gcp-cloudrun.md#sizing-the-services).
+- `gcp-terraform`: the `<function>-api` functions behind the API Gateway get
+  `roles/run.invoker` for `allUsers` on their Cloud Run service, instead of
+  `roles/cloudfunctions.invoker` on the function. A 2nd gen function is a Cloud Run
+  service, which checks `run.invoker`. In a new project, every call through the gateway,
+  directly or through a Firebase Hosting rewrite answered 403. The next `terraform apply`
+  replaces the binding.
 
 ## 1.15
 

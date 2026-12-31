@@ -58,13 +58,16 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}_api" {
 </#if>
 }
 
-# IAM permission for the API function
-resource "google_cloudfunctions2_function_iam_member" "${handlerInfo.functionId}_api_invoker" {
-  project        = google_cloudfunctions2_function.${handlerInfo.functionId}_api.project
-  location       = google_cloudfunctions2_function.${handlerInfo.functionId}.location
-  cloud_function = google_cloudfunctions2_function.${handlerInfo.functionId}_api.name
+# The API function is public: the API Gateway, Firebase Hosting rewrites and browsers call it
+# without a token; the application checks the tokens of authenticated routes. A 2nd gen
+# function is a Cloud Run service, which checks roles/run.invoker on the service, not
+# roles/cloudfunctions.invoker on the function.
+resource "google_cloud_run_v2_service_iam_member" "${handlerInfo.functionId}_api_invoker" {
+  project  = google_cloudfunctions2_function.${handlerInfo.functionId}_api.project
+  location = google_cloudfunctions2_function.${handlerInfo.functionId}_api.location
+  name     = google_cloudfunctions2_function.${handlerInfo.functionId}_api.service_config[0].service
 
-  role   = "roles/cloudfunctions.invoker"
+  role   = "roles/run.invoker"
   member = "allUsers"
 }
 

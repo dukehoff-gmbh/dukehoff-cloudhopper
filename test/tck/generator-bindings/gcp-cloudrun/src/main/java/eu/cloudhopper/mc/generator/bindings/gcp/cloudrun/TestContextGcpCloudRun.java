@@ -203,4 +203,9 @@ public class TestContextGcpCloudRun extends TestContextGcp {
             throw new IllegalStateException(e);
         }
     }
+
+    /** The routes are public services (invoker_iam_disabled); there are no API functions. */
+    @Override
+    protected void afterApply() {
+    }
 }
