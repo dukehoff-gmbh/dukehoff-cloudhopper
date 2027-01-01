@@ -24,6 +24,9 @@ resource "aws_lambda_function" "${handlerInfo.functionId}" {
 
   timeout = ${handlerInfo.timeout}
   memory_size = ${handlerInfo.memory}
+  # @Function(maxInstances), otherwise cloudhopper_max_instances: the reserved concurrency, the most
+  # concurrent executions, taken from the account's pool; -1: unreserved
+  reserved_concurrent_executions = <#if handlerInfo.maxInstances gt 0>${handlerInfo.maxInstances?c}<#else>coalesce(var.cloudhopper_max_instances, -1)</#if>
   <#-- look up the AWS architecture extension (falls back to empty string) -->
   <#assign awsArch = handlerInfo.extensionsMap["x-aws-architecture"]!>
 <#if native>
@@ -221,3 +224,8 @@ resource "aws_iam_role_policy" "${handlerInfo.functionId}_publish" {
   })
 }
 </#if>
+
+# @Function(maxInstances) or cloudhopper_max_instances as the reserved concurrency; -1: unreserved
+output "${handlerInfo.functionId}_reserved_concurrency" {
+  value = aws_lambda_function.${handlerInfo.functionId}.reserved_concurrent_executions
+}

@@ -75,7 +75,10 @@ A service gets the largest `@Function(memory)` (at least
 `cloudhopper_memory_mb`, 512 MiB by default) and the largest `@Function(timeout)`
 of the functions it serves, the public one those of the functions with routes.
 `@Function(minInstances)` keeps the public service warm for a function with a
-route and the internal one for the others. When the functions of an identity
+route and the internal one for the others. A service gets the smallest
+`@Function(maxInstances)` of its functions, the internal one of all of them, and
+`cloudhopper_max_instances` if none declares one. The build fails when that is less
+than the largest `minInstances` of the identity. When the functions of an identity
 differ in memory by more than four times, `terraform plan` warns: each of its
 services gets the largest, so give the functions that need much memory an
 identity of their own.
@@ -85,7 +88,7 @@ identity of their own.
 | `image` | | The application image |
 | `cloudhopper_cpu` | `"1"` | CPUs of an instance |
 | `cloudhopper_memory_mb` | `512` | Memory of an instance in MiB, at least |
-| `cloudhopper_max_instances` | `null` | Maximum instances of each service; `null` is the Cloud Run default |
+| `cloudhopper_max_instances` | `null` | Maximum instances of each service whose functions declare no `@Function(maxInstances)`; `null` is the Cloud Run default |
 | `cloudhopper_concurrency` | `80` | Requests an instance serves at the same time, the Cloud Run default |
 | `cloudhopper_cpu_idle` | `false` | `true`: CPU only while a request runs, billed per request; `false`: CPU allocated for the whole instance, billed per instance |
 | `cloudhopper_internal_callers` | `[]` | Further service accounts that may invoke the internal services |

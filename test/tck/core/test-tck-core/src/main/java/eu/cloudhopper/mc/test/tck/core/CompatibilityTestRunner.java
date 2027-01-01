@@ -56,6 +56,7 @@ public class CompatibilityTestRunner {
                 new StatsCompatibilityTest(),
                 new TimeoutFunctionCompatibilityTest(),
                 new MinInstancesFunctionCompatibilityTest(),
+                new MaxInstancesFunctionCompatibilityTest(),
                 new IdentityCompatibilityTest(),
                 new SnapStartCompatibilityTest(),
                 new HttpFunctionCompatibilityTest(),

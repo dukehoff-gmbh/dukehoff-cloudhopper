@@ -784,6 +784,26 @@ public class ServerlessFunctionProcessorTest {
     }
 
     @Test
+    public void maxInstancesMustNotBeBelowMinInstances() {
+        String[][] cases = {
+            {"minInstances=2, maxInstances=1", "has maxInstances = 1, less than its minInstances = 2"},
+            {"maxInstances=-1", "has maxInstances = -1: use 0 for no limit of its own"},
+        };
+        for (String[] c : cases) {
+            Compilation compilation = javac()
+                    .withProcessors(new ServerlessFunctionProcessor())
+                    .compile(JavaFileObjects.forSourceString("com.example.Limited", ""
+                            + "package com.example;\n"
+                            + "import eu.cloudhopper.mc.annotations.*;\n"
+                            + "public class Limited {\n"
+                            + "  @Function(name=\"limited\", " + c[0] + ")\n"
+                            + "  public String limited() { return \"\"; }\n"
+                            + "}\n"));
+            assertThat(compilation).hadErrorContaining("Function limited " + c[1]);
+        }
+    }
+
+    @Test
     public void routesWithoutOperationIdCompile() {
         Compilation compilation = javac()
                 .withProcessors(new ServerlessFunctionProcessor())

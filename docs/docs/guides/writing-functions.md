@@ -39,6 +39,7 @@ Which target applies which attribute is listed in the
 | `memory` | `int` | `128` | Memory limit in MB; on GCP at least 256 ([why](../platforms/gcp.md#memory)) |
 | `timeout` | `int` | `30` | Maximum run time in seconds |
 | `minInstances` | `int` | `0` | Instances kept warm to reduce cold starts. GCP sets `min_instance_count`, AWS configures provisioned concurrency (see [AWS](../platforms/aws.md#minimum-instances)); warm instances are billed while idle. Not applied on the other targets |
+| `maxInstances` | `int` | `0` | The most instances of the function, the cap on its cost under load; `0`: the deployment's default `cloudhopper_max_instances`, otherwise the platform's. At least `minInstances` when set. GCP sets `max_instance_count` (on `gcp-cloudrun` a service gets the smallest of its functions), AWS the reserved concurrency (see [AWS](../platforms/aws.md#maximum-instances)). Not applied on the other targets; Azure, Knative and Scaleway have a limit per deployment |
 | `identity` | `String` | own identity | The identity the function runs as and its permissions are granted to (see [Identities and permissions](#identities-and-permissions)) |
 | `extensions` | `@Extension[]` | `{}` | Vendor-specific attributes (see [Vendor extensions](#vendor-extensions)) |
 

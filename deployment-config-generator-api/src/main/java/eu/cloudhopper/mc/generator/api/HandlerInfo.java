@@ -58,6 +58,7 @@ public class HandlerInfo {
     private final int memory;
     private final int timeout;
     private final int minInstances;
+    private int maxInstances;
     private final Extension[] extensions;
     private final String identity;
     private java.util.List<ConfigPropertyInfo> configProperties = java.util.List.of();
@@ -306,6 +307,20 @@ public class HandlerInfo {
      */
     public int getMinInstances() {
         return minInstances;
+    }
+
+    /**
+     * @return the configured maximum number of instances, 0 for no limit of the function's own
+     */
+    public int getMaxInstances() {
+        return maxInstances;
+    }
+
+    /**
+     * @param maxInstances the maximum number of instances from {@code @Function(maxInstances)}, 0 for none
+     */
+    public void setMaxInstances(int maxInstances) {
+        this.maxInstances = maxInstances;
     }
 
     /**

@@ -24,6 +24,13 @@ New:
   Scaleway container), for front proxies; `gcp-terraform` also outputs `region`, and
   `azure-terraform` `<function>_function_app_name`. See
   [Behind a front proxy](platforms/generator-overview.md#behind-a-front-proxy)
+- `@Function(maxInstances)`, the most instances of a function, the cap on its cost under load;
+  by default `0`, no limit of its own. The Terraform variable `cloudhopper_max_instances` is the
+  default for the other functions: on `gcp-terraform` `max_instance_count`, on `aws-terraform`
+  the reserved concurrency, on `gcp-cloudrun` a service gets the smallest of its functions
+  (the variable existed there), on `azure-terraform` `app_scale_limit` of each function app.
+  The manifest has `maxInstances` next to `minInstances`. See
+  [Writing functions](guides/writing-functions.md)
 
 ## 1.16
 

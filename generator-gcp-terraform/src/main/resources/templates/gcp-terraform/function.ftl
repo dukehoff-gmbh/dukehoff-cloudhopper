@@ -66,6 +66,8 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
     available_memory   = "${handlerInfo.memory}Mi"
     timeout_seconds    = ${handlerInfo.timeout}
     min_instance_count = ${handlerInfo.minInstances?c}
+    # @Function(maxInstances), otherwise cloudhopper_max_instances; null: the Cloud Functions default
+    max_instance_count = <#if handlerInfo.maxInstances gt 0>${handlerInfo.maxInstances?c}<#else>var.cloudhopper_max_instances</#if>
     environment_variables = local.cloudhopper_function_${handlerInfo.functionId}_environment
 <#if configNames?has_content>
 
@@ -130,6 +132,10 @@ output "${handlerInfo.functionId}_direct_url" {
 
 output "${handlerInfo.functionId}_service_account" {
   value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].service_account_email
+}
+
+output "${handlerInfo.functionId}_max_instance_count" {
+  value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].max_instance_count
 }
 
 output "${handlerInfo.functionId}_min_instance_count" {

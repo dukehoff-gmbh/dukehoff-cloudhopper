@@ -26,6 +26,8 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}_api" {
     available_memory   = "${handlerInfo.memory}Mi"
     timeout_seconds    = ${handlerInfo.timeout}
     min_instance_count = ${handlerInfo.minInstances?c}
+    # @Function(maxInstances), otherwise cloudhopper_max_instances; null: the Cloud Functions default
+    max_instance_count = <#if handlerInfo.maxInstances gt 0>${handlerInfo.maxInstances?c}<#else>var.cloudhopper_max_instances</#if>
     # the same environment as the function itself (function.ftl)
     environment_variables = local.cloudhopper_function_${handlerInfo.functionId}_environment
 <#if handlerInfo.configProperties?has_content>

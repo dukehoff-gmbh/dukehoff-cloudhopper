@@ -293,7 +293,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         boolean authenticated = http != null && (http.authenticated() || http.scopes().length > 0);
         if (!validateFunctionName(m, fn) || !validateOperationId(m, fn, http) || !validateParams(m, params) || (event != null && !validateEventTrigger(m, event, params))
                 || !validateIdentity(m, fn) || !validateClaims(m, params, authenticated)
-                || !validateNativeImage(m, fn) || !validateProvisionedConcurrency(m, fn)) {
+                || !validateNativeImage(m, fn) || !validateProvisionedConcurrency(m, fn) || !validateInstances(m, fn)) {
             return;
         }
         String pkg = elementUtils.getPackageOf(cls).getQualifiedName().toString();
@@ -343,6 +343,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 bodyType, returnType,
                 artifactId, version, classifier, targetDir
         );
+        hinfo.setMaxInstances(fn.maxInstances());
         List<eu.cloudhopper.mc.generator.api.QueueInfo> queues = params.stream()
                 .filter(pi -> pi.getType() == ParamType.QUEUE)
                 .map(pi -> new eu.cloudhopper.mc.generator.api.QueueInfo(pi.getName(),
@@ -640,6 +641,21 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             }
         }
         return valid;
+    }
+
+    /** {@code maxInstances} is 0 (no limit of its own) or at least {@code minInstances}. */
+    private boolean validateInstances(ExecutableElement method, Function fn) {
+        if (fn.maxInstances() < 0) {
+            processingEnv.getMessager().printMessage(ERROR, "Function " + fn.name() + " has maxInstances = "
+                    + fn.maxInstances() + ": use 0 for no limit of its own, or a positive number.", method);
+            return false;
+        }
+        if (fn.maxInstances() > 0 && fn.maxInstances() < fn.minInstances()) {
+            processingEnv.getMessager().printMessage(ERROR, "Function " + fn.name() + " has maxInstances = "
+                    + fn.maxInstances() + ", less than its minInstances = " + fn.minInstances() + ".", method);
+            return false;
+        }
+        return true;
     }
 
     /**

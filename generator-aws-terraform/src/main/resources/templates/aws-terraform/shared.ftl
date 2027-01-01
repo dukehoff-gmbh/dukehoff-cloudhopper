@@ -12,6 +12,15 @@ variable "cloudhopper_name_prefix" {
   default     = ""
 }
 
+# The reserved concurrency of each function without @Function(maxInstances): the most concurrent
+# executions, the cap on its cost under load. Reserved concurrency is taken from the account's pool,
+# which keeps at least 100 unreserved. null (the default) leaves the functions unreserved.
+variable "cloudhopper_max_instances" {
+  description = "Reserved concurrency of each function without @Function(maxInstances); null: unreserved"
+  type        = number
+  default     = null
+}
+
 # The directory of the built artifact. By default the Maven target directory, relative to this
 # module, so that the configuration also works from another directory or machine (e.g. a CI job
 # that checked out the build's target directory).

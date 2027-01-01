@@ -292,6 +292,16 @@ public class TestContextGcp implements TestContext {
     }
 
     @Override
+    public int getDeployedMaxInstances(String functionName) {
+        usedFunctions.add(functionName);
+        try {
+            return Integer.parseInt(TerraformUtil.getOutputString(terraformDir, functionName + "_max_instance_count").trim());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to read max_instance_count of " + functionName + " from the Terraform output", e);
+        }
+    }
+
+    @Override
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.LONG_HTTP_REQUESTS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.BINARY_REQUEST_BODIES,

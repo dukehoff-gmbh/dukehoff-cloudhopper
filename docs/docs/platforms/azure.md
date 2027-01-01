@@ -65,6 +65,13 @@ be imported (`terraform import`) before the next apply.
 On Azure, triggers are Java annotations on generated classes; Terraform
 creates the infrastructure they bind to.
 
+## Instances
+
+All functions of an identity run in one function app, so the limit is per app: the
+variable `cloudhopper_max_instances` sets `app_scale_limit`, the most instances each
+function app scales out to; `null` (the default) is the plan's limit.
+`@Function(minInstances)` and `@Function(maxInstances)` are not applied.
+
 ## Logs
 
 The variable `log_retention_days` (default `30`) sets how long Application Insights

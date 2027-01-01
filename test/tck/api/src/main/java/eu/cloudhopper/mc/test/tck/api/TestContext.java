@@ -100,6 +100,17 @@ public interface TestContext {
     }
 
     /**
+     * The maximum number of instances of a deployed function, as the platform reports it after the
+     * deployment; on AWS the reserved concurrency.
+     *
+     * @param functionName the name given in {@code @Function}
+     * @return the maximum number of instances
+     */
+    default int getDeployedMaxInstances(String functionName) {
+        throw new UnsupportedOperationException("This binding cannot read the maximum number of instances");
+    }
+
+    /**
      * The vendor extensions ({@code @Extension} keys) this target applies; tests of other
      * extensions are skipped.
      *

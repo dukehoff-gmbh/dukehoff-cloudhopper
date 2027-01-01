@@ -72,6 +72,7 @@ public class ManifestCompatibilityTest implements FeatureAwareTest {
         Assert.assertEquals("bucket access", "readwrite",
                 writer.path("bindings").path("buckets").path(0).path("access").asText());
         Assert.assertEquals("minInstances", 1, functions.get("mininstances").path("minInstances").asInt());
+        Assert.assertEquals("maxInstances", 10, functions.get("mininstances").path("maxInstances").asInt());
         Assert.assertEquals("a function without an identity has none in the manifest", "",
                 functions.get("context").path("identity").asText());
     }

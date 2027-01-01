@@ -28,6 +28,14 @@ locals {
   cloudhopper_storage_base = lower(replace("${r'${var.cloudhopper_name_prefix}${var.project_name}'}", "/[^a-zA-Z0-9]/", ""))
 }
 
+# The most instances each function app (one per identity) scales out to: the cap on its cost under
+# load. null (the default) leaves the plan's limit.
+variable "cloudhopper_max_instances" {
+  description = "Maximum number of instances of each function app; null: the plan's limit"
+  type        = number
+  default     = null
+}
+
 variable "cloudhopper_stats" {
   description = "Write the CLOUDHOPPER-STATS line and the CLOUDHOPPER-WARN warnings of the functions to their logs"
   type        = bool
