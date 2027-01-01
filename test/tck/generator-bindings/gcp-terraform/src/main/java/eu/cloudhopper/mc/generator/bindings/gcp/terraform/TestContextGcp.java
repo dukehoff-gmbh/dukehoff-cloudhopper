@@ -110,8 +110,10 @@ public class TestContextGcp implements TestContext {
      * @throws Exception if the function does not answer
      */
     protected void afterApply() throws Exception {
-        String url = "https://" + System.getenv().getOrDefault("GCP_REGION", "us-central1") + "-"
-                + ServiceOptions.getDefaultProjectId() + ".cloudfunctions.net/" + NAME_PREFIX + "ping-api/pingpong";
+        // built from the outputs, as a front proxy such as Firebase Hosting names the function
+        String url = "https://" + TerraformUtil.getOutputString(terraformDir, "region") + "-"
+                + ServiceOptions.getDefaultProjectId() + ".cloudfunctions.net/"
+                + TerraformUtil.getOutputString(terraformDir, "ping_function_name") + "/pingpong";
         HttpResponse<String> response = null;
         // a new IAM binding takes up to a few minutes to apply
         for (int attempt = 1; attempt <= 12; attempt++) {

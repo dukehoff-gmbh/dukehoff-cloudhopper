@@ -28,3 +28,15 @@ locals {
     "cloudhopper:target=${tagTarget}",
   ])
 }
+
+# the name of the container that answers the routes of each HTTP function, for a front proxy
+<#assign named = []>
+<#list lambdaMetaMap?values as m>
+<#if m.functionId?? && functionUnits[m.functionId]?? && !named?seq_contains(m.functionId)>
+<#assign named = named + [m.functionId]>
+output "${m.functionId}_function_name" {
+  value = scaleway_container.app["${functionUnits[m.functionId]}"].name
+}
+
+</#if>
+</#list>

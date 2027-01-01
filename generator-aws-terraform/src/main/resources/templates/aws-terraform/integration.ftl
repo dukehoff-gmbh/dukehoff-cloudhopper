@@ -55,3 +55,8 @@ resource "aws_lambda_permission" "${handlerInfo.functionId}_invoke" {
 output "${handlerInfo.functionId}_url" {
   value = "${"$"}{aws_apigatewayv2_api.main.api_endpoint}${"$"}{aws_apigatewayv2_stage.main_stage.name == "$default" ? "" : "/${"$"}{aws_apigatewayv2_stage.main_stage.name}"}${path}"
 }
+
+# the name of the Lambda function that answers the route, for a front proxy or a function URL
+output "${handlerInfo.functionId}_function_name" {
+  value = aws_lambda_function.${handlerInfo.functionId}.function_name
+}

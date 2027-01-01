@@ -191,3 +191,8 @@ resource "google_storage_bucket_object" "shared_function_archive" {
     create_before_destroy = true
   }
 }
+
+# the region of the functions, for a front proxy that names them (<function>_function_name)
+output "region" {
+  value = var.gcp_region
+}
