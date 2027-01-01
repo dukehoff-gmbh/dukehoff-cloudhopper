@@ -49,6 +49,33 @@ variable "cloudhopper_max_instances" {
   default     = null
 }
 
+# Requests an instance of a function serves at the same time. 1, the Cloud Functions default, suits
+# CPU-bound functions; functions that mostly wait for I/O need fewer instances with more. Above 1 the
+# function gets at least one vCPU, as Cloud Run requires, and its code must be thread-safe.
+variable "cloudhopper_concurrency" {
+  description = "Requests an instance of a function serves at the same time, unless cloudhopper_concurrency_by_function sets it"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.cloudhopper_concurrency >= 1 && var.cloudhopper_concurrency <= 1000
+    error_message = "cloudhopper_concurrency must be between 1 and 1000."
+  }
+}
+
+# The concurrency of single functions, by function ID (the @Function name in lower case), e.g.
+# { search = 40 }; the others get cloudhopper_concurrency
+variable "cloudhopper_concurrency_by_function" {
+  description = "Requests an instance of the function serves at the same time, by function ID (the @Function name in lower case)"
+  type        = map(number)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for n in values(var.cloudhopper_concurrency_by_function) : n >= 1 && n <= 1000])
+    error_message = "The values of cloudhopper_concurrency_by_function must be between 1 and 1000."
+  }
+}
+
 # CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
 # may send; null (the default) sends no CORS headers. See "CORS" in the docs.
 variable "cloudhopper_cors" {

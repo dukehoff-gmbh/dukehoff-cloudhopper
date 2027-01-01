@@ -117,4 +117,16 @@ class GcpGeneratedTerraformTest {
         assertTrue(scheduled.contains("resource \"google_cloudfunctions2_function\" \"scheduled\""), scheduled);
         assertTrue(scheduled.contains("google_cloudfunctions2_function.scheduled.service_config[0].uri"), scheduled);
     }
+
+    @Test
+    void theConcurrencyOfAFunctionComesFromTheDeployment() throws IOException {
+        String ping = Files.readString(ROUTES.getParent().resolve("ping_function.tf"));
+        assertTrue(ping.contains("cloudhopper_function_ping_concurrency = lookup(var.cloudhopper_concurrency_by_function, \"ping\", var.cloudhopper_concurrency)"), ping);
+        assertTrue(ping.contains("local.cloudhopper_function_ping_concurrency > 1 ? \"1\" : null"), ping);
+        String api = Files.readString(ROUTES.getParent().resolve("ping_api_apiRegistration.tf"));
+        assertTrue(api.contains("max_instance_request_concurrency = local.cloudhopper_function_ping_concurrency"), api);
+        assertTrue(api.contains("available_cpu                    = local.cloudhopper_function_ping_cpu"), api);
+        String shared = Files.readString(ROUTES.getParent().resolve("shared-resources_shared.tf"));
+        assertTrue(shared.contains("variable \"cloudhopper_concurrency_by_function\""), shared);
+    }
 }
