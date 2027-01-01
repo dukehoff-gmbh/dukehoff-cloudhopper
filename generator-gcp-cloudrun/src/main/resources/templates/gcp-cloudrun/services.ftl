@@ -286,12 +286,14 @@ output "http_service_names" {
 }
 
 <#list functionUnits as fn, u>
+# The provider can read a service back without its scaling block, as on an apply retried after a
+# quota error: the outputs then fall back to the defaults
 output "${fn}_min_instance_count" {
-  value = google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].min_instance_count
+  value = try(google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].min_instance_count, 0)
 }
 
 output "${fn}_max_instance_count" {
-  value = google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].max_instance_count
+  value = try(google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].max_instance_count, null)
 }
 
 </#list>
