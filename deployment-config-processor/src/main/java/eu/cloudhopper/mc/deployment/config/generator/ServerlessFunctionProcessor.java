@@ -344,6 +344,7 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 artifactId, version, classifier, targetDir
         );
         hinfo.setMaxInstances(fn.maxInstances());
+        hinfo.setHttpOnly(http != null && sched == null && event == null);
         List<eu.cloudhopper.mc.generator.api.QueueInfo> queues = params.stream()
                 .filter(pi -> pi.getType() == ParamType.QUEUE)
                 .map(pi -> new eu.cloudhopper.mc.generator.api.QueueInfo(pi.getName(),
