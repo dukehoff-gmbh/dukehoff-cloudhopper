@@ -72,6 +72,7 @@ resource "google_cloud_run_v2_service_iam_member" "${handlerInfo.functionId}_api
 }
 
 
+# the URL of the route: through the API Gateway, or without it the API function's own URL
 output "${handlerInfo.functionId}_url" {
-  value = "https://${"$"}{google_api_gateway_gateway.main.default_hostname}${path}"
+  value = var.cloudhopper_api_gateway ? "https://${"$"}{google_api_gateway_gateway.main[0].default_hostname}${path}" : "${"$"}{google_cloudfunctions2_function.${handlerInfo.functionId}_api.url}${path}"
 }

@@ -10,6 +10,16 @@ announced on [GitHub](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/rele
 together with the full list of changes. What is being worked on is tracked in the
 [issues](https://github.com/dukehoff-gmbh/dukehoff-cloudhopper/issues).
 
+## Unreleased
+
+New:
+
+- `gcp-terraform`: the variable `cloudhopper_api_gateway = false` creates no API Gateway, for
+  projects whose front proxy (e.g. Firebase Hosting rewrites) calls the public `<function>-api`
+  functions directly; `<function>_url` is then the function's URL. See
+  [Without the API Gateway](platforms/gcp.md#without-the-api-gateway). With the default `true`,
+  `terraform plan` shows the gateway's resources moved to index `[0]`, without changes
+
 ## 1.16
 
 **Before upgrading**, check these changes:

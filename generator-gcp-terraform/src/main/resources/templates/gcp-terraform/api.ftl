@@ -62,11 +62,14 @@ output "api_openapi_description" {
 }
 
 resource "local_file" "openapi_debug" {
+  count    = var.cloudhopper_api_gateway ? 1 : 0
   content  = local.openapi_description
   filename = "./openapi-debug.json"
 }
 
+# with cloudhopper_api_gateway = false none of the gateway's resources is created
 resource "google_api_gateway_api" "api" {
+  count    = var.cloudhopper_api_gateway ? 1 : 0
   provider = google-beta
   api_id = "${"$"}{var.cloudhopper_name_prefix}${"$"}{var.gcp_project_id}-api"
   project = var.gcp_project_id
@@ -74,8 +77,9 @@ resource "google_api_gateway_api" "api" {
 }
 
 resource "google_api_gateway_api_config" "config" {
+  count    = var.cloudhopper_api_gateway ? 1 : 0
   provider = google-beta
-  api          = google_api_gateway_api.api.api_id
+  api          = google_api_gateway_api.api[0].api_id
   project = var.gcp_project_id
 
   api_config_id = "v1"
@@ -91,11 +95,12 @@ resource "google_api_gateway_api_config" "config" {
 }
 
 resource "google_api_gateway_gateway" "main" {
+  count        = var.cloudhopper_api_gateway ? 1 : 0
   provider     = google-beta
   region       = var.gcp_region
   project = var.gcp_project_id
 
-  api_config   = google_api_gateway_api_config.config.id
+  api_config   = google_api_gateway_api_config.config[0].id
   gateway_id   = "${"$"}{var.cloudhopper_name_prefix}${"$"}{var.project_name}-${"$"}{var.environment}-gateway"
 
   depends_on   = [google_api_gateway_api_config.config]

@@ -23,7 +23,7 @@ Cloud Run instead, with services per identity and also as a native image, see
 | `function.ftl` | Terraform | Cloud Function and invoker permission |
 | `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function; the backend `deadline` is the function's `@Function(timeout)`, at most 600 seconds |
 | `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway, public (`roles/run.invoker` for `allUsers` on its Cloud Run service) |
-| `api.ftl` | Terraform | API Gateway API, config and gateway built from the operations |
+| `api.ftl` | Terraform | API Gateway API, config and gateway built from the operations; none with `cloudhopper_api_gateway = false`, see [Without the API Gateway](#without-the-api-gateway) |
 | `schedule.ftl` | Terraform | Cloud Scheduler job |
 | `queue.ftl` | Terraform | Pub/Sub topic and Eventarc trigger |
 | `storage.ftl` | Terraform | Cloud Storage bucket and Eventarc trigger |
@@ -45,6 +45,33 @@ API Gateway waits for the function as long as its `@Function(timeout)` (the
 after 15 seconds). A gateway without streaming accepts at most 600 seconds, so an
 HTTP function waits at most that long through the gateway, even with a longer
 timeout.
+
+## Without the API Gateway
+
+The HTTP functions are public on their own: every `<function>-api` Cloud Function
+answers at `https://<region>-<project>.cloudfunctions.net/<prefix><function>-api<path>`,
+and authenticated routes check the token in the function, not in the gateway. When a
+front proxy routes the requests, the gateway is not needed, for example Firebase
+Hosting rewrites (which can target Cloud Functions, but not API Gateway) or a load
+balancer with serverless network endpoint groups. Switch it off with
+
+```hcl
+cloudhopper_api_gateway = false
+```
+
+- The generated Terraform creates no API Gateway API, config or gateway, and the
+  deployer needs no API Gateway or Service Management permissions. An existing
+  gateway is destroyed by the next `terraform apply`.
+- The output `<function>_url` is the URL of the `<function>-api` function with the
+  route's path, instead of the gateway's.
+- The proxy does the routing the gateway did: it sends each route to its function,
+  with the path of the `@HttpTrigger`. A proxy that serves the functions under a
+  prefix (for example `/api/...`) must either forward that prefix and declare it in
+  the `@HttpTrigger` paths, or remove it.
+- Browser preflights go to the functions as well; with `cloudhopper_cors` they answer
+  them. A proxy on the same origin as the pages needs no CORS.
+- The timeout of a request is the function's `@Function(timeout)` and the proxy's own,
+  without the gateway's limit of 600 seconds.
 
 ## Logs
 
