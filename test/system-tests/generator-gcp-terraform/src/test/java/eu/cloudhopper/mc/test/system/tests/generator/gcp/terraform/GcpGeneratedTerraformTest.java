@@ -25,6 +25,7 @@ package eu.cloudhopper.mc.test.system.tests.generator.gcp.terraform;
  * #L%
  */
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -81,5 +82,17 @@ class GcpGeneratedTerraformTest {
         assertTrue(api.contains("name     = google_cloudfunctions2_function.ping_api.service_config[0].service"), api);
         assertTrue(api.contains("role   = \"roles/run.invoker\"\n  member = \"allUsers\""), api);
         assertTrue(!api.contains("google_cloudfunctions2_function_iam_member"), api);
+    }
+
+    @Test
+    void theApiGatewayCanBeSwitchedOff() throws IOException {
+        // a front proxy such as Firebase Hosting calls the API functions directly
+        Path gateway = ROUTES.getParent().resolve("api_api.tf");
+        String api = Files.readString(gateway);
+        // the API, its config, the gateway and the debug copy of the OpenAPI description
+        assertEquals(4, api.split("count +\\Q= var.cloudhopper_api_gateway ? 1 : 0\\E", -1).length - 1, api);
+        String ping = Files.readString(ROUTES.getParent().resolve("ping_api_apiRegistration.tf"));
+        assertTrue(ping.contains("value = var.cloudhopper_api_gateway ? \"https://${google_api_gateway_gateway.main[0].default_hostname}/pingpong\""
+                + " : \"${google_cloudfunctions2_function.ping_api.url}/pingpong\""), ping);
     }
 }

@@ -32,6 +32,15 @@ variable "cloudhopper_stats_window" {
   default     = 60
 }
 
+# The API Gateway in front of the HTTP functions. false creates no gateway: a front proxy such as
+# Firebase Hosting rewrites or a load balancer calls the public <function>-api functions directly,
+# and the <function>_url outputs are their URLs. See "Without the API Gateway" in the docs.
+variable "cloudhopper_api_gateway" {
+  description = "Create the API Gateway in front of the HTTP functions; false when a front proxy calls the functions directly"
+  type        = bool
+  default     = true
+}
+
 # CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
 # may send; null (the default) sends no CORS headers. See "CORS" in the docs.
 variable "cloudhopper_cors" {
