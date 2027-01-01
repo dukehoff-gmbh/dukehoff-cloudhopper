@@ -18,7 +18,7 @@ If you want to use Maven to deploy your functions, the archetype can optionally 
     mvn archetype:generate \
       -DarchetypeGroupId=eu.cloudhopper.mc \
       -DarchetypeArtifactId=cloudhopper-maven-archetype-core \
-      -DarchetypeVersion=1.15.0
+      -DarchetypeVersion=1.16.0
 ```
 
 ### Non-interactive (fully scripted)
@@ -27,7 +27,7 @@ If you want to use Maven to deploy your functions, the archetype can optionally 
     mvn archetype:generate \
       -DarchetypeGroupId=eu.cloudhopper.mc \
       -DarchetypeArtifactId=cloudhopper-maven-archetype-core \
-      -DarchetypeVersion=1.15.0 \
+      -DarchetypeVersion=1.16.0 \
       -DgroupId=com.example \
       -DartifactId=my-function \
       -Dversion=1.0-SNAPSHOT \
@@ -54,7 +54,7 @@ You can specify one or more `generatorIds` (comma-separated) to activate support
 |--------------------|-------------------------------------|
 | `aws-terraform`     | AWS Lambda via Terraform             |
 | `gcp-terraform`     | GCP Cloud Functions via Terraform    |
-| `gcp-cloudrun`      | Preview, not in a release yet: Google Cloud Run via Terraform, public and internal services per identity |
+| `gcp-cloudrun`      | Google Cloud Run via Terraform, public and internal services per identity |
 | `azure-terraform`   | Azure Functions via Terraform        |
 | `springboot-http`   | Local Spring Boot HTTP runtime       |
 | `knative`           | Knative service on Kubernetes (Helm chart) |
@@ -227,7 +227,7 @@ the path to your terraform executable in the pom's properties:
 ```xml
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <cloudhopper.version>1.15.0</cloudhopper.version>
+        <cloudhopper.version>1.16.0</cloudhopper.version>
         <!-- add the path to your terraform executable here -->
         <terraform.executable>terraform</terraform.executable>
         <path.extras></path.extras>
