@@ -20,7 +20,7 @@ Cloud Run instead, with services per identity and also as a native image, see
 | `handler.ftl` | Java | `HttpFunction` per function; also receives Pub/Sub and Cloud Storage events |
 | `apiIntegrationClass.ftl` | Java | Subclass that knows the route pattern of an `@HttpTrigger`, for path parameters |
 | `shared.ftl` | Terraform | Source bucket and archive; the archive's object name contains the MD5 of its content, so that a rebuilt archive is deployed also with an unchanged version |
-| `function.ftl` | Terraform | Cloud Function and invoker permission |
+| `function.ftl` | Terraform | Cloud Function and invoker permission for functions with a schedule, an event trigger or no trigger; see [One or two Cloud Functions](#one-or-two-cloud-functions) |
 | `apiIntegration.ftl` | JSON | OpenAPI operation per HTTP function; the backend `deadline` is the function's `@Function(timeout)`, at most 600 seconds |
 | `apiRegistration.ftl` | Terraform | Separate Cloud Function `<name>_api` behind the API Gateway, public (`roles/run.invoker` for `allUsers` on its Cloud Run service) |
 | `api.ftl` | Terraform | API Gateway API, config and gateway built from the operations; none with `cloudhopper_api_gateway = false`, see [Without the API Gateway](#without-the-api-gateway) |
@@ -41,12 +41,25 @@ explicit.
 ## Instances
 
 `@Function(minInstances)` and `@Function(maxInstances)` set `min_instance_count` and
-`max_instance_count` of the function and of its `<function>-api` copy. The maximum is
+`max_instance_count` of the function's Cloud Functions. The maximum is
 the cap on the cost under load: beyond it, requests wait briefly for a free instance
 and are then refused with `429`. Functions without `maxInstances` get
 `cloudhopper_max_instances`, by default `null`: the Cloud Functions default. The
 outputs `<function>_min_instance_count` and `<function>_max_instance_count` are the
 values Cloud Functions stores.
+
+## One or two Cloud Functions
+
+An HTTP function without a schedule or event trigger is deployed once: as
+`<prefix><function>-api`, behind the API Gateway (`apiRegistration.ftl`). A function
+with a schedule or an event trigger, or without any trigger, gets the Cloud
+Function `<prefix><function>` (`function.ftl`), which Cloud Scheduler, Eventarc or
+the push gateway call with a token; with an `@HttpTrigger` as well, it also gets
+`<function>-api` for its route.
+
+The outputs `<function>_direct_url`, `<function>_service_account`,
+`<function>_min_instance_count` and `<function>_max_instance_count` describe
+`<prefix><function>` where it exists, otherwise `<function>-api`.
 
 ## Long HTTP requests
 

@@ -26,6 +26,7 @@ package eu.cloudhopper.mc.test.system.tests.generator.gcp.terraform;
  */
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -102,5 +103,18 @@ class GcpGeneratedTerraformTest {
         assertTrue(ping.contains("output \"ping_function_name\" {\n  value = google_cloudfunctions2_function.ping_api.name\n}"), ping);
         String shared = Files.readString(ROUTES.getParent().resolve("shared-resources_shared.tf"));
         assertTrue(shared.contains("output \"region\" {\n  value = var.gcp_region\n}"), shared);
+    }
+
+    @Test
+    void aPureHttpFunctionIsDeployedOnlyBehindItsRoute() throws IOException {
+        String ping = Files.readString(ROUTES.getParent().resolve("ping_function.tf"));
+        assertFalse(ping.contains("resource \"google_cloudfunctions2_function\""), ping);
+        assertFalse(ping.contains("ping_invoker"), ping);
+        assertTrue(ping.contains("output \"ping_direct_url\" {\n  value = google_cloudfunctions2_function.ping_api.service_config[0].uri\n}"), ping);
+        assertTrue(ping.contains("google_cloudfunctions2_function.ping_api.service_config[0].min_instance_count"), ping);
+        // a scheduled function keeps its own deployment, which Cloud Scheduler calls
+        String scheduled = Files.readString(ROUTES.getParent().resolve("scheduled_function.tf"));
+        assertTrue(scheduled.contains("resource \"google_cloudfunctions2_function\" \"scheduled\""), scheduled);
+        assertTrue(scheduled.contains("google_cloudfunctions2_function.scheduled.service_config[0].uri"), scheduled);
     }
 }

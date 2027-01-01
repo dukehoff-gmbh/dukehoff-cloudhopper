@@ -37,6 +37,12 @@ locals {
   cloudhopper_function_${handlerInfo.functionId}_secrets = { for name, ref in local.cloudhopper_secrets : name => ref if contains([${configNames}], name) }
 }
 
+<#if handlerInfo.httpOnly>
+# An HTTP function without a schedule or event trigger: only its API function (apiRegistration)
+# is deployed, the outputs below name that one
+<#assign deployed = handlerInfo.functionId + "_api">
+<#else>
+<#assign deployed = handlerInfo.functionId>
 resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
   name        = "${"$"}{var.cloudhopper_name_prefix}${handlerInfo.functionId}"
   location    = var.gcp_region
@@ -124,20 +130,21 @@ resource "google_cloud_run_v2_service_iam_member" "${handlerInfo.functionId}_inv
   role   = "roles/run.invoker"
   member = "serviceAccount:${"$"}{var.cloudscheduler_service_account_email}"
 }
+</#if>
 
 
 output "${handlerInfo.functionId}_direct_url" {
-  value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].uri
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].uri
 }
 
 output "${handlerInfo.functionId}_service_account" {
-  value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].service_account_email
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].service_account_email
 }
 
 output "${handlerInfo.functionId}_max_instance_count" {
-  value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].max_instance_count
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].max_instance_count
 }
 
 output "${handlerInfo.functionId}_min_instance_count" {
-  value = google_cloudfunctions2_function.${handlerInfo.functionId}.service_config[0].min_instance_count
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].min_instance_count
 }

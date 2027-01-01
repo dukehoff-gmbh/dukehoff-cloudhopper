@@ -59,6 +59,7 @@ public class HandlerInfo {
     private final int timeout;
     private final int minInstances;
     private int maxInstances;
+    private boolean httpOnly;
     private final Extension[] extensions;
     private final String identity;
     private java.util.List<ConfigPropertyInfo> configProperties = java.util.List.of();
@@ -321,6 +322,21 @@ public class HandlerInfo {
      */
     public void setMaxInstances(int maxInstances) {
         this.maxInstances = maxInstances;
+    }
+
+    /**
+     * @return whether the function has an HTTP trigger and neither a schedule nor an event trigger:
+     *         targets that deploy its routes separately need no deployment of the function itself
+     */
+    public boolean isHttpOnly() {
+        return httpOnly;
+    }
+
+    /**
+     * @param httpOnly whether the function has an HTTP trigger and no other trigger
+     */
+    public void setHttpOnly(boolean httpOnly) {
+        this.httpOnly = httpOnly;
     }
 
     /**

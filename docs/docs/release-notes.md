@@ -12,6 +12,15 @@ together with the full list of changes. What is being worked on is tracked in th
 
 ## Unreleased
 
+**Before upgrading**, check this change:
+
+- `gcp-terraform`: an HTTP function without a schedule or event trigger is deployed only as
+  `<function>-api`. The next `terraform apply` deletes its Cloud Function `<function>`, which only
+  direct calls reached; `<function>_direct_url` and the other outputs of the
+  function now describe `<function>-api`. This halves the Cloud Functions, builds and
+  `minInstances` instances of such functions. See
+  [One or two Cloud Functions](platforms/gcp.md#one-or-two-cloud-functions)
+
 New:
 
 - `gcp-terraform`: the variable `cloudhopper_api_gateway = false` creates no API Gateway, for
