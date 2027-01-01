@@ -45,6 +45,9 @@ resource "azurerm_linux_function_app" "shared_function_app" {
       java_version = "21" 
     }
 
+    # cloudhopper_max_instances: the most instances each function app scales out to
+    app_scale_limit = var.cloudhopper_max_instances
+
     # App Service answers the preflights and adds the CORS headers; it allows any method and
     # header a preflight asks for, and has no settings for exposed headers or the cache time
     dynamic "cors" {

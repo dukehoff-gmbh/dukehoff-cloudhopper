@@ -49,7 +49,7 @@ variable "cloudhopper_memory_mb" {
 }
 
 variable "cloudhopper_max_instances" {
-  description = "Maximum number of instances of each service; null: the Cloud Run default"
+  description = "Maximum number of instances of each service whose functions declare no @Function(maxInstances); null: the Cloud Run default"
   type        = number
   default     = null
 }

@@ -157,6 +157,8 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
      * {@code @Function(identity)}, or empty for the default unit of the functions without one.
      */
     private final Map<String, String> functionUnits = new java.util.TreeMap<>();
+    /** The functions by ID, for the checks across the functions of a unit. */
+    private final Map<String, HandlerInfo> functions = new java.util.TreeMap<>();
     /** The description of the functions for cloudhopper-manifest.json, written in the FINALIZE phase. */
     private final ApplicationManifest manifest = new ApplicationManifest();
     private String generatorId;
@@ -216,6 +218,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
                         handlerInfo.getIdentity());
             }
             functionUnits.put(handlerInfo.getFunctionId(), unitOf(handlerInfo));
+            functions.put(handlerInfo.getFunctionId(), handlerInfo);
             manifest.addFunction(handlerInfo);
             Set<String> properties = identityConfigProperties.computeIfAbsent(handlerInfo.getIdentity(),
                     identity -> new java.util.TreeSet<>());
@@ -288,6 +291,7 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
         dataModel.put("units", new ArrayList<>(new java.util.TreeSet<>(functionUnits.values())));
         dataModel.put("functionUnits", functionUnits);
         saveFunctionUnits(configOutputDir);
+        checkUnitInstances();
         saveManifest(configOutputDir, dataModel);
         dataModel.put("buckets", new ArrayList<>(buckets.values()));
         dataModel.put("bucketAccess", bucketAccess);
@@ -540,6 +544,30 @@ public class GenericDeploymentConfigGenerator implements DeploymentConfigGenerat
      */
     protected String unitOf(HandlerInfo handlerInfo) {
         return generatorConfig != null && generatorConfig.isUnitPerIdentity() ? handlerInfo.getIdentity() : unit(handlerInfo);
+    }
+
+    /**
+     * A unit that runs several functions gets the largest minInstances and the smallest maxInstances
+     * of them: the build fails if the maximum is less than the minimum.
+     */
+    private void checkUnitInstances() {
+        // the targets that deploy a unit per identity; the others deploy each function on its own
+        if (generatorConfig == null || !generatorConfig.isUnitPerIdentity()) {
+            return;
+        }
+        Map<String, List<HandlerInfo>> byUnit = new java.util.TreeMap<>();
+        functionUnits.forEach((id, unit) -> byUnit.computeIfAbsent(unit, u -> new ArrayList<>()).add(functions.get(id)));
+        byUnit.forEach((unit, fns) -> {
+            HandlerInfo most = fns.stream().max(java.util.Comparator.comparingInt(HandlerInfo::getMinInstances)).orElseThrow();
+            fns.stream().filter(f -> f.getMaxInstances() > 0)
+                    .min(java.util.Comparator.comparingInt(HandlerInfo::getMaxInstances))
+                    .filter(least -> least.getMaxInstances() < most.getMinInstances())
+                    .ifPresent(least -> processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                            "The functions of the identity '" + unit + "' share their deployment: maxInstances = "
+                            + least.getMaxInstances() + " of " + least.getFunctionId() + " is less than minInstances = "
+                            + most.getMinInstances() + " of " + most.getFunctionId()
+                            + ". Give one of them an identity of its own, or change the limits."));
+        });
     }
 
     /** Writes META-INF/function-units.properties: function ID = unit, for the TCK bindings. */

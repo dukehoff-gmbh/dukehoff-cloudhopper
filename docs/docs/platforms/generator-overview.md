@@ -243,6 +243,7 @@ tools that compare targets, check portability or report on a deployment:
       "memory": 512,
       "timeout": 30,
       "minInstances": 0,
+      "maxInstances": 0,
       "identity": "orders",
       "triggers": [ { "type": "http", "method": "POST", "path": "/orders" } ],
       "bindings": {
@@ -262,7 +263,7 @@ tools that compare targets, check portability or report on a deployment:
 | `project`, `projectVersion`, `frameworkVersion`, `target` | the values of the [tags](#tags) |
 | `functions` | one entry per function, sorted by ID |
 | `id` | the function ID, as in the `function` tag |
-| `memory`, `timeout`, `minInstances` | from `@Function`, in MB, seconds and instances |
+| `memory`, `timeout`, `minInstances`, `maxInstances` | from `@Function`, in MB, seconds and instances; `maxInstances` 0: no limit of its own |
 | `identity` | `@Function(identity)`, empty without one |
 | `triggers` | `http` (`method`, `path`), `schedule` (`expression`, optional `timezone`), `event` (`source`: `queue` or `storage`, `name`) |
 | `bindings.tables`, `bindings.buckets` | `@Table` and `@Bucket` parameters, with `access` `read`, `write` or `readwrite` |

@@ -96,10 +96,12 @@ import eu.cloudhopper.mc.generator.generic.annotations.TemplateRegistration;
             supportedAnnotation = Function.class,
             supportedAttributes = {
                 FunctionAttribute.NAME,
-                // the service of an identity gets the largest memory, timeout and minimum of its functions
+                // the service of an identity gets the largest memory, timeout and minimum of its functions,
+                // and the smallest maximum
                 FunctionAttribute.MEMORY,
                 FunctionAttribute.TIMEOUT,
                 FunctionAttribute.MIN_INSTANCES,
+                FunctionAttribute.MAX_INSTANCES,
                 FunctionAttribute.IDENTITY
             }
         ),

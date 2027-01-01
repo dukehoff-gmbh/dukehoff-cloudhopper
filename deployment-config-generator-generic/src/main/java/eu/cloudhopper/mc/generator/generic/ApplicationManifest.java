@@ -52,6 +52,7 @@ final class ApplicationManifest {
         int memory;
         int timeout;
         int minInstances;
+        int maxInstances;
         String identity = "";
         final TreeSet<String> triggers = new TreeSet<>();
         final Map<String, String> tables = new TreeMap<>();
@@ -74,6 +75,7 @@ final class ApplicationManifest {
         entry.memory = handlerInfo.getMemory();
         entry.timeout = handlerInfo.getTimeout();
         entry.minInstances = handlerInfo.getMinInstances();
+        entry.maxInstances = handlerInfo.getMaxInstances();
         // as the identity tag: the explicit @Function(identity), empty without one
         entry.identity = handlerInfo.isSharedIdentity() ? handlerInfo.getIdentity() : "";
         handlerInfo.getTables().forEach(table -> entry.tables.merge(table.getName(), table.getAccess(),
@@ -123,6 +125,7 @@ final class ApplicationManifest {
             json.append("      \"memory\": ").append(e.memory).append(",\n");
             json.append("      \"timeout\": ").append(e.timeout).append(",\n");
             json.append("      \"minInstances\": ").append(e.minInstances).append(",\n");
+            json.append("      \"maxInstances\": ").append(e.maxInstances).append(",\n");
             json.append("      ").append(field("identity", e.identity)).append(",\n");
             json.append("      \"triggers\": ").append(array(new ArrayList<>(e.triggers))).append(",\n");
             json.append("      \"bindings\": {\n");

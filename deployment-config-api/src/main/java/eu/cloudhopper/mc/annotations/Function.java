@@ -81,6 +81,7 @@ public @interface Function {
         public static final String MEMORY = "memory";
         public static final String TIMEOUT = "timeout";
         public static final String MIN_INSTANCES = "minInstances";
+        public static final String MAX_INSTANCES = "maxInstances";
         public static final String ARCHITECTURE = "architecture";
         public static final String IDENTITY = "identity";
     }
@@ -115,6 +116,20 @@ public @interface Function {
      * @return minimum instance count
      */
     int minInstances() default 0;
+
+    /**
+     * The maximum number of instances of the function, the cap on its cost under load: requests
+     * beyond it wait or are refused by the platform. Default is 0: no limit of the function's own,
+     * the deployment's default ({@code cloudhopper_max_instances}) or the platform's. When set, it
+     * must not be less than {@link #minInstances()}.
+     * <p>
+     * On AWS it is the reserved concurrency of the Lambda function: concurrent executions, which
+     * are also taken from the account's pool. On {@code gcp-cloudrun}, the functions of an identity
+     * share a service, which gets the smallest maximum of its functions.
+     *
+     * @return maximum instance count, 0 for no limit of its own
+     */
+    int maxInstances() default 0;
 
     /**
      * The identity the function runs as, i.e. the principal its permissions are granted to:

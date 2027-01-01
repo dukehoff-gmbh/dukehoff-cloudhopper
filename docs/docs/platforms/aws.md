@@ -158,6 +158,24 @@ Lambda does not combine provisioned concurrency with SnapStart on one version, s
 with both fails the build; a [native image](#native-image) has no SnapStart and can use
 `minInstances`.
 
+## Maximum instances
+
+`@Function(maxInstances = n)` becomes the reserved concurrency of the function: at most `n`
+executions run at the same time, further requests are throttled (API Gateway answers `429`,
+SQS and EventBridge retry). Functions without it get `cloudhopper_max_instances`, by default
+`null`: unreserved, limited only by the account.
+
+```java
+@Function(name = "checkout", minInstances = 1, maxInstances = 20)
+```
+
+Reserved concurrency is taken from the account's concurrency limit, which must keep at least
+100 unreserved executions, so the sum of all reservations in the region has to fit. With
+`minInstances`, the provisioned concurrency must not exceed it; the build checks this for
+`@Function`, and `terraform apply` fails if `cloudhopper_max_instances` is less than a
+function's `minInstances`. The output `<function>_reserved_concurrency` is the value, `-1`
+when unreserved.
+
 ## Native image
 
 The functions can also run as a GraalVM native image on the Lambda custom runtime

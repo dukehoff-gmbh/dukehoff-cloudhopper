@@ -38,6 +38,16 @@ started it fails with `503 Service Unavailable`. The build notes which functions
 get more than declared; declare `@Function(memory = 256)` or more to make it
 explicit.
 
+## Instances
+
+`@Function(minInstances)` and `@Function(maxInstances)` set `min_instance_count` and
+`max_instance_count` of the function and of its `<function>-api` copy. The maximum is
+the cap on the cost under load: beyond it, requests wait briefly for a free instance
+and are then refused with `429`. Functions without `maxInstances` get
+`cloudhopper_max_instances`, by default `null`: the Cloud Functions default. The
+outputs `<function>_min_instance_count` and `<function>_max_instance_count` are the
+values Cloud Functions stores.
+
 ## Long HTTP requests
 
 API Gateway waits for the function as long as its `@Function(timeout)` (the

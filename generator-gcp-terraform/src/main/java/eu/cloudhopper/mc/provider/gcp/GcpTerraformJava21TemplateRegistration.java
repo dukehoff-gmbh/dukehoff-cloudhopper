@@ -86,6 +86,7 @@ import eu.cloudhopper.mc.annotations.ScheduledTrigger;
                         FunctionAttribute.MEMORY,
                         FunctionAttribute.TIMEOUT,
                         FunctionAttribute.MIN_INSTANCES,
+                        FunctionAttribute.MAX_INSTANCES,
                         FunctionAttribute.IDENTITY
                     }
             ),

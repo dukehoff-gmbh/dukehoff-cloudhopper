@@ -71,6 +71,7 @@ class ApplicationManifestTest {
                       "memory": 128,
                       "timeout": 30,
                       "minInstances": 1,
+                      "maxInstances": 0,
                       "identity": "",
                       "triggers": [ { "type": "event", "source": "queue", "name": "order-created" }, \
                 { "type": "schedule", "expression": "0 3 * * *", "timezone": "Europe/Berlin" } ],
@@ -86,6 +87,7 @@ class ApplicationManifestTest {
                       "memory": 512,
                       "timeout": 30,
                       "minInstances": 0,
+                      "maxInstances": 0,
                       "identity": "orders",
                       "triggers": [ { "type": "http", "method": "POST", "path": "/orders" } ],
                       "bindings": {

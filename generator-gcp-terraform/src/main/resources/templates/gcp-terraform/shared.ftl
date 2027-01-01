@@ -41,6 +41,14 @@ variable "cloudhopper_api_gateway" {
   default     = true
 }
 
+# The maximum number of instances of each function without @Function(maxInstances): the cap on its
+# cost under load. null (the default) leaves the Cloud Functions default.
+variable "cloudhopper_max_instances" {
+  description = "Maximum number of instances of each function without @Function(maxInstances); null: the Cloud Functions default"
+  type        = number
+  default     = null
+}
+
 # CORS for browsers on other origins: the origins allowed to call the HTTP routes and what they
 # may send; null (the default) sends no CORS headers. See "CORS" in the docs.
 variable "cloudhopper_cors" {

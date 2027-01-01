@@ -59,6 +59,11 @@ locals {
     internal = { for u, fs in local.cloudhopper_unit_functions : u => max(0, [for f in fs : local.cloudhopper_functions[f].min_instances if !contains(local.cloudhopper_http_functions, f)]...) }
     http     = { for u, fs in local.cloudhopper_service_functions.http : u => max(0, [for f in fs : local.cloudhopper_functions[f].min_instances]...) }
   }
+  # the smallest @Function(maxInstances) of a service's functions, otherwise cloudhopper_max_instances
+  cloudhopper_service_max_instances = {
+    internal = { for u, fs in local.cloudhopper_unit_functions : u => try(min([for f in fs : local.cloudhopper_functions[f].max_instances if local.cloudhopper_functions[f].max_instances > 0]...), var.cloudhopper_max_instances) }
+    http     = { for u, fs in local.cloudhopper_service_functions.http : u => try(min([for f in fs : local.cloudhopper_functions[f].max_instances if local.cloudhopper_functions[f].max_instances > 0]...), var.cloudhopper_max_instances) }
+  }
   cloudhopper_unit_properties = { for u, fs in local.cloudhopper_unit_functions : u => distinct(flatten([for f in fs : local.cloudhopper_functions[f].properties])) }
   cloudhopper_unit_missing_properties = { for u, fs in local.cloudhopper_unit_functions : u => [
     for name in distinct(flatten([for f in fs : local.cloudhopper_functions[f].required])) : name
@@ -134,7 +139,7 @@ resource "google_cloud_run_v2_service" "${resource}" {
 
     scaling {
       min_instance_count = local.cloudhopper_service_min_instances.${kind}[each.key]
-      max_instance_count = var.cloudhopper_max_instances
+      max_instance_count = local.cloudhopper_service_max_instances.${kind}[each.key]
     }
 
     containers {
@@ -281,8 +286,14 @@ output "http_service_names" {
 }
 
 <#list functionUnits as fn, u>
+# The provider can read a service back without its scaling block, as on an apply retried after a
+# quota error: the outputs then fall back to the defaults
 output "${fn}_min_instance_count" {
-  value = google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].min_instance_count
+  value = try(google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].min_instance_count, 0)
+}
+
+output "${fn}_max_instance_count" {
+  value = try(google_cloud_run_v2_service.<#if httpFunctions?seq_contains(fn)>cloudhopper_http<#else>cloudhopper</#if>["${u}"].template[0].scaling[0].max_instance_count, null)
 }
 
 </#list>

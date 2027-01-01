@@ -402,6 +402,17 @@ public class TestContextAws implements TestContext {
     }
 
     @Override
+    public int getDeployedMaxInstances(String functionName) {
+        usedFunctions.add(functionName.toLowerCase());
+        try (LambdaClient lambdaClient = LambdaClient.create()) {
+            // @Function(maxInstances) is the reserved concurrency of the function
+            Integer reserved = lambdaClient.getFunctionConcurrency(r -> r
+                    .functionName(namePrefix + functionName.toLowerCase())).reservedConcurrentExecutions();
+            return reserved == null ? 0 : reserved;
+        }
+    }
+
+    @Override
     public String getDeployedIdentity(String functionName) {
         try (LambdaClient lambdaClient = LambdaClient.create()) {
             return lambdaClient.getFunctionConfiguration(GetFunctionConfigurationRequest.builder()

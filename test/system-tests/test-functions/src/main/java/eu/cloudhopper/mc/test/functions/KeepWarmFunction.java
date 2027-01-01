@@ -28,12 +28,13 @@ package eu.cloudhopper.mc.test.functions;
 import eu.cloudhopper.mc.annotations.Function;
 
 /**
- * Keeps one instance warm on targets that support {@code minInstances}; the build of the other
- * targets warns that the attribute is ignored.
+ * Keeps one instance warm on targets that support {@code minInstances}, and allows at most ten on
+ * targets that support {@code maxInstances}; the build of the other targets warns that the
+ * attributes are ignored.
  */
 public class KeepWarmFunction {
 
-    @Function(name = "mininstances", minInstances = 1)
+    @Function(name = "mininstances", minInstances = 1, maxInstances = 10)
     public String keepWarm() {
         return "warm";
     }
