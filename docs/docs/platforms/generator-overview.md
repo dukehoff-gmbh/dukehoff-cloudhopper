@@ -312,6 +312,33 @@ The token is sent as `Authorization: Bearer`, only over HTTPS (plain HTTP only t
 `localhost`, for local tests), and redirects are not followed. Without a URL the
 goal does nothing, so it can stay in a build that runs on machines without one.
 
+## Behind a front proxy
+
+A front proxy that routes requests to the functions, such as Firebase Hosting
+rewrites, a load balancer, API Management or CloudFront, needs the platform name of
+the function that answers a route. The names are built from `cloudhopper_name_prefix`,
+the project and the identity, partly shortened with a hash, so read them from the
+Terraform outputs instead of rebuilding them. Every HTTP function has the output
+`<function>_function_name`:
+
+| Target | `<function>_function_name` | Also |
+|---|---|---|
+| `gcp-terraform` | the Cloud Function `<prefix><function>-api` | `region` |
+| `gcp-cloudrun` | the public Cloud Run service of the function's identity | `region` |
+| `aws-terraform` | the Lambda function | |
+| `azure-terraform` | the function `<function>_api` in the function app | `<function>_function_app_name` |
+| `scaleway-terraform` | the public container of the function's identity | |
+
+For example, a Firebase Hosting rewrite for `gcp-terraform`, generated after
+`terraform apply`:
+
+```json
+{ "source": "/pingpong", "function": { "functionId": "<ping_function_name>", "region": "<region>" } }
+```
+
+The path the proxy forwards must be the path of the `@HttpTrigger`. On
+`gcp-terraform`, see also [Without the API Gateway](gcp.md#without-the-api-gateway).
+
 ## CORS
 
 A browser page on another origin may call the HTTP routes only if the responses allow its

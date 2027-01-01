@@ -19,6 +19,11 @@ New:
   functions directly; `<function>_url` is then the function's URL. See
   [Without the API Gateway](platforms/gcp.md#without-the-api-gateway). With the default `true`,
   `terraform plan` shows the gateway's resources moved to index `[0]`, without changes
+- Every HTTP function has the Terraform output `<function>_function_name`, the platform name
+  of what answers its route (Cloud Function, Cloud Run service, Lambda function, Azure function,
+  Scaleway container), for front proxies; `gcp-terraform` also outputs `region`, and
+  `azure-terraform` `<function>_function_app_name`. See
+  [Behind a front proxy](platforms/generator-overview.md#behind-a-front-proxy)
 
 ## 1.16
 

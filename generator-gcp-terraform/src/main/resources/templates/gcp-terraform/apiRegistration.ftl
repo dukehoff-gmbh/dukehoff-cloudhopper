@@ -76,3 +76,9 @@ resource "google_cloud_run_v2_service_iam_member" "${handlerInfo.functionId}_api
 output "${handlerInfo.functionId}_url" {
   value = var.cloudhopper_api_gateway ? "https://${"$"}{google_api_gateway_gateway.main[0].default_hostname}${path}" : "${"$"}{google_cloudfunctions2_function.${handlerInfo.functionId}_api.url}${path}"
 }
+
+# the name of the Cloud Function that answers the route, for a front proxy such as Firebase
+# Hosting rewrites; the region is the output "region"
+output "${handlerInfo.functionId}_function_name" {
+  value = google_cloudfunctions2_function.${handlerInfo.functionId}_api.name
+}

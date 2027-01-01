@@ -64,6 +64,8 @@ cloudhopper_api_gateway = false
   gateway is destroyed by the next `terraform apply`.
 - The output `<function>_url` is the URL of the `<function>-api` function with the
   route's path, instead of the gateway's.
+- The outputs `<function>_function_name` and `region` name the function for the proxy,
+  see [Behind a front proxy](generator-overview.md#behind-a-front-proxy).
 - The proxy does the routing the gateway did: it sends each route to its function,
   with the path of the `@HttpTrigger`. A proxy that serves the functions under a
   prefix (for example `/api/...`) must either forward that prefix and declare it in

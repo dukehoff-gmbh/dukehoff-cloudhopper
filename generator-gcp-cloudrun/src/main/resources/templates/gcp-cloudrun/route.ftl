@@ -3,3 +3,9 @@
 output "${handlerInfo.functionId}_url" {
   value = "${"$"}{google_cloud_run_v2_service.cloudhopper_http["${unit}"].uri}${path}"
 }
+
+# the name of the Cloud Run service that answers the route, for a front proxy such as Firebase
+# Hosting rewrites; the region is the output "region"
+output "${handlerInfo.functionId}_function_name" {
+  value = google_cloud_run_v2_service.cloudhopper_http["${unit}"].name
+}

@@ -95,4 +95,12 @@ class GcpGeneratedTerraformTest {
         assertTrue(ping.contains("value = var.cloudhopper_api_gateway ? \"https://${google_api_gateway_gateway.main[0].default_hostname}/pingpong\""
                 + " : \"${google_cloudfunctions2_function.ping_api.url}/pingpong\""), ping);
     }
+
+    @Test
+    void aProxyFindsTheFunctionOfARoute() throws IOException {
+        String ping = Files.readString(ROUTES.getParent().resolve("ping_api_apiRegistration.tf"));
+        assertTrue(ping.contains("output \"ping_function_name\" {\n  value = google_cloudfunctions2_function.ping_api.name\n}"), ping);
+        String shared = Files.readString(ROUTES.getParent().resolve("shared-resources_shared.tf"));
+        assertTrue(shared.contains("output \"region\" {\n  value = var.gcp_region\n}"), shared);
+    }
 }
