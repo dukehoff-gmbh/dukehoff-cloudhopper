@@ -240,4 +240,23 @@ public class HandlerGeneratorTest {
             assertTrue(source.contains(line), line + " missing:\n" + source);
         }
     }
+
+    @Test
+    public void testGenerateHandlerFile_RequestParamsWithDefaults() {
+        List<ParamInfo> params = List.of(
+                new ParamInfo(QUERY, "limit", "int", "limit", "20"),
+                new ParamInfo(QUERY, "sort", "java.lang.String", "sort", "name"),
+                new ParamInfo(HEADER, "X-Dry-Run", "java.lang.Boolean", "dryRun", "false"),
+                new ParamInfo(QUERY, "page", "int", "page"));
+        MethodHandlerInfo info = new MethodHandlerInfo("com.example", "Foo_defaults_Handler", "com.example.Foo", "foo",
+                "java.lang.Void", "java.lang.Void", params);
+        String source = HandlerGenerator.generateHandlerFile(info).toString();
+        for (String line : List.of(
+                "int limit = ParamConverters.requireInt(_query, \"limit\", \"20\");",
+                "String sort = ParamConverters.toString(_query, \"sort\", \"name\");",
+                "Boolean dryRun = ParamConverters.toBoolean(_headers, \"X-Dry-Run\", \"false\");",
+                "int page = ParamConverters.requireInt(_query, \"page\");")) {
+            assertTrue(source.contains(line), line + " missing:\n" + source);
+        }
+    }
 }

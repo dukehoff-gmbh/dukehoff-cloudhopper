@@ -47,18 +47,22 @@ public class HttpParamCompatibilityTest implements FeatureAwareTest {
     public void run(TestContext context) throws Exception {
         String url = context.getHttpUrl("checkParams");
 
-        HttpClientHelper.HttpResponse ok = call(url + "?limit=2147483647&flag=TRUE", Map.of("X-Cloudhopper-Ratio", "0.5"));
+        HttpClientHelper.HttpResponse ok = call(url + "?limit=2147483647&flag=TRUE&page=3",
+                Map.of("X-Cloudhopper-Ratio", "0.5", "X-Cloudhopper-Mode", "exact"));
         Assert.assertEquals(200, ok.getStatusCode());
-        Assert.assertEquals("\"2147483647:true:0.5\"", ok.getBody());
+        Assert.assertEquals("\"2147483647:true:0.5:3:exact\"", ok.getBody());
+        // absent: without a default null, with one the default (page = 1, mode = fast)
         ok = call(url + "?limit=-1", Map.of());
         Assert.assertEquals(200, ok.getStatusCode());
-        Assert.assertEquals("\"-1:null:null\"", ok.getBody());
+        Assert.assertEquals("\"-1:null:null:1:fast\"", ok.getBody());
 
         badRequest(url + "?limit=abc", Map.of(), "limit", "abc");
         badRequest(url + "?limit=2147483648", Map.of(), "limit", "2147483648");
         badRequest(url, Map.of(), "limit", null);
         badRequest(url + "?limit=1&flag=yes", Map.of(), "flag", "yes");
         badRequest(url + "?limit=1", Map.of("X-Cloudhopper-Ratio", "half"), "X-Cloudhopper-Ratio", "half");
+        // present but empty is not absent: invalid for a number, also with a default
+        badRequest(url + "?limit=1&page=", Map.of(), "page", null);
     }
 
     private static HttpClientHelper.HttpResponse call(String url, Map<String, String> headers) throws Exception {

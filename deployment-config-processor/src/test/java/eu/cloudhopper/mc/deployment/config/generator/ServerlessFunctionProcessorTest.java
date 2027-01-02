@@ -1134,4 +1134,44 @@ public class ServerlessFunctionProcessorTest {
         };
         return (CloudRequestHandler<I, O>) loader.loadClass(handlerClass).getDeclaredConstructor().newInstance();
     }
+
+    @Test
+    public void aRequestParameterDefaultMustConvertToItsType() {
+        String[][] cases = {
+            {"@QueryParam(value=\"limit\", defaultValue=\"abc\") int limit",
+                "@QueryParam(defaultValue = \"abc\") of parameter 'limit' is not a valid int"},
+            {"@HeaderParam(value=\"X-Dry-Run\", defaultValue=\"yes\") Boolean dryRun",
+                "@HeaderParam(defaultValue = \"yes\") of parameter 'dryRun' is not a valid java.lang.Boolean"},
+        };
+        for (String[] c : cases) {
+            Compilation compilation = javac()
+                    .withProcessors(new ServerlessFunctionProcessor())
+                    .compile(JavaFileObjects.forSourceString("com.example.Search", ""
+                            + "package com.example;\n"
+                            + "import eu.cloudhopper.mc.annotations.*;\n"
+                            + "public class Search {\n"
+                            + "  @Function(name=\"search\")\n  @HttpTrigger(method=\"GET\", path=\"/search\")\n"
+                            + "  public String search(" + c[0] + ") { return \"\"; }\n"
+                            + "}\n"));
+            assertThat(compilation).hadErrorContaining(c[1]);
+        }
+    }
+
+    @Test
+    public void validRequestParameterDefaultsCompile() {
+        Compilation compilation = javac()
+                .withProcessors(new ServerlessFunctionProcessor())
+                .compile(JavaFileObjects.forSourceString("com.example.Search", ""
+                        + "package com.example;\n"
+                        + "import eu.cloudhopper.mc.annotations.*;\n"
+                        + "public class Search {\n"
+                        + "  @Function(name=\"search\")\n  @HttpTrigger(method=\"GET\", path=\"/search\")\n"
+                        + "  public String search(@QueryParam(value=\"limit\", defaultValue=\"20\") int limit,\n"
+                        + "      @QueryParam(value=\"available\", defaultValue=\"false\") boolean available,\n"
+                        + "      @QueryParam(value=\"sort\", defaultValue=\"\") String sort,\n"
+                        + "      @HeaderParam(value=\"X-Ratio\", defaultValue=\"0.5\") Double ratio,\n"
+                        + "      @QueryParam(\"category\") String category) { return \"\"; }\n"
+                        + "}\n"));
+        assertThat(compilation).succeeded();
+    }
 }

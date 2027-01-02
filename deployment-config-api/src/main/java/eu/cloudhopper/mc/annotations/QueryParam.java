@@ -52,4 +52,20 @@ public @interface QueryParam {
      * @return the query parameter name, or {@code ""} to use the parameter name
      */
     String value() default "";
+
+    /**
+     * The value of {@link #defaultValue()} that means "no default". Without a default, an absent
+     * parameter of a primitive type is answered with 400, one of a reference type is {@code null}.
+     */
+    String NO_DEFAULT = "eu.cloudhopper.mc.annotations.no-default";
+
+    /**
+     * The value used when the request has no such query parameter, converted like a value of the
+     * request; the build fails if it cannot be converted to the parameter's type. A parameter that
+     * is present but empty ({@code ?limit=}) is not absent: it is the empty string, and invalid for
+     * numbers and booleans (400).
+     *
+     * @return the default, or {@link #NO_DEFAULT}
+     */
+    String defaultValue() default NO_DEFAULT;
 }

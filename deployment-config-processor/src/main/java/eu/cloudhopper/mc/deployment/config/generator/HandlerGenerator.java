@@ -55,7 +55,7 @@ public class HandlerGenerator {
         private final String name;      // e.g. path/query/header key
         private final String typeName;  // fully-qualified Java type
         private final String varName;   // local variable name in generated code
-        private final String defaultValue; // CONFIG: @ConfigProperty(defaultValue); QUEUE: @Queue(existing); BUCKET, TABLE: access:existing
+        private final String defaultValue; // CONFIG: @ConfigProperty(defaultValue); QUERY, HEADER: the default or null; QUEUE: @Queue(existing); BUCKET, TABLE: access:existing
 
         public ParamInfo(ParamType type, String name, String typeName, String varName) {
             this(type, name, typeName, varName, null);
@@ -207,12 +207,18 @@ public class HandlerGenerator {
     /**
      * Reads a path, query or header parameter from the request's map. Strings are taken as they
      * are; other types go through {@code ParamConverters}, which answers 400 for an invalid value
-     * and, for a primitive type, for a missing one.
+     * and, for a primitive type, for a missing one. With a default, an absent value is the default.
      */
     private static void addRequestParam(MethodSpec.Builder methodBuilder, ParamInfo p, String map, String annotation) {
         String typeName = p.getTypeName();
+        ClassName converters = ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters");
         if ("java.lang.String".equals(typeName)) {
-            methodBuilder.addStatement("$T $L = $L.get($S)", toTypeName(typeName), p.getVarName(), map, p.getName());
+            if (p.getDefaultValue() != null) {
+                methodBuilder.addStatement("$T $L = $T.toString($L, $S, $S)", toTypeName(typeName), p.getVarName(),
+                        converters, map, p.getName(), p.getDefaultValue());
+            } else {
+                methodBuilder.addStatement("$T $L = $L.get($S)", toTypeName(typeName), p.getVarName(), map, p.getName());
+            }
             return;
         }
         String conv = switch (typeName) {
@@ -226,8 +232,13 @@ public class HandlerGenerator {
             case "boolean" -> "requireBoolean";
             default -> throw new IllegalArgumentException("Unsupported " + annotation + " type: " + typeName);
         };
-        methodBuilder.addStatement("$T $L = $T.$L($L, $S)", toTypeName(typeName), p.getVarName(),
-                ClassName.get("eu.cloudhopper.mc.runtime", "ParamConverters"), conv, map, p.getName());
+        if (p.getDefaultValue() != null) {
+            methodBuilder.addStatement("$T $L = $T.$L($L, $S, $S)", toTypeName(typeName), p.getVarName(),
+                    converters, conv, map, p.getName(), p.getDefaultValue());
+        } else {
+            methodBuilder.addStatement("$T $L = $T.$L($L, $S)", toTypeName(typeName), p.getVarName(),
+                    converters, conv, map, p.getName());
+        }
     }
 
     /**

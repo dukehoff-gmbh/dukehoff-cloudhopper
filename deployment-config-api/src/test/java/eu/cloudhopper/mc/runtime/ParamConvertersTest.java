@@ -79,4 +79,28 @@ class ParamConvertersTest {
         assertEquals(400, e.getStatus());
         assertEquals(message, e.getMessage());
     }
+
+    @Test
+    void anAbsentParameterGetsItsDefaultAndAPresentOneItsValue() {
+        Map<String, String> q = Map.of("limit", "5", "empty", "");
+        assertEquals(5, ParamConverters.requireInt(q, "limit", "20"));
+        assertEquals(20, ParamConverters.requireInt(q, "other", "20"));
+        assertEquals(Boolean.FALSE, ParamConverters.toBoolean(q, "other", "false"));
+        assertEquals("all", ParamConverters.toString(q, "other", "all"));
+        // present but empty is not absent: the empty string, invalid for numbers
+        assertEquals("", ParamConverters.toString(q, "empty", "all"));
+        HttpStatusException e = assertThrows(HttpStatusException.class, () -> ParamConverters.requireInt(q, "empty", "20"));
+        assertEquals(400, e.getStatus());
+    }
+
+    @Test
+    void theBuildChecksADefaultWithTheRulesOfTheRequest() {
+        assertTrue(ParamConverters.converts("int", "20"));
+        assertTrue(ParamConverters.converts("java.lang.Boolean", "TRUE"));
+        assertTrue(ParamConverters.converts("java.lang.String", ""));
+        assertFalse(ParamConverters.converts("int", "abc"));
+        assertFalse(ParamConverters.converts("long", ""));
+        assertFalse(ParamConverters.converts("boolean", "yes"));
+        assertFalse(ParamConverters.converts("java.lang.Double", "1,5"));
+    }
 }
