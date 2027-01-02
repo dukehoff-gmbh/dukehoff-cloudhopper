@@ -40,6 +40,9 @@ New:
   (the variable existed there), on `azure-terraform` `app_scale_limit` of each function app.
   The manifest has `maxInstances` next to `minInstances`. See
   [Writing functions](guides/writing-functions.md)
+- `gcp-terraform`: concurrent requests per instance with the variables `cloudhopper_concurrency`
+  (default `1`, as before) and `cloudhopper_concurrency_by_function`; above 1 a function gets at
+  least one vCPU. See [Concurrent requests](platforms/gcp.md#concurrent-requests)
 
 ## 1.16
 

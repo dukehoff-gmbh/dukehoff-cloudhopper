@@ -96,6 +96,18 @@ public interface CapabilityAwareTest extends FeatureAwareTest {
     String ENDPOINT_ISOLATION = "endpoint-isolation";
 
     /**
+     * An instance of a function serves several requests at the same time, set per function in
+     * the deployment (gcp-terraform: {@code cloudhopper_concurrency_by_function}): the binding
+     * deploys the function {@code ping} with {@link #TCK_CONCURRENCY};
+     * {@link TestContext#getDeployedConcurrency} and {@link TestContext#getDeployedCpu} read what
+     * the platform stores.
+     */
+    String REQUEST_CONCURRENCY = "request-concurrency";
+
+    /** The concurrency of the function {@code ping} with {@link #REQUEST_CONCURRENCY}. */
+    int TCK_CONCURRENCY = 10;
+
+    /**
      * @return the capabilities the test needs, e.g. {@link #SECRETS}
      */
     List<String> requiredCapabilities();

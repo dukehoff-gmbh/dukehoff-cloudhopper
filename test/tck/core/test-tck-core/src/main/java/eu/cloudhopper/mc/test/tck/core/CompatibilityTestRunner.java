@@ -69,6 +69,7 @@ public class CompatibilityTestRunner {
                 new HttpHeaderParamCompatibilityTest(),
                 new HttpStatusCompatibilityTest(),
                 new HttpLongRequestCompatibilityTest(),
+                new RequestConcurrencyCompatibilityTest(),
                 new EndpointIsolationCompatibilityTest(),
                 new HttpAuthenticationCompatibilityTest(),
                 new HttpGenericBodyCompatibilityTest(),

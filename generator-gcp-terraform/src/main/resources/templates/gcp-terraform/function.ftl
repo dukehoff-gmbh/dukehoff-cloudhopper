@@ -34,6 +34,10 @@ locals {
     ${t.nameEnvironmentName} = local.cloudhopper_table_${t.id}
 </#list>
   }, local.cloudhopper_cors_environment, { for name, value in local.cloudhopper_config : upper(replace(name, "/[^A-Za-z0-9]/", "_")) => value if contains([${configNames}], name) })
+  # the requests an instance serves at the same time; above 1 Cloud Run requires one vCPU or more,
+  # which Cloud Functions gives from 2 GB of memory on
+  cloudhopper_function_${handlerInfo.functionId}_concurrency = lookup(var.cloudhopper_concurrency_by_function, "${handlerInfo.functionId}", var.cloudhopper_concurrency)
+  cloudhopper_function_${handlerInfo.functionId}_cpu         = <#if handlerInfo.memory lt 2048>local.cloudhopper_function_${handlerInfo.functionId}_concurrency > 1 ? "1" : null<#else>null</#if>
   cloudhopper_function_${handlerInfo.functionId}_secrets = { for name, ref in local.cloudhopper_secrets : name => ref if contains([${configNames}], name) }
 }
 
@@ -74,6 +78,9 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}" {
     min_instance_count = ${handlerInfo.minInstances?c}
     # @Function(maxInstances), otherwise cloudhopper_max_instances; null: the Cloud Functions default
     max_instance_count = <#if handlerInfo.maxInstances gt 0>${handlerInfo.maxInstances?c}<#else>var.cloudhopper_max_instances</#if>
+    # cloudhopper_concurrency(_by_function); null CPU: the default of the memory size
+    max_instance_request_concurrency = local.cloudhopper_function_${handlerInfo.functionId}_concurrency
+    available_cpu                    = local.cloudhopper_function_${handlerInfo.functionId}_cpu
     environment_variables = local.cloudhopper_function_${handlerInfo.functionId}_environment
 <#if configNames?has_content>
 
@@ -143,6 +150,14 @@ output "${handlerInfo.functionId}_service_account" {
 
 output "${handlerInfo.functionId}_max_instance_count" {
   value = google_cloudfunctions2_function.${deployed}.service_config[0].max_instance_count
+}
+
+output "${handlerInfo.functionId}_max_request_concurrency" {
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].max_instance_request_concurrency
+}
+
+output "${handlerInfo.functionId}_available_cpu" {
+  value = google_cloudfunctions2_function.${deployed}.service_config[0].available_cpu
 }
 
 output "${handlerInfo.functionId}_min_instance_count" {

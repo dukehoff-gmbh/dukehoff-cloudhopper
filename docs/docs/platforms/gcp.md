@@ -48,6 +48,35 @@ and are then refused with `429`. Functions without `maxInstances` get
 outputs `<function>_min_instance_count` and `<function>_max_instance_count` are the
 values Cloud Functions stores.
 
+## Concurrent requests
+
+An instance of a Cloud Function serves one request at a time by default. Functions that
+mostly wait for databases or other services need far fewer instances, and fewer cold
+starts, when an instance serves several requests at once:
+
+```hcl
+cloudhopper_concurrency             = 1
+cloudhopper_concurrency_by_function = { search = 40, getplayer = 20 }
+```
+
+- `cloudhopper_concurrency` (default `1`) applies to every function;
+  `cloudhopper_concurrency_by_function` sets single functions, keyed by the function ID
+  (the `@Function` name in lower case). It is deployment configuration, not an
+  annotation: the right value depends on the memory and the load, which differ between
+  environments.
+- Both set `max_instance_request_concurrency` of the function's Cloud Functions. Above 1
+  a function with less than 2048 MB gets `available_cpu = "1"`, since Cloud Run needs at
+  least one vCPU for more than one request; with 2048 MB or more Cloud Functions gives
+  that already.
+- The function's code then runs for several requests at once in one JVM: it must be
+  thread-safe, e.g. no request data in fields. The Cloudhopper runtime already serves
+  concurrent requests on `gcp-cloudrun`.
+- The requests of an instance share its `@Function(memory)`: size it for the
+  concurrent load. CPU-bound functions are best left at 1.
+
+The outputs `<function>_max_request_concurrency` and `<function>_available_cpu` are
+the values Cloud Functions stores.
+
 ## One or two Cloud Functions
 
 An HTTP function without a schedule or event trigger is deployed once: as

@@ -111,6 +111,28 @@ public interface TestContext {
     }
 
     /**
+     * The requests an instance of a deployed function serves at the same time, as the platform
+     * reports it after the deployment.
+     *
+     * @param functionName the function ID, the {@code @Function} name in lower case
+     * @return the maximum concurrent requests per instance
+     */
+    default int getDeployedConcurrency(String functionName) {
+        throw new UnsupportedOperationException("This binding cannot read the concurrency of a function");
+    }
+
+    /**
+     * The vCPUs of an instance of a deployed function, as the platform reports it after the
+     * deployment.
+     *
+     * @param functionName the function ID, the {@code @Function} name in lower case
+     * @return the vCPUs of an instance
+     */
+    default double getDeployedCpu(String functionName) {
+        throw new UnsupportedOperationException("This binding cannot read the CPU of a function");
+    }
+
+    /**
      * The vendor extensions ({@code @Extension} keys) this target applies; tests of other
      * extensions are skipped.
      *

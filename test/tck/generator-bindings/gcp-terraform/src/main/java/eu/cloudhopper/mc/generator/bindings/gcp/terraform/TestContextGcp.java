@@ -302,6 +302,26 @@ public class TestContextGcp implements TestContext {
     }
 
     @Override
+    public int getDeployedConcurrency(String functionName) {
+        usedFunctions.add(functionName);
+        try {
+            return Integer.parseInt(TerraformUtil.getOutputString(terraformDir, functionName + "_max_request_concurrency").trim());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to read max_instance_request_concurrency of " + functionName + " from the Terraform output", e);
+        }
+    }
+
+    @Override
+    public double getDeployedCpu(String functionName) {
+        usedFunctions.add(functionName);
+        try {
+            return Double.parseDouble(TerraformUtil.getOutputString(terraformDir, functionName + "_available_cpu").trim());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to read available_cpu of " + functionName + " from the Terraform output", e);
+        }
+    }
+
+    @Override
     public java.util.Set<String> supportedCapabilities() {
         return java.util.Set.of(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.LONG_HTTP_REQUESTS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.BINARY_REQUEST_BODIES,
@@ -309,7 +329,8 @@ public class TestContextGcp implements TestContext {
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PROJECT_TERRAFORM_CONFIG,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PLATFORM_PERMISSIONS,
                 eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.CORS,
-                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PUSH);
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.PUSH,
+                eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.REQUEST_CONCURRENCY);
     }
 
     @Override
@@ -582,6 +603,9 @@ public class TestContextGcp implements TestContext {
             // always running: no cold start of the gateway during the test
             environment.put("TF_VAR_cloudhopper_push_gateway_min_instances", "1");
         }
+        // ping serves several requests per instance (RequestConcurrencyCompatibilityTest)
+        environment.put("TF_VAR_cloudhopper_concurrency_by_function", "{ping = "
+                + eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.TCK_CONCURRENCY + "}");
         environment.put("TF_VAR_tck_secret", eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET);
         environment.put("TF_VAR_cloudhopper_secrets", "{\"" + eu.cloudhopper.mc.test.tck.api.TckConfiguration.SECRET_PROPERTY
                 + "\" = \"cloudhopper-tck-secret\"}");

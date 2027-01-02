@@ -28,6 +28,9 @@ resource "google_cloudfunctions2_function" "${handlerInfo.functionId}_api" {
     min_instance_count = ${handlerInfo.minInstances?c}
     # @Function(maxInstances), otherwise cloudhopper_max_instances; null: the Cloud Functions default
     max_instance_count = <#if handlerInfo.maxInstances gt 0>${handlerInfo.maxInstances?c}<#else>var.cloudhopper_max_instances</#if>
+    # cloudhopper_concurrency(_by_function); null CPU: the default of the memory size
+    max_instance_request_concurrency = local.cloudhopper_function_${handlerInfo.functionId}_concurrency
+    available_cpu                    = local.cloudhopper_function_${handlerInfo.functionId}_cpu
     # the same environment as the function itself (function.ftl)
     environment_variables = local.cloudhopper_function_${handlerInfo.functionId}_environment
 <#if handlerInfo.configProperties?has_content>

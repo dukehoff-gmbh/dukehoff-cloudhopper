@@ -175,6 +175,8 @@ public class TestContextGcpCloudRun extends TestContextGcp {
     public java.util.Set<String> supportedCapabilities() {
         java.util.Set<String> capabilities = new java.util.HashSet<>(super.supportedCapabilities());
         capabilities.add(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.ENDPOINT_ISOLATION);
+        // one concurrency for every service (cloudhopper_concurrency), none per function
+        capabilities.remove(eu.cloudhopper.mc.test.tck.api.CapabilityAwareTest.REQUEST_CONCURRENCY);
         return capabilities;
     }
 
