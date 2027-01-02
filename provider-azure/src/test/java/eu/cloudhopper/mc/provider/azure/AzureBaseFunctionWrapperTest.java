@@ -51,6 +51,26 @@ class AzureBaseFunctionWrapperTest {
                 });
     }
 
+    private static HttpRequestMessage<?> request(String pathAndQuery, Map<String, String> hostQuery) {
+        return (HttpRequestMessage<?>) Proxy.newProxyInstance(AzureBaseFunctionWrapperTest.class.getClassLoader(),
+                new Class<?>[]{HttpRequestMessage.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "getUri" -> URI.create("https://app.azurewebsites.net" + pathAndQuery);
+                    case "getQueryParameters" -> hostQuery;
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    @Test
+    void anEmptyQueryParameterTheHostDroppedIsEmptyNotAbsent() {
+        // the Functions host passes ?limit=1&page=&flag as {limit=1}
+        assertEquals(Map.of("limit", "1", "page", "", "flag", "", "a b", ""),
+                AzureBaseFunctionWrapper.queryParams(
+                        request("/api/params?limit=1&page=&flag&a%20b=&", Map.of("limit", "1"))));
+        assertEquals(Map.of("limit", "1"),
+                AzureBaseFunctionWrapper.queryParams(request("/api/params?limit=1", Map.of("limit", "1"))));
+        assertEquals(Map.of(), AzureBaseFunctionWrapper.queryParams(request("/api/params", Map.of())));
+    }
+
     @Test
     void extractsPathParameters() {
         assertEquals(Map.of("id", "42"),

@@ -71,8 +71,12 @@ final class SmokeClientGenerator {
     private static final ClassName LINKED_HASH_MAP = ClassName.get("java.util", "LinkedHashMap");
     private static final String HTTP_RESPONSE = "eu.cloudhopper.mc.runtime.HttpResponse";
 
-    /** A parameter of the client method. */
-    record Param(ParamType type, String name, TypeMirror javaType, String variable) {
+    /**
+     * A parameter of the client method.
+     *
+     * @param defaultValue the default of a query or header parameter, {@code null} without one
+     */
+    record Param(ParamType type, String name, TypeMirror javaType, String variable, String defaultValue) {
     }
 
     /**
@@ -157,7 +161,13 @@ final class SmokeClientGenerator {
         Set<String> variables = new HashSet<>();
         for (Param p : fn.params()) {
             String variable = unique(SourceVersion.isName(p.variable()) ? p.variable() : "arg", variables);
-            method.addParameter(ParameterSpec.builder(TypeName.get(p.javaType()), variable).build());
+            TypeName javaType = TypeName.get(p.javaType());
+            if (p.defaultValue() != null) {
+                // null leaves the parameter out: the function gets its default
+                javaType = javaType.box();
+                method.addJavadoc("@param $L {@code null} for the default {@code $L}\n", variable, p.defaultValue());
+            }
+            method.addParameter(ParameterSpec.builder(javaType, variable).build());
             switch (p.type()) {
                 case PATH -> pathParams.addStatement("pathParams.put($S, $L)", p.name(), variable);
                 case QUERY -> query.addStatement("query.put($S, $L)", p.name(), variable);

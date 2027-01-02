@@ -43,6 +43,10 @@ New:
 - `gcp-terraform`: concurrent requests per instance with the variables `cloudhopper_concurrency`
   (default `1`, as before) and `cloudhopper_concurrency_by_function`; above 1 a function gets at
   least one vCPU. See [Concurrent requests](platforms/gcp.md#concurrent-requests)
+- `@QueryParam(defaultValue)` and `@HeaderParam(defaultValue)`: the value of an absent parameter,
+  checked against the parameter's type at build time. A present but empty parameter stays the
+  empty string (400 for numbers and booleans). See
+  [Binding request data](guides/writing-functions.md#binding-request-data)
 
 ## 1.16
 

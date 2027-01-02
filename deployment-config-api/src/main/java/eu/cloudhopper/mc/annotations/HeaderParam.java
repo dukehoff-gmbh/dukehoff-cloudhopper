@@ -53,4 +53,19 @@ public @interface HeaderParam {
      * @return the header name
      */
     String value();
+
+    /**
+     * The value of {@link #defaultValue()} that means "no default", the same as
+     * {@link QueryParam#NO_DEFAULT}.
+     */
+    String NO_DEFAULT = QueryParam.NO_DEFAULT;
+
+    /**
+     * The value used when the request has no such header, converted like a value of the request;
+     * the build fails if it cannot be converted to the parameter's type. A header that is present
+     * but empty is not absent: it is the empty string, and invalid for numbers and booleans (400).
+     *
+     * @return the default, or {@link #NO_DEFAULT}
+     */
+    String defaultValue() default NO_DEFAULT;
 }

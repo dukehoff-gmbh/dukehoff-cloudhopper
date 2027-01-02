@@ -45,7 +45,9 @@ public class ParamFunction {
     )
     @Function(name = "checkParams", identity = "tck-shared")
     public String checkParams(@QueryParam("limit") int limit, @QueryParam("flag") Boolean flag,
-                              @HeaderParam("X-Cloudhopper-Ratio") Double ratio) {
-        return limit + ":" + flag + ":" + ratio;
+                              @HeaderParam("X-Cloudhopper-Ratio") Double ratio,
+                              @QueryParam(value = "page", defaultValue = "1") int page,
+                              @HeaderParam(value = "X-Cloudhopper-Mode", defaultValue = "fast") String mode) {
+        return limit + ":" + flag + ":" + ratio + ":" + page + ":" + mode;
     }
 }

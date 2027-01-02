@@ -257,9 +257,13 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 String queryParamName = queryParamAnnotation.value().isBlank()
                         ? annotations.nameOf(p)
                         : queryParamAnnotation.value();
+                String queryDefault = requestDefault(p, queryParamAnnotation.defaultValue(), "@QueryParam");
+                if (queryDefault == INVALID_DEFAULT) {
+                    return;
+                }
                 params.add(new ParamInfo(QUERY,
                         queryParamName,
-                        tm.toString(), name));
+                        tm.toString(), name, queryDefault));
             } else if (annotations.of(p, eu.cloudhopper.mc.annotations.Queue.class) != null) {
                 var queue = annotations.of(p, eu.cloudhopper.mc.annotations.Queue.class);
                 params.add(new ParamInfo(ParamType.QUEUE, queue.name(), tm.toString(), name,
@@ -282,9 +286,12 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
                 params.add(new ParamInfo(ParamType.CONFIG, config.name(), tm.toString(), name,
                         config.defaultValue()));
             } else if (annotations.of(p, HeaderParam.class) != null) {
-                params.add(new ParamInfo(HEADER,
-                        annotations.of(p, HeaderParam.class).value(),
-                        tm.toString(), name));
+                HeaderParam header = annotations.of(p, HeaderParam.class);
+                String headerDefault = requestDefault(p, header.defaultValue(), "@HeaderParam");
+                if (headerDefault == INVALID_DEFAULT) {
+                    return;
+                }
+                params.add(new ParamInfo(HEADER, header.value(), tm.toString(), name, headerDefault));
             } else {
                 params.add(new ParamInfo(BODY, null, tm.toString(), name));
             }
@@ -428,6 +435,27 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
         }
     }
 
+    /** {@link #requestDefault}: the default cannot be converted, an error is reported. */
+    private static final String INVALID_DEFAULT = new String("invalid default");
+
+    /**
+     * The default of a query or header parameter: {@code null} without one; the build fails, with
+     * {@link #INVALID_DEFAULT}, when it cannot be converted to the parameter's type with the rules
+     * of the request's values.
+     */
+    private String requestDefault(VariableElement parameter, String defaultValue, String annotation) {
+        if (QueryParam.NO_DEFAULT.equals(defaultValue)) {
+            return null;
+        }
+        String type = parameter.asType().toString();
+        if (!eu.cloudhopper.mc.runtime.ParamConverters.converts(type, defaultValue)) {
+            processingEnv.getMessager().printMessage(ERROR, annotation + "(defaultValue = \"" + defaultValue
+                    + "\") of parameter '" + parameter.getSimpleName() + "' is not a valid " + type, parameter);
+            return INVALID_DEFAULT;
+        }
+        return defaultValue;
+    }
+
     /** A function for the smoke test client: its trigger and the parameters a caller passes. */
     private SmokeClientGenerator.Fn smokeFunction(ExecutableElement m, Function fn, HttpTrigger http,
             ScheduledTrigger sched, EventTrigger event, List<ParamInfo> params, String pkg) {
@@ -443,7 +471,8 @@ public class ServerlessFunctionProcessor extends BaseDeploymentInfoProcessor {
             ParamInfo p = params.get(i);
             if (passed.contains(p.getType())) {
                 callerParams.add(new SmokeClientGenerator.Param(p.getType(), p.getName(),
-                        m.getParameters().get(i).asType(), p.getVarName()));
+                        m.getParameters().get(i).asType(), p.getVarName(),
+                        p.getType() == QUERY || p.getType() == HEADER ? p.getDefaultValue() : null));
             }
         }
         String method = http != null ? http.method().toUpperCase(java.util.Locale.ROOT) : "POST";

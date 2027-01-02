@@ -204,8 +204,8 @@ before calling your method.
 |------------|----------|-------|
 | `@RequestBody` | The deserialized request body; as sent for `byte[]` and `String`, see [The body as it was sent](#the-body-as-it-was-sent) | At most one per method |
 | `@PathParam("id")` | A path template variable | Blank value → the parameter name is used |
-| `@QueryParam("q")` | A query string parameter | Blank value → the parameter name is used |
-| `@HeaderParam("X-Token")` | An HTTP request header | The header name is **required** and matched case-insensitively |
+| `@QueryParam("q")` | A query string parameter | Blank value → the parameter name is used; optional `defaultValue` |
+| `@HeaderParam("X-Token")` | An HTTP request header | The header name is **required** and matched case-insensitively; optional `defaultValue` |
 | `@ConfigProperty(name = "report.bucket")` | A configuration value of the deployment | See [Configuration](#configuration) |
 
 Because a blank value falls back to the parameter name, `@PathParam Integer id`
@@ -222,7 +222,37 @@ Path, query and header values can be bound as `String`, `Integer`, `Long`,
 - A missing value is `null` for `Integer`, `Long`, `Double` and `Boolean`. For a
   primitive type (`int`, `long`, `double`, `boolean`) it answers 400:
   `{"error": "Missing parameter 'limit'"}`. Use the boxed type for an optional
-  parameter.
+  parameter, or give it a default.
+
+`@QueryParam` and `@HeaderParam` take a `defaultValue`, used when the request has
+no such parameter. It is converted like a value of the request, and the build fails
+on the parameter if it cannot be (`defaultValue = "abc"` on an `int`). `@PathParam`
+has none: a path variable is always present.
+
+```java
+@Function(name = "search")
+@HttpTrigger(method = "GET", path = "/products")
+public List<Product> search(@QueryParam(value = "limit", defaultValue = "20") int limit,
+                            @QueryParam(value = "available", defaultValue = "false") boolean available,
+                            @QueryParam("category") String category) {
+    // ...
+}
+```
+
+A parameter that is present but empty (`?limit=`) is not absent: it is converted
+like any other value.
+
+| Request | `String` | `Integer`, `Long`, `Double`, `Boolean` | `int`, `long`, `double`, `boolean` |
+|---|---|---|---|
+| absent, no default | `null` | `null` | 400 `Missing parameter` |
+| absent, with a default | the default | the default, converted | the default, converted |
+| present, empty (`?limit=`) | `""` | 400 `Invalid … parameter` | 400 `Invalid … parameter` |
+| present, valid (`?limit=5`) | the value | the value, converted | the value, converted |
+| present, invalid (`?limit=abc`) | the value | 400 `Invalid … parameter` | 400 `Invalid … parameter` |
+
+In the generated [smoke test client](smoke-tests.md), a parameter with a
+default has the boxed type: `null` leaves it out of the request, so the function
+gets its default.
 
 A parameter of type `HandlerContext` is recognized automatically — no annotation
 needed — and gives you invocation metadata (request id, remaining time, memory
