@@ -40,6 +40,7 @@ import eu.cloudhopper.mc.runtime.EventMetadata;
 import eu.cloudhopper.mc.runtime.StorageEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.time.Instant;
@@ -133,7 +134,7 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
             Map<String, String> pathParams = routePattern != null
                     ? extractPathParams(request, routePattern)
                     : Collections.emptyMap();
-            O output = handler.handleRequest(input, pathParams, request.getQueryParameters(),
+            O output = handler.handleRequest(input, pathParams, queryParams(request),
                     Headers.of(request.getHeaders()), new AzureContextAdapter(context));
             reply = HttpReply.of(output, this::json);
         } catch (Exception e) {
@@ -143,6 +144,38 @@ public abstract class AzureBaseFunctionWrapper<I, O> {
             }
         }
         return createResponse(request, reply);
+    }
+
+    /**
+     * The query parameters of the request. The Functions host leaves out a
+     * parameter without a value, as {@code page} in {@code ?page=}: the names
+     * in the raw query string that the host dropped come back here with an
+     * empty value, so an empty parameter is not mistaken for an absent one.
+     */
+    static Map<String, String> queryParams(HttpRequestMessage<?> request) {
+        Map<String, String> hostParams = request.getQueryParameters() != null
+                ? request.getQueryParameters()
+                : Collections.emptyMap();
+        String rawQuery = request.getUri() != null ? request.getUri().getRawQuery() : null;
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return hostParams;
+        }
+        Map<String, String> params = new HashMap<>(hostParams);
+        for (String pair : rawQuery.split("&")) {
+            int eq = pair.indexOf('=');
+            String rawName = eq < 0 ? pair : pair.substring(0, eq);
+            if (rawName.isEmpty()) {
+                continue;
+            }
+            String name;
+            try {
+                name = URLDecoder.decode(rawName, StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException e) {
+                continue;
+            }
+            params.putIfAbsent(name, "");
+        }
+        return params;
     }
 
     private boolean expectsRequestBody(HttpRequestMessage<?> request) {
