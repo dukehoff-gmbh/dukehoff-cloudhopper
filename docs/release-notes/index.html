@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Release notes | Dukehoff Cloudhopper</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" name="twitter:image" content="https://cloudhopper.eu/img/social-card.png"><meta data-rh="true" property="og:url" content="https://cloudhopper.eu/docs/release-notes"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="keywords" content="Java, serverless, multi-cloud, Maven, AWS Lambda, Azure Functions, Google Cloud Functions, Google Cloud Run, Scaleway, Knative, Spring Boot, Terraform, OpenAPI, annotation processor"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Release notes | Dukehoff Cloudhopper"><meta data-rh="true" name="description" content="What changed in each release. Releases are published on Maven Central and"><meta data-rh="true" property="og:description" content="What changed in each release. Releases are published on Maven Central and"><link data-rh="true" rel="icon" href="/brand/favicon.svg"><link data-rh="true" rel="canonical" href="https://cloudhopper.eu/docs/release-notes"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="en"><link data-rh="true" rel="alternate" href="https://cloudhopper.eu/docs/release-notes" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Release notes","item":"https://cloudhopper.eu/docs/release-notes"}]}</script><link rel="stylesheet" href="/assets/css/styles.e6db628c.css">
-<script src="/assets/js/runtime~main.aa0cf376.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.8fd7d252.js" defer="defer"></script>
 <script src="/assets/js/main.40e32f09.js" defer="defer"></script>
 </head>
 <body>
@@ -48,6 +48,10 @@ The manifest has <code>maxInstances</code> next to <code>minInstances</code>. Se
 <li class=""><code>gcp-terraform</code>: concurrent requests per instance with the variables <code>cloudhopper_concurrency</code>
 (default <code>1</code>, as before) and <code>cloudhopper_concurrency_by_function</code>; above 1 a function gets at
 least one vCPU. See <a class="" href="/docs/platforms/gcp#concurrent-requests">Concurrent requests</a></li>
+<li class=""><code>@QueryParam(defaultValue)</code> and <code>@HeaderParam(defaultValue)</code>: the value of an absent parameter,
+checked against the parameter&#x27;s type at build time. A present but empty parameter stays the
+empty string (400 for numbers and booleans). See
+<a class="" href="/docs/guides/writing-functions#binding-request-data">Binding request data</a></li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="116">1.16<a href="#116" class="hash-link" aria-label="Direct link to 1.16" title="Direct link to 1.16" translate="no">​</a></h2>
 <p><strong>Before upgrading</strong>, check these changes:</p>
